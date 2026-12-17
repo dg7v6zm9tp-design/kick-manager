@@ -5,6 +5,7 @@ import { MatchLine } from '../components/MatchLine'
 import { Card, Empty, Tabs } from '../components/ui'
 import { leagueTable, playerName, topScorers, userLeague, winterBreak } from '../engine/season'
 import { senior } from '../engine/world'
+import { CupView } from './CupView'
 import { useGame, type LigaTab } from '../store/game'
 import type { GameState, League as LeagueT, Match } from '../types'
 
@@ -16,6 +17,26 @@ export function League() {
   const [leagueId, setLeagueId] = useState(own.id)
   const league = game.leagues.find((l) => l.id === leagueId) ?? own
   const isOwn = league.id === own.id
+  const tabs = (
+    <Tabs<LigaTab>
+      value={tab}
+      onChange={setTab}
+      options={[
+        { id: 'tabelle', label: 'Tabelle' },
+        { id: 'spielplan', label: 'Spielplan' },
+        { id: 'torschuetzen', label: 'Tore' },
+        { id: 'pokal', label: 'Pokal' },
+      ]}
+    />
+  )
+  if (tab === 'pokal') {
+    return (
+      <div className="grid gap-4">
+        {tabs}
+        <CupView game={game} />
+      </div>
+    )
+  }
   return (
     <div className="grid gap-4">
       <label className="grid gap-1">
@@ -33,15 +54,7 @@ export function League() {
           ))}
         </select>
       </label>
-      <Tabs<LigaTab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'tabelle', label: 'Tabelle' },
-          { id: 'spielplan', label: 'Spielplan' },
-          { id: 'torschuetzen', label: 'Torschützen' },
-        ]}
-      />
+      {tabs}
       {tab === 'tabelle' && (
         <Card className="px-2">
           <LeagueTable game={game} rows={leagueTable(game, league)} level={league.level} />

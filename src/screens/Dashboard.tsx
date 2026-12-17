@@ -2,7 +2,8 @@ import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
-import { computeTable, nextMatchFor, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
+import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
+import { computeTable, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
 
@@ -17,7 +18,8 @@ export function Dashboard() {
   const table = computeTable(game)
   const place = table.findIndex((r) => r.teamId === team.id) + 1
   const row = table[place - 1]
-  const next = nextMatchFor(game, team.id)
+  const next = nextFixture(game)
+  const cupTie = nextCupTie(game)
   const last = playedMatchesOf(game, team.id).slice(-5).reverse()
   const guide = last.map((m) => outcomeFor(m, team.id)!).reverse()
 
@@ -39,7 +41,15 @@ export function Dashboard() {
             </Button>
           </Card>
         ) : next ? (
-          <NextMatch />
+          <>
+            <NextMatch />
+            {next.kind === 'liga' && cupTie && (
+              <Card className="text-sm">
+                <span className="font-semibold">{cupTie.cup.name}, {cupTie.round.name}:</span>{' '}
+                {teamById(game, cupTie.tie.homeId).shortName} – {teamById(game, cupTie.tie.awayId).shortName}, vor dem {cupTie.round.at + 1}. Spieltag
+              </Card>
+            )}
+          </>
         ) : (
           <Card>
             <Title>Saison beendet</Title>
@@ -103,16 +113,26 @@ export function Dashboard() {
   )
 
   function NextMatch() {
-    const m = next!
+    const f = next!
+    const m = f.kind === 'liga' ? f.match : f.tie
     const home = teamById(game, m.homeId)
     const away = teamById(game, m.awayId)
     const opp = m.homeId === team.id ? away : home
     const oppPlace = table.findIndex((r) => r.teamId === opp.id) + 1
+    const neutral = f.kind === 'pokal' && f.tie.neutral
+    const where = neutral ? 'Endspiel' : m.homeId === team.id ? 'Heimspiel' : 'Auswärtsspiel'
+    const venue = neutral ? FINAL_VENUE : home.stadium.name
+    const info =
+      f.kind === 'pokal'
+        ? `Gegner: ${leagueNameOf(game, opp)}`
+        : game.season.played > 0
+          ? `Gegner steht auf Platz ${oppPlace}`
+          : 'Erster Spieltag der Saison'
     return (
-      <section className="overflow-hidden rounded-2xl bg-grass-dark">
+      <section className={`overflow-hidden rounded-2xl ${f.kind === 'pokal' ? 'bg-[#5a4a12]' : 'bg-grass-dark'}`}>
         <div className="bg-[repeating-linear-gradient(90deg,rgba(255,255,255,.05)_0_40px,transparent_40px_80px)] p-4">
           <div className="text-sm font-semibold text-white/80">
-            Spieltag {m.matchday} · {m.homeId === team.id ? 'Heimspiel' : 'Auswärtsspiel'} · {home.stadium.name}
+            {f.kind === 'pokal' ? `${f.cup.name} · ${f.round.name}` : `Spieltag ${f.match.matchday}`} · {where} · {venue}
           </div>
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-white">
             <div className="flex flex-col items-center gap-2 text-center">
@@ -125,9 +145,7 @@ export function Dashboard() {
               <span className="font-display text-xl font-bold leading-tight">{away.name}</span>
             </div>
           </div>
-          <div className="mt-3 text-center text-sm text-white/80">
-            {game.season.played > 0 ? `Gegner steht auf Platz ${oppPlace}` : 'Erster Spieltag der Saison'}
-          </div>
+          <div className="mt-3 text-center text-sm text-white/80">{info}</div>
           <div className="mt-4 grid gap-2">
             <Button variant="light" onClick={startLive} className="min-h-12 text-lg">
               {live ? 'Zurück zum Spiel' : 'Spiel live verfolgen'}

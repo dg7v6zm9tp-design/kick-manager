@@ -3,6 +3,7 @@ import type { BezirkId } from '../data/germany'
 import type { GameState, League, Team } from '../types'
 import { createIdSource } from './generator'
 import { createRng } from './rng'
+import { createCups, cupDrawNews } from './cup'
 import { objectiveFor } from './season'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
@@ -58,17 +59,18 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     seasonEnded: false,
     bezirk: setup.bezirk,
     leagues: structuredClone(setup.leagues),
-    cup: null,
+    cups: [],
     transition: null,
     jobOffers: [],
     scouting: {},
     youthScout: 0,
-    totoWinnerId: null,
+    cupWinners: {},
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)
   syncDetail(state, rng, ids)
   state.season.objective = objectiveFor(state, userTeamId)
+  createCups(state, rng)
   state.rngState = rng.getState()
   const user = state.teams.find((t) => t.id === userTeamId)!
   const league = state.leagues.find((l) => l.id === user.leagueId)!
@@ -79,6 +81,8 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     kind: 'vorstand',
     text: `Willkommen bei ${user.name} (${league.name})! Der Vorstand erwartet: ${state.season.objective.label}.`,
   })
+  const draw = cupDrawNews(state)
+  if (draw) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text: draw })
   generateIncomingOffers(state)
   return state
 }

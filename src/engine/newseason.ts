@@ -9,6 +9,7 @@ import { bestFormation, repairLineup } from './lineup'
 import { applyTransition } from './promotion'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
+import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
@@ -288,6 +289,8 @@ export function startNewSeason(prev: GameState): GameState {
   scheduleLeagues(state.leagues, rng, ids)
   state.season = { number, label: seasonLabel(number), played: 0, objective: { targetPlace: 1, label: '' } }
   state.season.objective = objectiveFor(state, userId)
+  rememberCupWinners(state)
+  createCups(state, rng)
   state.seasonEnded = false
   state.transition = null
   state.jobOffers = []
@@ -301,6 +304,8 @@ export function startNewSeason(prev: GameState): GameState {
     state.news.push({ id: `n${state.nextId++}`, season: number, matchday: 0, text, kind })
   push(`Die Saison ${state.season.label} beginnt – ${league.name}. Der Vorstand erwartet: ${state.season.objective.label}.`, 'vorstand')
   for (const n of userNews) push(n.text, n.kind)
+  const draw = cupDrawNews(state)
+  if (draw) push(draw, 'info')
 
   state.rngState = rng.getState()
   generateIncomingOffers(state)

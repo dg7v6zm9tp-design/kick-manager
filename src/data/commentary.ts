@@ -173,6 +173,18 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Pokalabend im {stadion}: Es gibt Verlängerung!',
     'Weiter geht’s! 30 Minuten Zugabe beim Stand von {stand}.',
   ],
+  shootout: [
+    'Elfmeterschießen! Nach 120 Minuten steht es {stand}.',
+    'Jetzt muss das Elfmeterschießen entscheiden.',
+    'Keine Entscheidung nach Verlängerung – es geht vom Punkt weiter.',
+    'Nervenkrieg im {stadion}: Elfmeterschießen!',
+    'Die Spieler versammeln sich am Mittelkreis. Elfmeterschießen.',
+    'Wer hat die stärkeren Nerven? Es gibt Elfmeterschießen.',
+    'Nach 120 Minuten {stand} – jetzt zählt nur noch der Punkt.',
+    'Das Elfmeterschießen muss her. {heim} beginnt.',
+    'Elfmeterschießen! Die Torhüter machen sich bereit.',
+    'Alles oder nichts: Elfmeterschießen im {stadion}.',
+  ],
   penScored: [
     '{spieler} verwandelt sicher. {stand} im Elfmeterschießen.',
     'Drin! {spieler} schickt den Torwart in die falsche Ecke – {stand}.',

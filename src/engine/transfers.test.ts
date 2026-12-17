@@ -3,7 +3,7 @@ import type { GameState } from '../types'
 import { book, payroll, seasonFinances } from './finance'
 import { seasonRounds, winterBreak } from './query'
 import { playMatchday, squadOf, teamById } from './season'
-import { makeCareer } from './testkit'
+import { makeCareer, playRound } from './testkit'
 import {
   acceptCounter,
   askingPrice,
@@ -96,16 +96,16 @@ describe('Transferfenster', () => {
   it('ist vor dem Saisonstart und in der Winterpause offen', () => {
     let g = newGame(5)
     expect(transferWindow(g).open).toBe(true)
-    g = playMatchday(g)
+    g = playRound(g)
     expect(transferWindow(g).open).toBe(false)
-    while (g.season.played < winterBreak(g)) g = playMatchday(g)
+    while (g.season.played < winterBreak(g)) g = playRound(g)
     expect(transferWindow(g).open).toBe(true)
-    g = playMatchday(g)
+    g = playRound(g)
     expect(transferWindow(g).open).toBe(false)
   })
 
   it('blockiert Gebote bei geschlossenem Fenster', () => {
-    const g = playMatchday(newGame(6))
+    const g = playRound(newGame(6))
     const { p, asking } = target(g)
     const r = makeBid(g, p.id, asking * 2)
     expect(r.outcome).toBe('fehler')
@@ -224,7 +224,7 @@ describe('Verkaufen', () => {
     const g = structuredClone(newGame(15))
     for (const t of g.teams) t.balance = 30_000_000
     generateIncomingOffers(g, 2)
-    const next = playMatchday(g)
+    const next = playRound(g)
     expect(next.offers.every((o) => o.status !== 'offen')).toBe(true)
   })
 })

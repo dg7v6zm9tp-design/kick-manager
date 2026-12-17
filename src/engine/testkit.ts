@@ -1,6 +1,7 @@
 // Hilfen für Tests: synthetische Kader mit fester Stärke, Testkarrieren.
 import type { BezirkId } from '../data/germany'
 import type { GameState, Player, Position, Tactics } from '../types'
+import { dueCupTie } from './cup'
 import { createLeagueSetup, startCareer } from './game'
 import { createIdSource, generateSquad, setupTeam, SQUAD_TEMPLATE } from './generator'
 import { autoLineup, chooseBench } from './lineup'
@@ -79,6 +80,18 @@ export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: BezirkId = 'ob
 }
 
 /** Spielt die Saison zu Ende; der Vorstand bleibt für Tests geduldig */
+/** Fällige eigene Pokalspiele abarbeiten (je ein Schritt) */
+export function skipCups(g: GameState): GameState {
+  let s = g
+  while (dueCupTie(s)) s = playMatchday(s)
+  return s
+}
+
+/** Fällige Pokalspiele und danach genau einen Liga-Spieltag spielen */
+export function playRound(g: GameState, finished: Parameters<typeof playMatchday>[1] = {}): GameState {
+  return playMatchday(skipCups(g), finished)
+}
+
 export function finishSeason(g: GameState): GameState {
   let s = g
   while (!s.seasonEnded) {

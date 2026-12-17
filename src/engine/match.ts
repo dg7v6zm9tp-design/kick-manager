@@ -17,6 +17,8 @@ import { createRng, type Rng } from './rng'
 
 export const MAX_SUBS = 5
 export const MATCH_MINUTES = 90
+/** Ende der Verlängerung in K.-o.-Spielen */
+export const EXTRA_TIME_END = 120
 
 /** Kalibrierte Konstanten (siehe match.test.ts) */
 export const TUNING = {
@@ -103,6 +105,20 @@ export interface MatchState {
   roster: Record<string, PlayerSnapshot>
   rngState: number
   finished: boolean
+  /** K.-o.-Spiel: bei Gleichstand Verlängerung und Elfmeterschießen */
+  knockout: boolean
+  extraTime: boolean
+  neutral?: boolean
+  /** laufendes bzw. beendetes Elfmeterschießen */
+  shootout?: Shootout
+}
+
+export interface Shootout {
+  /** Anzahl ausgeführter Elfmeter (beide Teams zusammen) */
+  kicks: number
+  score: [number, number]
+  /** Schützenreihenfolge je Team */
+  order: [string[], string[]]
 }
 
 export interface Ratings {
@@ -178,7 +194,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
   const f = FORMATION_MOD[side.tactics.formation]
   const s = STYLE_MOD[side.tactics.style]
   const pr = PRESSING_MOD[side.tactics.pressing]
-  const home = which === 'home' ? TUNING.homeAdvantage : 1
+  const home = which === 'home' && !state.neutral ? TUNING.homeAdvantage : 1
   const k = home * side.dayForm
   return {
     att: (r.att / NORM.att) * f.att * s.att * k,
@@ -222,6 +238,10 @@ function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
 export interface CreateMatchOptions {
   autoSubsHome?: boolean
   autoSubsAway?: boolean
+  /** Pokalspiel: Verlängerung und Elfmeterschießen bei Gleichstand */
+  knockout?: boolean
+  /** neutraler Ort: kein Heimvorteil */
+  neutral?: boolean
 }
 
 /** Bereitet ein Spiel vor (Anpfiff noch nicht erfolgt). */
@@ -244,6 +264,9 @@ export function createMatch(home: MatchSide, away: MatchSide, seed: number, opts
     roster,
     rngState: 0,
     finished: false,
+    knockout: opts.knockout ?? false,
+    extraTime: false,
+    ...(opts.neutral ? { neutral: true } : {}),
   }
   state.events.push({ minute: 0, type: 'kickoff', side: null, score: [0, 0] })
   state.rngState = rng.getState()
@@ -491,16 +514,80 @@ function simulateMinute(state: MatchState, rng: Rng) {
   }
 }
 
-/** Simuliert die nächste Minute (veränderlich, ohne Kopie). */
+/** Spielende der regulären Spielzeit bzw. der Verlängerung */
+export function endMinute(state: Pick<MatchState, 'extraTime'>): number {
+  return state.extraTime ? EXTRA_TIME_END : MATCH_MINUTES
+}
+
+function finish(state: MatchState) {
+  state.finished = true
+  pushEvent(state, { minute: state.minute, type: 'fulltime', side: null, ...(state.shootout ? { pens: [...state.shootout.score] as [number, number] } : {}) })
+}
+
+/** Gefühlte Sicherheit vom Punkt: Abschluss zählt am meisten, Torhüter schießen zuletzt */
+function penaltySkill(state: MatchState, op: OnPitch): number {
+  const p = state.roster[op.playerId]
+  const bonus: Record<Position, number> = { ST: 12, OM: 10, FL: 8, ZM: 6, AV: 2, IV: 0, TW: -40 }
+  return (p?.strength ?? 50) + bonus[op.pos] + (p?.form ?? 5)
+}
+
+function startShootout(state: MatchState) {
+  const order = (side: SideState) =>
+    side.onPitch
+      .slice()
+      .sort((a, b) => penaltySkill(state, b) - penaltySkill(state, a))
+      .map((op) => op.playerId)
+  state.shootout = { kicks: 0, score: [0, 0], order: [order(state.home), order(state.away)] }
+  pushEvent(state, { minute: state.minute, type: 'shootout', side: null, pens: [0, 0] })
+}
+
+/** Ist das Elfmeterschießen entschieden? */
+export function shootoutDecided(kicks: number, score: [number, number]): boolean {
+  const taken: [number, number] = [Math.ceil(kicks / 2), Math.floor(kicks / 2)]
+  if (kicks < 10) {
+    const left: [number, number] = [5 - taken[0], 5 - taken[1]]
+    return score[0] > score[1] + left[1] || score[1] > score[0] + left[0]
+  }
+  return kicks % 2 === 0 && score[0] !== score[1]
+}
+
+/** Ein Elfmeter; das Heimteam beginnt */
+function penaltyKick(state: MatchState, rng: Rng) {
+  const so = state.shootout!
+  const which: Side = so.kicks % 2 === 0 ? 'home' : 'away'
+  const i = idx(which)
+  const order = so.order[i]
+  const takerId = order[Math.floor(so.kicks / 2) % order.length]
+  const keeper = state[other(which)].onPitch.find((op) => op.pos === 'TW') ?? state[other(which)].onPitch[0]
+  const shooter = state.roster[takerId]?.strength ?? 50
+  const gk = keeper ? (state.roster[keeper.playerId]?.strength ?? 50) : 30
+  const p = Math.max(0.55, Math.min(0.92, 0.76 + (shooter - gk) * 0.003))
+  const scored = rng.chance(p)
+  if (scored) so.score[i]++
+  so.kicks++
+  pushEvent(state, { minute: state.minute, type: scored ? 'penScored' : 'penMissed', side: which, playerId: takerId, pens: [...so.score] as [number, number] })
+  if (shootoutDecided(so.kicks, so.score)) finish(state)
+}
+
+/** Simuliert die nächste Minute bzw. im Elfmeterschießen den nächsten Schuss (veränderlich, ohne Kopie). */
 export function advance(state: MatchState): MatchState {
   if (state.finished) return state
   const rng = createRng(state.rngState)
+  if (state.shootout) {
+    penaltyKick(state, rng)
+    state.rngState = rng.getState()
+    return state
+  }
   state.minute++
   simulateMinute(state, rng)
   if (state.minute === 45) pushEvent(state, { minute: 45, type: 'halftime', side: null })
-  if (state.minute >= MATCH_MINUTES) {
-    state.finished = true
-    pushEvent(state, { minute: MATCH_MINUTES, type: 'fulltime', side: null })
+  if (state.minute >= endMinute(state)) {
+    const level = state.score[0] === state.score[1]
+    if (!state.knockout || !level) finish(state)
+    else if (!state.extraTime) {
+      state.extraTime = true
+      pushEvent(state, { minute: state.minute, type: 'extratime', side: null })
+    } else startShootout(state)
   }
   state.rngState = rng.getState()
   return state
@@ -532,9 +619,21 @@ export function matchStats(state: MatchState): MatchStats {
 export type FullResult = MatchResult & { events: MatchEvent[]; stats: MatchStats; attendance: number; played: [string[], string[]] }
 
 export function toResult(state: MatchState, attendance = 0): FullResult {
+  const winner = state.shootout
+    ? state.shootout.score[0] > state.shootout.score[1]
+      ? state.home.teamId
+      : state.away.teamId
+    : state.score[0] === state.score[1]
+      ? undefined
+      : state.score[0] > state.score[1]
+        ? state.home.teamId
+        : state.away.teamId
   return {
     homeGoals: state.score[0],
     awayGoals: state.score[1],
+    ...(state.extraTime ? { extraTime: true } : {}),
+    ...(state.shootout ? { penalties: [...state.shootout.score] as [number, number] } : {}),
+    ...(state.knockout && winner ? { winnerId: winner } : {}),
     events: state.events,
     stats: matchStats(state),
     attendance,

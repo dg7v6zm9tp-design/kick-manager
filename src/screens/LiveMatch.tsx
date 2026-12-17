@@ -6,10 +6,10 @@ import { PosBadge } from '../components/PlayerBits'
 import { Button, Segmented, Tabs } from '../components/ui'
 import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import { buildTicker } from '../engine/commentary'
-import { MAX_SUBS, matchStats, type MatchState } from '../engine/match'
+import { endMinute, MAX_SUBS, matchStats, type MatchState } from '../engine/match'
 import { teamById } from '../engine/season'
 import { useGame, type Speed } from '../store/game'
-import type { GameState, MatchEventType, PlayStyle, Pressing, Side, Team } from '../types'
+import type { GameState, MatchEventType, Player, PlayStyle, Pressing, Side, Team } from '../types'
 
 const INTERVAL: Record<Speed, number> = { 1: 1000, 2: 500, 5: 200 }
 
@@ -30,11 +30,18 @@ export function LiveMatch() {
   const match = live.fixtures.find((m) => m.id === live.userMatchId)!
   const home = teamById(game, match.homeId)
   const away = teamById(game, match.awayId)
-  const halftime = live.paused && !live.done && st.minute === 45
+  const breakTitle =
+    st.minute === 45 && !st.extraTime
+      ? 'Halbzeit'
+      : st.shootout && st.shootout.kicks === 0
+        ? 'Elfmeterschießen'
+        : st.extraTime && st.minute === 90
+          ? 'Verlängerung'
+          : 'Spiel pausiert'
 
   return (
     <div className="min-h-full bg-night pb-10">
-      <Scoreboard st={st} home={home} away={away} />
+      <Scoreboard st={st} home={home} away={away} title={live.kind === 'pokal' ? live.title : undefined} />
       <div className="mx-auto grid max-w-5xl gap-3 px-4 pt-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
           <TopView st={st} home={home} away={away} speed={live.speed} />
@@ -62,7 +69,7 @@ export function LiveMatch() {
               </Button>
             </div>
           )}
-          {live.paused && !live.done && <PausePanel halftime={halftime} />}
+          {live.paused && !live.done && <PausePanel title={breakTitle} />}
           {live.done && (
             <section className="grid gap-3 rounded-2xl bg-panel p-4">
               <h2 className="font-display text-2xl font-bold">Spielstatistik</h2>
@@ -73,29 +80,35 @@ export function LiveMatch() {
             </section>
           )}
         </div>
-        <Ticker st={st} game={game} home={home} away={away} round={live.title} seed={match.id} />
+        <Ticker st={st} game={game} guests={live.guests} home={home} away={away} round={live.title} seed={match.id} />
       </div>
     </div>
   )
 }
 
-function Scoreboard({ st, home, away }: { st: MatchState; home: Team; away: Team }) {
-  const lastGoal = useRef(st.score[0] + st.score[1])
+function Scoreboard({ st, home, away, title }: { st: MatchState; home: Team; away: Team; title?: string }) {
+  const total = st.score[0] + st.score[1]
+  const lastGoal = useRef(total)
+  const latest = useRef({ events: st.events, home, away })
+  latest.current = { events: st.events, home, away }
   const [flash, setFlash] = useState<Team | null>(null)
+  // nur bei einem neuen Tor: Einblendung für 1,8 s (nicht bei jeder Minute neu starten)
   useEffect(() => {
-    const total = st.score[0] + st.score[1]
-    if (total > lastGoal.current) {
-      const goal = [...st.events].reverse().find((e) => e.type === 'goal')
-      setFlash(goal?.side === 'home' ? home : away)
-      const t = setTimeout(() => setFlash(null), 1800)
+    if (total <= lastGoal.current) {
       lastGoal.current = total
-      return () => clearTimeout(t)
+      return
     }
     lastGoal.current = total
-  }, [st.score, st.events, home, away])
+    const { events, home: h, away: a } = latest.current
+    const goal = [...events].reverse().find((e) => e.type === 'goal')
+    setFlash(goal?.side === 'home' ? h : a)
+    const t = setTimeout(() => setFlash(null), 1800)
+    return () => clearTimeout(t)
+  }, [total])
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-night/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      {title && <div className="truncate px-4 pt-2 text-center text-xs font-semibold text-mut">{title}</div>}
       <div className="relative mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center justify-end gap-2">
           <span className="truncate text-right font-display text-xl font-bold">{home.shortName}</span>
@@ -105,8 +118,23 @@ function Scoreboard({ st, home, away }: { st: MatchState; home: Team; away: Team
           <div className="font-display text-5xl font-bold leading-none num" aria-live="polite">
             {st.score[0]}:{st.score[1]}
           </div>
+          {st.shootout && (
+            <div className="mt-1 text-sm font-semibold num" aria-live="polite">
+              Elfmeter {st.shootout.score[0]}:{st.shootout.score[1]}
+            </div>
+          )}
           <div className="mt-1 text-sm font-semibold text-club num">
-            {st.finished ? 'Abpfiff' : st.minute === 0 ? 'Anpfiff' : `${st.minute}.`}
+            {st.finished
+              ? st.shootout
+                ? 'n. E.'
+                : st.extraTime
+                  ? 'n. V.'
+                  : 'Abpfiff'
+              : st.shootout
+                ? 'Elfmeterschießen'
+                : st.minute === 0
+                  ? 'Anpfiff'
+                  : `${st.minute}.`}
           </div>
         </div>
         <div className="flex min-w-0 items-center gap-2">
@@ -124,7 +152,7 @@ function Scoreboard({ st, home, away }: { st: MatchState; home: Team; away: Team
         )}
       </div>
       <div className="h-1 bg-line">
-        <div className="h-full bg-club transition-[width] duration-300" style={{ width: `${(st.minute / 90) * 100}%` }} />
+        <div className="h-full bg-club transition-[width] duration-300" style={{ width: `${Math.min(100, (st.minute / endMinute(st)) * 100)}%` }} />
       </div>
     </header>
   )
@@ -237,9 +265,27 @@ const MARK: Partial<Record<MatchEventType, string>> = {
   red: 'bg-loss',
   injury: 'bg-sky-400',
   sub: 'bg-emerald-400',
+  penScored: 'bg-white',
+  penMissed: 'bg-loss',
 }
 
-function Ticker({ st, game, home, away, round, seed }: { st: MatchState; game: GameState; home: Team; away: Team; round: string; seed: string }) {
+function Ticker({
+  st,
+  game,
+  guests,
+  home,
+  away,
+  round,
+  seed,
+}: {
+  st: MatchState
+  game: GameState
+  guests: Record<string, Player>
+  home: Team
+  away: Team
+  round: string
+  seed: string
+}) {
   const lines = useMemo(
     () =>
       buildTicker(
@@ -249,11 +295,11 @@ function Ticker({ st, game, home, away, round, seed }: { st: MatchState; game: G
           away: away.shortName,
           stadium: home.stadium.name,
           round,
-          name: (id) => (id && game.players[id] ? game.players[id].lastName : 'Unbekannt'),
+          name: (id) => (id && (game.players[id] ?? guests[id]) ? (game.players[id] ?? guests[id]).lastName : 'Unbekannt'),
         },
         seed,
       ),
-    [st.events, game.players, home, away, round, seed],
+    [st.events, game.players, guests, home, away, round, seed],
   )
   return (
     <section className="rounded-2xl bg-panel p-3">
@@ -263,13 +309,14 @@ function Ticker({ st, game, home, away, round, seed }: { st: MatchState; game: G
           .map((e, i) => ({ e, text: lines[i] }))
           .reverse()
           .map(({ e, text }, i) => {
-            const big = e.type === 'goal'
+            const big = e.type === 'goal' || e.type === 'penScored'
+            const pen = e.type === 'penScored' || e.type === 'penMissed' || e.type === 'shootout'
             const own = e.side ? (e.side === 'home' ? home : away) : null
             return (
               <li key={st.events.length - i} className={`grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2 rounded-xl px-2 py-2 ${big ? 'bg-panel2' : ''}`}>
-                <span className="pt-0.5 text-right font-display text-lg font-bold text-mut num">{e.minute > 0 ? `${e.minute}.` : ''}</span>
+                <span className="pt-0.5 text-right font-display text-lg font-bold text-mut num">{pen ? 'E' : e.minute > 0 ? `${e.minute}.` : ''}</span>
                 <span className="flex min-w-0 items-start gap-2">
-                  {MARK[e.type] && <span className={`mt-1.5 inline-block shrink-0 ${e.type === 'goal' ? 'size-3 rounded-full' : 'h-3.5 w-2.5 rounded-sm'} ${MARK[e.type]}`} aria-hidden />}
+                  {MARK[e.type] && <span className={`mt-1.5 inline-block shrink-0 ${e.type === 'goal' || pen ? 'size-3 rounded-full' : 'h-3.5 w-2.5 rounded-sm'} ${MARK[e.type]}`} aria-hidden />}
                   <span className={big ? 'font-semibold' : ''}>
                     {own && big && <span className="mr-1 font-display text-lg" style={{ color: own.colors.primary === '#111111' ? own.colors.secondary : own.colors.primary }}>{own.abbr}</span>}
                     {text}
@@ -286,7 +333,7 @@ function Ticker({ st, game, home, away, round, seed }: { st: MatchState; game: G
 const STYLES: PlayStyle[] = ['defensiv', 'ausgewogen', 'offensiv']
 const PRESSINGS: Pressing[] = ['niedrig', 'mittel', 'hoch']
 
-function PausePanel({ halftime }: { halftime: boolean }) {
+function PausePanel({ title }: { title: string }) {
   const game = useGame((s) => s.game)!
   const live = useGame((s) => s.live)!
   const { liveSubstitute, liveTactics, setPaused } = useGame()
@@ -299,96 +346,102 @@ function PausePanel({ halftime }: { halftime: boolean }) {
   return (
     <section className="grid gap-3 rounded-2xl border border-club/40 bg-panel p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-2xl font-bold">{halftime ? 'Halbzeit' : 'Spiel pausiert'}</h2>
+        <h2 className="font-display text-2xl font-bold">{title}</h2>
         <Button onClick={() => setPaused(false)}>
           <IconPlay className="size-4" /> Weiter
         </Button>
       </div>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'wechsel', label: `Wechsel · ${left} übrig` },
-          { id: 'taktik', label: 'Taktik' },
-        ]}
-      />
-      {tab === 'wechsel' && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <div className="mb-1 text-xs text-mut">Raus</div>
-            <ul className="grid gap-1">
-              {side.onPitch.map((o) => {
-                const p = game.players[o.playerId]
-                const cond = Math.round(side.condition[o.playerId] ?? 100)
-                return (
-                  <li key={o.playerId}>
-                    <button
-                      onClick={() => setOut(out === o.playerId ? null : o.playerId)}
-                      aria-pressed={out === o.playerId}
-                      disabled={left <= 0}
-                      className={`grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3.5rem] items-center gap-2 rounded-xl px-2 py-1.5 text-left ${out === o.playerId ? 'bg-club text-club-ink' : 'bg-panel2 hover:bg-line'} disabled:opacity-50`}
-                    >
-                      <PosBadge pos={o.pos} />
-                      <span className="truncate">
-                        {p.lastName}
-                        {side.booked.includes(o.playerId) && <span className="ml-1 inline-block h-3 w-2 rounded-sm bg-draw align-middle" title="verwarnt" />}
-                      </span>
-                      <span className="text-right text-xs num" title="Kondition">
-                        {cond} %
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-          <div>
-            <div className="mb-1 text-xs text-mut">{out ? 'Rein – wähle einen Ersatzspieler' : 'Erst einen Spieler zum Auswechseln wählen'}</div>
-            <ul className="grid gap-1">
-              {side.bench.map((id) => {
-                const p = game.players[id]
-                return (
-                  <li key={id}>
-                    <button
-                      disabled={!out || left <= 0}
-                      onClick={() => {
-                        if (out && liveSubstitute(out, id)) setOut(null)
-                      }}
-                      className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-xl bg-panel2 px-2 py-1.5 text-left hover:bg-line disabled:opacity-50"
-                    >
-                      <PosBadge pos={p.position} />
-                      <span className="truncate">{p.lastName}</span>
-                      <span className="text-right font-display text-lg font-bold num">{p.strength}</span>
-                    </button>
-                  </li>
-                )
-              })}
-              {side.bench.length === 0 && <li className="text-sm text-mut">Keine Ersatzspieler mehr.</li>}
-            </ul>
-          </div>
-        </div>
-      )}
-      {tab === 'taktik' && (
-        <div className="grid gap-3">
-          <div>
-            <div className="mb-1 text-xs text-mut">Formation</div>
-            <div className="flex flex-wrap gap-1">
-              {FORMATION_LIST.map((f) => (
-                <button
-                  key={f}
-                  aria-pressed={side.tactics.formation === f}
-                  onClick={() => liveTactics({ ...side.tactics, formation: f })}
-                  className={`min-h-10 rounded-lg px-3 text-sm font-semibold num ${side.tactics.formation === f ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
-                >
-                  {f}
-                </button>
-              ))}
+      {st.shootout ? (
+        <p className="text-sm text-mut">Die Schützen stehen fest – jetzt entscheiden die Nerven. Dein Team schießt {live.userSide === 'home' ? 'zuerst' : 'als Zweites'}.</p>
+      ) : (
+        <>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: 'wechsel', label: `Wechsel · ${left} übrig` },
+            { id: 'taktik', label: 'Taktik' },
+          ]}
+        />
+        {tab === 'wechsel' && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <div className="mb-1 text-xs text-mut">Raus</div>
+              <ul className="grid gap-1">
+                {side.onPitch.map((o) => {
+                  const p = game.players[o.playerId]
+                  const cond = Math.round(side.condition[o.playerId] ?? 100)
+                  return (
+                    <li key={o.playerId}>
+                      <button
+                        onClick={() => setOut(out === o.playerId ? null : o.playerId)}
+                        aria-pressed={out === o.playerId}
+                        disabled={left <= 0}
+                        className={`grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3.5rem] items-center gap-2 rounded-xl px-2 py-1.5 text-left ${out === o.playerId ? 'bg-club text-club-ink' : 'bg-panel2 hover:bg-line'} disabled:opacity-50`}
+                      >
+                        <PosBadge pos={o.pos} />
+                        <span className="truncate">
+                          {p.lastName}
+                          {side.booked.includes(o.playerId) && <span className="ml-1 inline-block h-3 w-2 rounded-sm bg-draw align-middle" title="verwarnt" />}
+                        </span>
+                        <span className="text-right text-xs num" title="Kondition">
+                          {cond} %
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <div>
+              <div className="mb-1 text-xs text-mut">{out ? 'Rein – wähle einen Ersatzspieler' : 'Erst einen Spieler zum Auswechseln wählen'}</div>
+              <ul className="grid gap-1">
+                {side.bench.map((id) => {
+                  const p = game.players[id]
+                  return (
+                    <li key={id}>
+                      <button
+                        disabled={!out || left <= 0}
+                        onClick={() => {
+                          if (out && liveSubstitute(out, id)) setOut(null)
+                        }}
+                        className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-xl bg-panel2 px-2 py-1.5 text-left hover:bg-line disabled:opacity-50"
+                      >
+                        <PosBadge pos={p.position} />
+                        <span className="truncate">{p.lastName}</span>
+                        <span className="text-right font-display text-lg font-bold num">{p.strength}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+                {side.bench.length === 0 && <li className="text-sm text-mut">Keine Ersatzspieler mehr.</li>}
+              </ul>
             </div>
           </div>
-          <Segmented label="Spielstil" value={side.tactics.style} options={STYLES} onChange={(style) => liveTactics({ ...side.tactics, style })} />
-          <Segmented label="Pressing" value={side.tactics.pressing} options={PRESSINGS} onChange={(pressing) => liveTactics({ ...side.tactics, pressing })} />
-          <p className="text-xs text-mut">Änderungen wirken ab der nächsten Minute bis zum Abpfiff.</p>
-        </div>
+        )}
+        {tab === 'taktik' && (
+          <div className="grid gap-3">
+            <div>
+              <div className="mb-1 text-xs text-mut">Formation</div>
+              <div className="flex flex-wrap gap-1">
+                {FORMATION_LIST.map((f) => (
+                  <button
+                    key={f}
+                    aria-pressed={side.tactics.formation === f}
+                    onClick={() => liveTactics({ ...side.tactics, formation: f })}
+                    className={`min-h-10 rounded-lg px-3 text-sm font-semibold num ${side.tactics.formation === f ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Segmented label="Spielstil" value={side.tactics.style} options={STYLES} onChange={(style) => liveTactics({ ...side.tactics, style })} />
+            <Segmented label="Pressing" value={side.tactics.pressing} options={PRESSINGS} onChange={(pressing) => liveTactics({ ...side.tactics, pressing })} />
+            <p className="text-xs text-mut">Änderungen wirken ab der nächsten Minute bis zum Abpfiff.</p>
+          </div>
+        )}
+        </>
       )}
       <MatchStatsView stats={matchStats(st)} home={teamById(game, st.home.teamId)} away={teamById(game, st.away.teamId)} />
     </section>

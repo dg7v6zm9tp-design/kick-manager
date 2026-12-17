@@ -2,6 +2,7 @@
 // anderen Ligen schnell), Torschützen, Sperren, Form, Saisonziel und Saisonabschluss.
 import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, SeasonSummary, Team, Transition } from '../types'
 import { aiLineup, aiTactics, squadStrength } from './ai'
+import { cupResultText, finishCups, playDueCups } from './cup'
 import { applyMatchFinances, expectedAttendance } from './finance'
 import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
@@ -142,9 +143,9 @@ export function matchSeed(state: GameState, match: { id: string }): number {
 }
 
 /** Stellt eine Mannschaft für ein Spiel zusammen (KI oder eigener Verein). */
-export function buildMatchSide(state: GameState, teamId: string, opponentId: string, isHome: boolean, rng: Rng): MatchSide {
+export function buildMatchSide(state: GameState, teamId: string, opponentId: string, isHome: boolean, rng: Rng, guests?: Player[]): MatchSide {
   const team = teamById(state, teamId)
-  const squad = squadOf(state, teamId)
+  const squad = guests ?? squadOf(state, teamId)
   if (teamId === state.userTeamId && !state.gameOver) {
     const lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad }
@@ -358,6 +359,8 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   const league = userLeague(state)
   const md = league.matchdays[league.played]
   if (!md || state.seasonEnded) return
+  // Fällige Pokalrunden zuerst; ein eigenes Pokalspiel ist ein eigener Schritt
+  if (playDueCups(state, finished, rng)) return
   playUserMatchday(state, md, finished, rng)
   const wb = winterBreak(state)
   // Transferfenster schließt mit dem Anpfiff dieses Spieltags
@@ -391,6 +394,7 @@ function dismissMidSeason(state: GameState, rng: Rng): void {
 /** Saisonabschluss: restliche Ligen, Auf- und Abstieg, Zielprüfung, Jobangebote */
 export function endSeason(state: GameState, rng: Rng): void {
   for (const l of state.leagues) advanceLeague(state, l, l.matchdays.length, rng)
+  finishCups(state, rng)
   const transition = computeTransition(state, rng)
   state.transition = transition
   const summary = seasonSummary(state, transition)
@@ -457,6 +461,7 @@ export function seasonSummary(state: GameState, transition: Transition | null = 
     objective,
     objectiveMet: objectiveMet(objective, place, move),
     move,
+    cup: cupResultText(state),
     dismissedAt: state.season.sackedAt,
   }
 }

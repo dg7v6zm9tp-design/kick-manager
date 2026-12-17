@@ -128,6 +128,7 @@ export type MatchEventType =
   | 'halftime'
   | 'fulltime'
   | 'extratime'
+  | 'shootout'
   | 'penScored'
   | 'penMissed'
 
@@ -142,6 +143,8 @@ export interface MatchEvent {
   inId?: string
   /** Spielstand nach dem Ereignis */
   score: [number, number]
+  /** Stand im Elfmeterschießen */
+  pens?: [number, number]
 }
 
 export interface MatchStats {
@@ -218,6 +221,7 @@ export type LedgerKind =
   | 'ablöse-ein'
   | 'ablöse-aus'
   | 'handgeld'
+  | 'pokal'
 
 export interface LedgerEntry {
   season: number
@@ -290,24 +294,27 @@ export interface CupTie {
   id: string
   homeId: string
   awayId: string
+  /** neutraler Ort (DFB-Pokal-Finale in Berlin) */
+  neutral?: boolean
   result?: MatchResult
 }
 
 export interface CupRound {
   name: string
-  /** wird vor diesem Liga-Spieltag (Anzahl gespielter Spieltage) ausgetragen */
+  /** wird vor diesem Liga-Spieltag (Anzahl gespielter Spieltage der eigenen Liga) ausgetragen */
   at: number
+  /** leer, solange die Runde noch nicht ausgelost ist */
   ties: CupTie[]
 }
 
+export type CupKind = 'dfb' | 'toto' | 'bezirk'
+
 export interface Cup {
+  kind: CupKind
   name: string
-  kind: 'dfb' | 'toto'
   rounds: CupRound[]
-  /** Index der nächsten Runde */
+  /** Index der nächsten Runde (= rounds.length, wenn der Pokal entschieden ist) */
   current: number
-  /** Leihkader für Gegner ohne ausgespielten Kader (Team-ID → Spieler) */
-  guests: Record<string, Player[]>
   winnerId?: string
 }
 
@@ -369,13 +376,14 @@ export interface GameState {
   bezirk: string
   /** alle Ligen inklusive Jugendliga */
   leagues: League[]
-  cup: Cup | null
+  /** Pokalwettbewerbe der Saison (DFB-Pokal, Toto-Pokal, Bezirkspokal) */
+  cups: Cup[]
   transition: Transition | null
   jobOffers: JobOffer[]
   /** Scout-Aufträge: Spieler-ID → Bericht */
   scouting: Record<string, ScoutReport>
   /** Jugendscouting-Stufe 0–3 */
   youthScout: number
-  /** Gewinner des Toto-Pokals der Vorsaison (spielt im DFB-Pokal) */
-  totoWinnerId: string | null
+  /** Pokalsieger der Vorsaison: Toto-Sieger spielt im DFB-Pokal, Bezirkssieger im Toto-Pokal */
+  cupWinners: Partial<Record<CupKind, string>>
 }

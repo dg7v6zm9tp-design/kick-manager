@@ -44,6 +44,10 @@ Transfers, Live-Ticker.
 - Auf- und Abstieg mit Relegation (1./2. und 2./3. Liga),
   zweite Mannschaften höchstens bis zur 3. Liga
 - Entlassung bei zu wenig Vertrauen; Jobangebote nach Erfolg oder Entlassung
+- Pokale im K.-o.-System mit Verlängerung und Elfmeterschießen: DFB-Pokal
+  (64 Teams), Toto-Pokal (32, Bayern), Bezirkspokal (64, Landesliga bis
+  A-Klasse). Bezirkssieger spielt Toto-Pokal, Toto-Sieger DFB-Pokal.
+  Zweite Mannschaften sind nicht startberechtigt.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

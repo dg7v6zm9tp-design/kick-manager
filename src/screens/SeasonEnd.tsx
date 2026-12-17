@@ -6,6 +6,7 @@ import { Button, Card, Stat, Title } from '../components/ui'
 import { leagueById, leagueOf } from '../engine/query'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
+import { describeCupResult } from '../engine/cup'
 import { bezirkById } from '../engine/world'
 import { useGame } from '../store/game'
 import type { GameState, PlayoffResult } from '../types'
@@ -69,6 +70,12 @@ export function SeasonEnd() {
           value={<span className="text-xl">{summary.topScorer?.name ?? '–'}</span>}
           sub={summary.topScorer ? `${summary.topScorer.goals} Tore · ${summary.topScorer.team}` : undefined}
         />
+        {summary.cup && (
+          <div className="col-span-2 rounded-xl bg-panel2 px-3 py-2 text-sm sm:col-span-4">
+            <span className="text-mut">Pokal: </span>
+            <span className="font-semibold">{describeCupResult(summary.cup)}</span>
+          </div>
+        )}
       </Card>
 
       <JobOffers game={game} switched={switched} onTake={takeJob} />

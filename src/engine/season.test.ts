@@ -25,7 +25,7 @@ import {
   topScorers,
   updateForm,
 } from './season'
-import { makeCareer } from './testkit'
+import { makeCareer, playRound, skipCups } from './testkit'
 import { senior } from './world'
 
 const newGame = (seed = 1) => makeCareer(seed)
@@ -77,7 +77,7 @@ describe('Tabelle', () => {
 
 describe('Saisonablauf', () => {
   it('ein Spieltag spielt die eigene Liga und zählt weiter', () => {
-    const s0 = newGame(3)
+    const s0 = skipCups(newGame(3))
     const s1 = playMatchday(s0)
     const own = userLeague(s1)
     expect(s1.season.played).toBe(1)
@@ -91,7 +91,7 @@ describe('Saisonablauf', () => {
   it('alle anderen Ligen laufen im gleichen Verhältnis mit', () => {
     let s = newGame(12)
     const rounds = seasonRounds(s)
-    for (let i = 0; i < 13; i++) s = playMatchday(s)
+    for (let i = 0; i < 13; i++) s = playRound(s)
     for (const l of senior(s)) {
       expect(l.played).toBe(Math.round((13 * l.matchdays.length) / rounds))
       // nur die eigene Liga hat ausgespielte Ereignisse
@@ -136,7 +136,7 @@ describe('Saisonablauf', () => {
   })
 
   it('übernimmt live gespielte Ergebnisse', () => {
-    const s0 = newGame(7)
+    const s0 = skipCups(newGame(7))
     const { states, userMatchId } = createMatchdayStates(s0)
     expect(userMatchId).toBeTruthy()
     const live = runToEnd(states[userMatchId!])
@@ -152,17 +152,17 @@ describe('Saisonablauf', () => {
     s = structuredClone(s)
     s.players[star].injuredMatches = 2
     s.players[user.lineup[1]!].suspendedMatches = 1
-    s = playMatchday(s)
+    s = playRound(s)
     expect(s.players[star].injuredMatches).toBe(1)
     expect(s.players[user.lineup[1]!].suspendedMatches).toBe(0)
     const md1 = userLeague(s).matchdays[0].find((m) => m.homeId === user.id || m.awayId === user.id)!
     expect(md1.result!.events!.some((e) => e.playerId === star)).toBe(false)
-    s = playMatchday(s)
+    s = playRound(s)
     expect(s.players[star].injuredMatches).toBe(0)
   })
 
   it('nur die eigene Liga hat Spieler, die Zuschauer passen zur Klasse', () => {
-    const s = playMatchday(newGame(10))
+    const s = playRound(newGame(10))
     const own = new Set(userLeague(s).teamIds)
     for (const p of Object.values(s.players)) if (p.teamId) expect(own.has(p.teamId)).toBe(true)
     const m = nextMatchFor(s, s.userTeamId)!

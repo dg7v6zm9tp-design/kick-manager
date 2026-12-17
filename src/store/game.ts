@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { BezirkId } from '../data/germany'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
+import { createCupMatch, nextFixture } from '../engine/cup'
 import { acceptJob } from '../engine/jobs'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
@@ -17,7 +18,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { Formation, GameState, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
+import type { Formation, GameState, Player, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -44,7 +45,7 @@ export type Screen =
 
 export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
 
-export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen'
+export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal'
 
 export type Speed = 1 | 2 | 5
 
@@ -62,7 +63,12 @@ export interface LiveState {
   speed: Speed
   paused: boolean
   halftimeShown: boolean
+  /** Pause vor der Verlängerung bzw. dem Elfmeterschießen schon gezeigt */
+  extraTimeShown: boolean
+  shootoutShown: boolean
   done: boolean
+  /** Leihkader der Pokalgegner (für Namen im Ticker) */
+  guests: Record<string, Player>
 }
 
 export interface GameStore {
@@ -228,6 +234,28 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!game || game.seasonEnded || game.gameOver) return
     if (get().live) return set({ screen: 'spiel' })
     const repaired = repairUserLineup(game)
+    const next = nextFixture(repaired)
+    if (!next) return
+    const base = { speed: 1 as Speed, paused: false, halftimeShown: false, extraTimeShown: false, shootoutShown: false, done: false }
+    if (next.kind === 'pokal') {
+      const { tie, cup, round } = next
+      const { match, guests } = createCupMatch(repaired, tie)
+      return set({
+        game: repaired,
+        screen: 'spiel',
+        live: {
+          ...base,
+          kind: 'pokal',
+          title: `${cup.name} · ${round.name}`,
+          fixtures: [{ id: tie.id, homeId: tie.homeId, awayId: tie.awayId }],
+          states: { [tie.id]: match },
+          order: [tie.id],
+          userMatchId: tie.id,
+          userSide: tie.homeId === repaired.userTeamId ? 'home' : 'away',
+          guests,
+        },
+      })
+    }
     const { states, userMatchId } = createMatchdayStates(repaired)
     const md = nextMatchday(repaired)
     if (!userMatchId || !md) return
@@ -236,6 +264,7 @@ export const useGame = create<GameStore>((set, get) => ({
       game: repaired,
       screen: 'spiel',
       live: {
+        ...base,
         kind: 'liga',
         title: `Spieltag ${um.matchday}`,
         fixtures: md.map(({ id, homeId, awayId }) => ({ id, homeId, awayId })),
@@ -243,10 +272,7 @@ export const useGame = create<GameStore>((set, get) => ({
         order: md.map((m) => m.id),
         userMatchId,
         userSide: um.homeId === repaired.userTeamId ? 'home' : 'away',
-        speed: 1,
-        paused: false,
-        halftimeShown: false,
-        done: false,
+        guests: {},
       },
     })
   },
@@ -258,7 +284,19 @@ export const useGame = create<GameStore>((set, get) => ({
     const user = states[live.userMatchId]
     const done = Object.values(states).every((st) => st.finished)
     const halftime = !live.halftimeShown && user.minute >= 45
-    set({ live: { ...live, states, done, paused: done || halftime, halftimeShown: live.halftimeShown || halftime } })
+    const extraTime = !live.extraTimeShown && user.extraTime
+    const shootout = !live.shootoutShown && !!user.shootout
+    set({
+      live: {
+        ...live,
+        states,
+        done,
+        paused: done || halftime || extraTime || shootout,
+        halftimeShown: live.halftimeShown || halftime,
+        extraTimeShown: live.extraTimeShown || extraTime,
+        shootoutShown: live.shootoutShown || shootout,
+      },
+    })
   },
   setSpeed: (speed) => {
     const live = get().live
@@ -279,7 +317,7 @@ export const useGame = create<GameStore>((set, get) => ({
       copy.away.autoSubs = true
       states[id] = runToEnd(copy)
     }
-    set({ live: { ...live, states, done: true, paused: true, halftimeShown: true } })
+    set({ live: { ...live, states, done: true, paused: true, halftimeShown: true, extraTimeShown: true, shootoutShown: true } })
   },
   liveSubstitute: (outId, inId) => {
     const live = get().live

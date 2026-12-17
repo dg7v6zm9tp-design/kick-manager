@@ -17,6 +17,15 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '')
 }
 
+/** Spielstand für den Ticker: im Elfmeterschießen dessen Stand, am Ende mit Zusatz */
+export function standText(e: MatchEvent): string {
+  const score = `${e.score[0]}:${e.score[1]}`
+  if (e.type === 'penScored' || e.type === 'penMissed') return e.pens ? `${e.pens[0]}:${e.pens[1]}` : score
+  if (e.type === 'fulltime' && e.pens) return `${score} n. V., ${e.pens[0]}:${e.pens[1]} i. E.`
+  if (e.type === 'fulltime' && e.minute > 90) return `${score} n. V.`
+  return score
+}
+
 /**
  * Tickertexte für alle Ereignisse. Deterministisch (gleiche Eingabe, gleiche
  * Texte) und ohne Wiederholung, solange es unbenutzte Varianten gibt.
@@ -46,7 +55,7 @@ export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: numb
       torwart: e.type === 'save' && e.assistId ? ctx.name(e.assistId) : 'der Torwart',
       rein: ctx.name(e.inId),
       raus: ctx.name(e.playerId),
-      stand: `${e.score[0]}:${e.score[1]}`,
+      stand: standText(e),
       heim: ctx.home,
       gast: ctx.away,
       stadion: ctx.stadium,

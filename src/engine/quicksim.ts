@@ -21,11 +21,11 @@ export function poisson(rng: Rng, lambda: number): number {
   return k
 }
 
-/** Ergebnis eines Spiels aus den Stärken (Heim, Gast) */
-export function quickScore(rng: Rng, home: number, away: number, neutral = false): [number, number] {
+/** Ergebnis eines Spiels aus den Stärken (Heim, Gast); share < 1 für Verlängerungen */
+export function quickScore(rng: Rng, home: number, away: number, neutral = false, share = 1): [number, number] {
   const d = home - away
-  const h = neutral ? (HOME_GOALS + AWAY_GOALS) / 2 : HOME_GOALS
-  const a = neutral ? (HOME_GOALS + AWAY_GOALS) / 2 : AWAY_GOALS
+  const h = (neutral ? (HOME_GOALS + AWAY_GOALS) / 2 : HOME_GOALS) * share
+  const a = (neutral ? (HOME_GOALS + AWAY_GOALS) / 2 : AWAY_GOALS) * share
   return [poisson(rng, h * Math.exp(RATING_K * d)), poisson(rng, a * Math.exp(-RATING_K * d))]
 }
 

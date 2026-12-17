@@ -77,12 +77,12 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     gameOver: false,
     seasonEnded: false,
     managerName: 'Trainer',
-    cup: null,
+    cups: [],
     transition: null,
     jobOffers: [],
     scouting: {},
     youthScout: 0,
-    totoWinnerId: null,
+    cupWinners: {},
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
   s.version = SAVE_VERSION
@@ -113,6 +113,12 @@ export function validateState(s: GameState): void {
     if (typeof t.balance !== 'number' || t.balance < 0) fail(`Kontostand von ${t.name}`)
   }
   if (user!.lineup.length !== 11) fail('eigene Aufstellung')
+  const teamIds = new Set(s.teams.map((t) => t.id))
+  if (!Array.isArray(s.cups)) fail('Pokale fehlen')
+  for (const c of s.cups) {
+    if (!Array.isArray(c.rounds) || c.rounds.length === 0 || typeof c.current !== 'number' || c.current > c.rounds.length) fail(`${c.name}`)
+    for (const r of c.rounds) for (const t of r.ties) if (!teamIds.has(t.homeId) || !teamIds.has(t.awayId)) fail(`Paarung im ${c.name}`)
+  }
 }
 
 /** Liest eine Speicherdatei (JSON-Text). Wirft SaveError mit deutscher Meldung. */
