@@ -1,0 +1,559 @@
+// Match-Engine: simuliert ein Spiel Minute für Minute.
+// Der Zustand ist reines JSON und lässt sich pausieren, ändern (Wechsel,
+// Taktik) und fortsetzen – dieselbe Engine treibt den Live-Ticker an.
+import { FORMATIONS } from '../data/formations'
+import type {
+  Formation,
+  MatchEvent,
+  MatchResult,
+  MatchStats,
+  Player,
+  Position,
+  Side,
+  Tactics,
+} from '../types'
+import { autoLineup, formFactor, positionFit, positionGroup } from './lineup'
+import { createRng, type Rng } from './rng'
+
+export const MAX_SUBS = 5
+export const MATCH_MINUTES = 90
+
+/** Kalibrierte Konstanten (siehe match.test.ts) */
+export const TUNING = {
+  possessionExp: 1.2,
+  chanceBase: 0.225,
+  chanceExp: 0.75,
+  goalBase: 0.155,
+  goalExp: 0.55,
+  homeAdvantage: 1.05,
+  dayFormSd: 0.035,
+  yellowPerMinute: 0.019,
+  redPerMinute: 0.0005,
+  injuryPerMinute: 0.0012,
+  conditionDrain: 0.3,
+}
+
+/** Was die Engine von einem Spieler wissen muss */
+export interface PlayerSnapshot {
+  id: string
+  position: Position
+  strength: number
+  form: number
+}
+
+export interface MatchSide {
+  teamId: string
+  tactics: Tactics
+  /** Spieler-IDs je Slot der Formation */
+  lineup: (string | null)[]
+  /** Auswechselspieler */
+  bench: string[]
+  /** alle beteiligten Spieler */
+  players: Player[]
+}
+
+export interface OnPitch {
+  playerId: string
+  /** Position des Slots, auf dem er spielt */
+  pos: Position
+  slot: number
+}
+
+export interface SideState {
+  teamId: string
+  tactics: Tactics
+  onPitch: OnPitch[]
+  bench: string[]
+  subsUsed: number
+  /** Spieler mit Gelb */
+  booked: string[]
+  sentOff: string[]
+  injured: string[]
+  /** alle Spieler, die eingesetzt wurden */
+  played: string[]
+  condition: Record<string, number>
+  /** Co-Trainer wechselt automatisch (KI) */
+  autoSubs: boolean
+  /** Tagesform-Faktor */
+  dayForm: number
+}
+
+/** Ballposition pro Minute für die 2D-Ansicht */
+export interface BallFrame {
+  /** 0 = Heim hat den Ball, 1 = Gast */
+  s: 0 | 1
+  /** 0 = Mittelfeld, 1 = Angriffsdrittel, 2 = Strafraum */
+  z: 0 | 1 | 2
+  /** seitliche Position 0–100 */
+  y: number
+}
+
+export interface MatchState {
+  minute: number
+  home: SideState
+  away: SideState
+  score: [number, number]
+  events: MatchEvent[]
+  frames: BallFrame[]
+  possessionMinutes: [number, number]
+  shots: [number, number]
+  onTarget: [number, number]
+  yellow: [number, number]
+  red: [number, number]
+  roster: Record<string, PlayerSnapshot>
+  rngState: number
+  finished: boolean
+}
+
+export interface Ratings {
+  att: number
+  mid: number
+  def: number
+  gk: number
+}
+
+const WEIGHTS: Record<Position, { att: number; mid: number; def: number; gk: number }> = {
+  TW: { att: 0, mid: 0, def: 0, gk: 1 },
+  IV: { att: 0, mid: 0.1, def: 1, gk: 0 },
+  AV: { att: 0.15, mid: 0.3, def: 0.75, gk: 0 },
+  ZM: { att: 0.2, mid: 1, def: 0.3, gk: 0 },
+  OM: { att: 0.55, mid: 0.7, def: 0.05, gk: 0 },
+  FL: { att: 0.8, mid: 0.35, def: 0.05, gk: 0 },
+  ST: { att: 1, mid: 0.1, def: 0, gk: 0 },
+}
+const NORM = { att: 4, mid: 4, def: 4, gk: 1 }
+
+const FORMATION_MOD: Record<Formation, { att: number; mid: number; def: number }> = {
+  '4-4-2': { att: 1, mid: 1, def: 1 },
+  '4-3-3': { att: 1.05, mid: 0.99, def: 0.97 },
+  '3-5-2': { att: 1.01, mid: 1.05, def: 0.96 },
+  '4-2-3-1': { att: 1.02, mid: 1.03, def: 0.99 },
+  '5-3-2': { att: 0.94, mid: 0.98, def: 1.07 },
+}
+
+const STYLE_MOD = {
+  defensiv: { att: 0.9, mid: 1, def: 1.08 },
+  ausgewogen: { att: 1, mid: 1, def: 1 },
+  offensiv: { att: 1.1, mid: 1, def: 0.92 },
+} as const
+
+const PRESSING_MOD = {
+  niedrig: { mid: 0.95, def: 1.02, drain: 0.8, cards: 0.85 },
+  mittel: { mid: 1, def: 1, drain: 1, cards: 1 },
+  hoch: { mid: 1.06, def: 0.99, drain: 1.35, cards: 1.3 },
+} as const
+
+export function conditionFactor(condition: number): number {
+  return 0.8 + 0.2 * Math.max(0, Math.min(100, condition)) / 100
+}
+
+function snapshot(p: Player): PlayerSnapshot {
+  return { id: p.id, position: p.position, strength: p.strength, form: p.form }
+}
+
+function effective(state: MatchState, side: SideState, op: OnPitch): number {
+  const p = state.roster[op.playerId]
+  return (
+    p.strength *
+    positionFit(p.position, op.pos) *
+    formFactor(p.form) *
+    conditionFactor(side.condition[op.playerId] ?? 100)
+  )
+}
+
+/** Angriffs-, Mittelfeld-, Abwehr- und Torwartstärke einer Mannschaft */
+export function sideRatings(state: MatchState, which: Side): Ratings {
+  const side = state[which]
+  const r = { att: 0, mid: 0, def: 0, gk: 0 }
+  for (const op of side.onPitch) {
+    const eff = effective(state, side, op)
+    const w = WEIGHTS[op.pos]
+    r.att += eff * w.att
+    r.mid += eff * w.mid
+    r.def += eff * w.def
+    r.gk += eff * w.gk
+  }
+  // Ohne Torwart steht notdürftig ein Feldspieler im Tor
+  if (r.gk === 0) r.gk = 20
+  const f = FORMATION_MOD[side.tactics.formation]
+  const s = STYLE_MOD[side.tactics.style]
+  const pr = PRESSING_MOD[side.tactics.pressing]
+  const home = which === 'home' ? TUNING.homeAdvantage : 1
+  const k = home * side.dayForm
+  return {
+    att: (r.att / NORM.att) * f.att * s.att * k,
+    mid: (r.mid / NORM.mid) * f.mid * s.mid * pr.mid * k,
+    def: (r.def / NORM.def) * f.def * s.def * pr.def * k,
+    gk: r.gk * k,
+  }
+}
+
+function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
+  const slots = FORMATIONS[side.tactics.formation]
+  const ids = new Set(side.players.map((p) => p.id))
+  let lineup = side.lineup.slice(0, slots.length)
+  if (lineup.filter((id) => id && ids.has(id)).length < 11) {
+    lineup = autoLineup(side.players, side.tactics.formation)
+  }
+  const onPitch: OnPitch[] = []
+  lineup.forEach((id, slot) => {
+    if (id && ids.has(id)) onPitch.push({ playerId: id, pos: slots[slot].pos, slot })
+  })
+  const starters = new Set(onPitch.map((o) => o.playerId))
+  const bench = side.bench.filter((id) => ids.has(id) && !starters.has(id)).slice(0, 9)
+  const condition: Record<string, number> = {}
+  for (const id of [...starters, ...bench]) condition[id] = 100
+  return {
+    teamId: side.teamId,
+    tactics: { ...side.tactics },
+    onPitch,
+    bench,
+    subsUsed: 0,
+    booked: [],
+    sentOff: [],
+    injured: [],
+    played: [...starters],
+    condition,
+    autoSubs,
+    dayForm: Math.max(0.9, Math.min(1.1, rng.normal(1, TUNING.dayFormSd))),
+  }
+}
+
+export interface CreateMatchOptions {
+  autoSubsHome?: boolean
+  autoSubsAway?: boolean
+}
+
+/** Bereitet ein Spiel vor (Anpfiff noch nicht erfolgt). */
+export function createMatch(home: MatchSide, away: MatchSide, seed: number, opts: CreateMatchOptions = {}): MatchState {
+  const rng = createRng(seed)
+  const roster: Record<string, PlayerSnapshot> = {}
+  for (const p of [...home.players, ...away.players]) roster[p.id] = snapshot(p)
+  const state: MatchState = {
+    minute: 0,
+    home: createSide(home, rng, opts.autoSubsHome ?? true),
+    away: createSide(away, rng, opts.autoSubsAway ?? true),
+    score: [0, 0],
+    events: [],
+    frames: [],
+    possessionMinutes: [0, 0],
+    shots: [0, 0],
+    onTarget: [0, 0],
+    yellow: [0, 0],
+    red: [0, 0],
+    roster,
+    rngState: 0,
+    finished: false,
+  }
+  state.events.push({ minute: 0, type: 'kickoff', side: null, score: [0, 0] })
+  state.rngState = rng.getState()
+  return state
+}
+
+const idx = (s: Side) => (s === 'home' ? 0 : 1)
+const other = (s: Side): Side => (s === 'home' ? 'away' : 'home')
+
+function pushEvent(state: MatchState, e: Omit<MatchEvent, 'score'>) {
+  state.events.push({ ...e, score: [state.score[0], state.score[1]] })
+}
+
+function removeFromPitch(side: SideState, playerId: string): OnPitch | undefined {
+  const i = side.onPitch.findIndex((o) => o.playerId === playerId)
+  if (i < 0) return undefined
+  return side.onPitch.splice(i, 1)[0]
+}
+
+/** Bester Bankspieler für eine Position */
+function bestBenchFor(state: MatchState, side: SideState, pos: Position): string | undefined {
+  let best: string | undefined
+  let bv = -1
+  for (const id of side.bench) {
+    const p = state.roster[id]
+    if (!p) continue
+    const v = p.strength * positionFit(p.position, pos) * formFactor(p.form)
+    if (v > bv) {
+      bv = v
+      best = id
+    }
+  }
+  return best
+}
+
+/**
+ * Auswechslung. Gibt false zurück, wenn sie nicht erlaubt ist
+ * (Kontingent erschöpft, Spieler nicht auf dem Feld oder nicht auf der Bank).
+ */
+export function substitute(state: MatchState, which: Side, outId: string, inId: string): boolean {
+  const side = state[which]
+  if (state.finished || side.subsUsed >= MAX_SUBS) return false
+  const benchIdx = side.bench.indexOf(inId)
+  if (benchIdx < 0) return false
+  const op = side.onPitch.find((o) => o.playerId === outId)
+  if (!op) return false
+  op.playerId = inId
+  side.bench.splice(benchIdx, 1)
+  side.subsUsed++
+  side.condition[inId] = 100
+  if (!side.played.includes(inId)) side.played.push(inId)
+  pushEvent(state, { minute: state.minute, type: 'sub', side: which, playerId: outId, inId })
+  return true
+}
+
+/** Taktikänderung während des Spiels; bei neuer Formation werden die Slots neu verteilt. */
+export function changeTactics(state: MatchState, which: Side, tactics: Tactics): void {
+  const side = state[which]
+  const formationChanged = tactics.formation !== side.tactics.formation
+  side.tactics = { ...tactics }
+  if (!formationChanged) return
+  const slots = FORMATIONS[tactics.formation]
+  const players = side.onPitch.map((o) => state.roster[o.playerId])
+  const free = new Set(slots.map((_, i) => i))
+  const assigned: OnPitch[] = []
+  // Torwart zuerst, dann nach Passung
+  const ordered = [...players].sort((a, b) => (a.position === 'TW' ? -1 : b.position === 'TW' ? 1 : 0))
+  for (const p of ordered) {
+    let bestSlot = -1
+    let bv = -1
+    for (const i of free) {
+      const v = positionFit(p.position, slots[i].pos)
+      if (v > bv) {
+        bv = v
+        bestSlot = i
+      }
+    }
+    if (bestSlot >= 0) {
+      free.delete(bestSlot)
+      assigned.push({ playerId: p.id, pos: slots[bestSlot].pos, slot: bestSlot })
+    }
+  }
+  side.onPitch = assigned
+}
+
+function chooseShooter(state: MatchState, side: SideState, rng: Rng): OnPitch {
+  return rng.weighted(side.onPitch, (o) => {
+    const w = WEIGHTS[o.pos].att + (o.pos === 'TW' ? 0 : 0.03)
+    return w * w * state.roster[o.playerId].strength
+  })
+}
+
+function chooseAssist(state: MatchState, side: SideState, shooter: string, rng: Rng): string | undefined {
+  const candidates = side.onPitch.filter((o) => o.playerId !== shooter && o.pos !== 'TW')
+  if (candidates.length === 0 || !rng.chance(0.74)) return undefined
+  return rng.weighted(candidates, (o) => {
+    const w = WEIGHTS[o.pos]
+    return (w.mid * 0.6 + w.att) * state.roster[o.playerId].strength
+  }).playerId
+}
+
+function chooseOffender(side: SideState, rng: Rng): OnPitch | undefined {
+  const field = side.onPitch.filter((o) => o.pos !== 'TW')
+  if (field.length === 0) return undefined
+  return rng.weighted(field, (o) => 0.4 + WEIGHTS[o.pos].def + WEIGHTS[o.pos].mid * 0.6)
+}
+
+function sendOff(state: MatchState, which: Side, playerId: string) {
+  const side = state[which]
+  removeFromPitch(side, playerId)
+  side.sentOff.push(playerId)
+  state.red[idx(which)]++
+}
+
+function handleInjury(state: MatchState, which: Side, rng: Rng) {
+  const side = state[which]
+  const victim = rng.pick(side.onPitch)
+  if (!victim) return
+  side.injured.push(victim.playerId)
+  pushEvent(state, { minute: state.minute, type: 'injury', side: which, playerId: victim.playerId })
+  // Verletzte werden immer ausgewechselt, solange Wechsel übrig sind
+  const replacement = bestBenchFor(state, side, victim.pos)
+  if (side.subsUsed < MAX_SUBS && replacement) {
+    substitute(state, which, victim.playerId, replacement)
+  } else {
+    removeFromPitch(side, victim.playerId)
+  }
+}
+
+function aiSubstitutions(state: MatchState, which: Side, rng: Rng) {
+  const side = state[which]
+  if (!side.autoSubs || side.subsUsed >= MAX_SUBS || state.minute < 55) return
+  // Bis zu 3 geplante Wechsel ab Minute 55, bevorzugt müde Spieler
+  const planned = Math.min(MAX_SUBS, 3 + (state.minute > 80 ? 1 : 0))
+  if (side.subsUsed >= planned || !rng.chance(0.09)) return
+  const tired = side.onPitch
+    .filter((o) => o.pos !== 'TW')
+    .sort((a, b) => (side.condition[a.playerId] ?? 100) - (side.condition[b.playerId] ?? 100))[0]
+  if (!tired || (side.condition[tired.playerId] ?? 100) > 82) return
+  const repl = bestBenchFor(state, side, tired.pos)
+  if (repl) substitute(state, which, tired.playerId, repl)
+}
+
+/**
+ * Spielstand-Effekt: Bei Gleichstand in der Schlussphase wird vorsichtiger
+ * gespielt, wer knapp hinten liegt, drängt auf den Ausgleich.
+ */
+export function gameStateFactor(state: MatchState, att: Side): number {
+  const diff = state.score[idx(att)] - state.score[idx(other(att))]
+  const m = state.minute
+  if (diff === 0) return m >= 70 ? 0.8 : 1
+  if (m < 60) return 1
+  if (diff === -1) return 1.15
+  if (diff === 1) return 0.85
+  return diff > 0 ? 0.9 : 1.05
+}
+
+function simulateMinute(state: MatchState, rng: Rng) {
+  const minute = state.minute
+  const rh = sideRatings(state, 'home')
+  const ra = sideRatings(state, 'away')
+
+  // Kondition
+  for (const which of ['home', 'away'] as Side[]) {
+    const side = state[which]
+    const drain = TUNING.conditionDrain * PRESSING_MOD[side.tactics.pressing].drain
+    for (const op of side.onPitch) {
+      side.condition[op.playerId] = Math.max(0, (side.condition[op.playerId] ?? 100) - drain * (0.85 + rng.random() * 0.3))
+    }
+  }
+
+  // Ballbesitz über Mittelfeldvergleich
+  const e = TUNING.possessionExp
+  const pHome = rh.mid ** e / (rh.mid ** e + ra.mid ** e)
+  const att: Side = rng.random() < pHome ? 'home' : 'away'
+  const def = other(att)
+  state.possessionMinutes[idx(att)]++
+  const ra1 = att === 'home' ? rh : ra
+  const rd1 = att === 'home' ? ra : rh
+
+  // Chance über Angriff vs. Abwehr, abhängig vom Spielstand
+  const pChance =
+    TUNING.chanceBase * (ra1.att / Math.max(1, rd1.def)) ** TUNING.chanceExp * gameStateFactor(state, att)
+  let zone: 0 | 1 | 2 = rng.chance(Math.min(0.8, 0.35 * (ra1.att / Math.max(1, rd1.def)))) ? 1 : 0
+
+  if (state[att].onPitch.length > 0 && rng.random() < pChance) {
+    zone = 2
+    const side = state[att]
+    const shooter = chooseShooter(state, side, rng)
+    const shooterEff = effective(state, side, shooter)
+    state.shots[idx(att)]++
+    const pGoal = Math.min(0.75, TUNING.goalBase * (shooterEff / Math.max(10, rd1.gk)) ** TUNING.goalExp)
+    if (rng.random() < pGoal) {
+      state.onTarget[idx(att)]++
+      state.score[idx(att)]++
+      const assistId = chooseAssist(state, side, shooter.playerId, rng)
+      pushEvent(state, { minute, type: 'goal', side: att, playerId: shooter.playerId, assistId })
+    } else {
+      const r = rng.random()
+      if (r < 0.38) {
+        state.onTarget[idx(att)]++
+        const gk = state[def].onPitch.find((o) => o.pos === 'TW')
+        pushEvent(state, { minute, type: 'save', side: att, playerId: shooter.playerId, assistId: gk?.playerId })
+      } else if (r < 0.44) {
+        pushEvent(state, { minute, type: 'post', side: att, playerId: shooter.playerId })
+      } else if (r < 0.62) {
+        pushEvent(state, { minute, type: 'chance', side: att, playerId: shooter.playerId })
+      } else {
+        pushEvent(state, { minute, type: 'miss', side: att, playerId: shooter.playerId })
+      }
+    }
+  }
+
+  state.frames.push({ s: att === 'home' ? 0 : 1, z: zone, y: rng.int(12, 88) })
+
+  // Karten
+  for (const which of ['home', 'away'] as Side[]) {
+    const side = state[which]
+    const k = PRESSING_MOD[side.tactics.pressing].cards * (which === def ? 1.3 : 0.7)
+    if (rng.random() < TUNING.yellowPerMinute * k) {
+      const off = chooseOffender(side, rng)
+      if (off) {
+        if (side.booked.includes(off.playerId)) {
+          // Verwarnte Spieler halten sich meist zurück
+          if (rng.chance(0.3)) {
+            state.yellow[idx(which)]++
+            pushEvent(state, { minute, type: 'secondYellow', side: which, playerId: off.playerId })
+            sendOff(state, which, off.playerId)
+          }
+        } else {
+          side.booked.push(off.playerId)
+          state.yellow[idx(which)]++
+          pushEvent(state, { minute, type: 'yellow', side: which, playerId: off.playerId })
+        }
+      }
+    } else if (rng.random() < TUNING.redPerMinute * k) {
+      const off = chooseOffender(side, rng)
+      if (off) {
+        pushEvent(state, { minute, type: 'red', side: which, playerId: off.playerId })
+        sendOff(state, which, off.playerId)
+      }
+    }
+    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute) handleInjury(state, which, rng)
+    aiSubstitutions(state, which, rng)
+  }
+}
+
+/** Simuliert die nächste Minute (veränderlich, ohne Kopie). */
+export function advance(state: MatchState): MatchState {
+  if (state.finished) return state
+  const rng = createRng(state.rngState)
+  state.minute++
+  simulateMinute(state, rng)
+  if (state.minute === 45) pushEvent(state, { minute: 45, type: 'halftime', side: null })
+  if (state.minute >= MATCH_MINUTES) {
+    state.finished = true
+    pushEvent(state, { minute: MATCH_MINUTES, type: 'fulltime', side: null })
+  }
+  state.rngState = rng.getState()
+  return state
+}
+
+/** Unveränderliche Variante für die UI: liefert einen neuen Zustand. */
+export function stepMinute(state: MatchState): MatchState {
+  return advance(structuredClone(state))
+}
+
+/** Spielt bis zum Abpfiff durch. */
+export function runToEnd(state: MatchState): MatchState {
+  while (!state.finished) advance(state)
+  return state
+}
+
+export function matchStats(state: MatchState): MatchStats {
+  const total = state.possessionMinutes[0] + state.possessionMinutes[1] || 1
+  const home = Math.round((state.possessionMinutes[0] / total) * 100)
+  return {
+    possession: [home, 100 - home],
+    shots: [...state.shots],
+    onTarget: [...state.onTarget],
+    yellow: [...state.yellow],
+    red: [...state.red],
+  }
+}
+
+export function toResult(state: MatchState, attendance = 0): MatchResult & { played: [string[], string[]] } {
+  return {
+    homeGoals: state.score[0],
+    awayGoals: state.score[1],
+    events: state.events,
+    stats: matchStats(state),
+    attendance,
+    played: [state.home.played.slice(), state.away.played.slice()],
+  }
+}
+
+/** Ganze Partie auf einmal simulieren. */
+export function simulateMatch(
+  home: Omit<MatchSide, 'tactics'>,
+  away: Omit<MatchSide, 'tactics'>,
+  tacticsHome: Tactics,
+  tacticsAway: Tactics,
+  rng: Rng,
+): MatchState {
+  const seed = rng.int(0, 0xffffffff)
+  const state = createMatch({ ...home, tactics: tacticsHome }, { ...away, tactics: tacticsAway }, seed)
+  return runToEnd(state)
+}
+
+/** Hilfsfunktion: Positionsgruppe eines Snapshots */
+export function snapshotGroup(p: PlayerSnapshot) {
+  return positionGroup(p.position)
+}

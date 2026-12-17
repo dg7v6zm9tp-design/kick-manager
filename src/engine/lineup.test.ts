@@ -5,6 +5,7 @@ import { createIdSource, generateLeague } from './generator'
 import {
   autoLineup,
   bestFormation,
+  chooseBench,
   effectiveStrength,
   formFactor,
   isAvailable,
@@ -108,6 +109,16 @@ describe('autoLineup', () => {
   it('bestFormation liefert eine gültige Formation', () => {
     const { list } = squad(4)
     expect(FORMATION_LIST).toContain(bestFormation(list))
+  })
+})
+
+describe('chooseBench', () => {
+  it('wählt 9 verfügbare Bankspieler inkl. Ersatztorwart', () => {
+    const { team, list, players } = squad(7)
+    const bench = chooseBench(list, team.lineup)
+    expect(bench).toHaveLength(9)
+    expect(bench.some((id) => players[id].position === 'TW')).toBe(true)
+    for (const id of bench) expect(team.lineup).not.toContain(id)
   })
 })
 

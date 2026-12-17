@@ -211,3 +211,21 @@ export function remapLineup(
   })
   return repairLineup(out, to, squad)
 }
+
+/**
+ * Ersatzbank: ein Ersatztorwart, danach je Mannschaftsteil der beste
+ * verfügbare Spieler, der Rest nach Stärke.
+ */
+export function chooseBench(squad: Player[], lineup: (string | null)[], size = 9): string[] {
+  const inXI = new Set(lineup.filter((x): x is string => !!x))
+  const pool = squad.filter((p) => isAvailable(p) && !inXI.has(p.id)).sort((a, b) => b.strength - a.strength)
+  const bench: Player[] = []
+  const take = (p: Player | undefined) => {
+    if (p && !bench.includes(p) && bench.length < size) bench.push(p)
+  }
+  take(pool.find((p) => p.position === 'TW'))
+  for (const g of ['Abwehr', 'Mittelfeld', 'Sturm'] as const) take(pool.find((p) => positionGroup(p.position) === g))
+  for (const pos of ['IV', 'AV', 'ZM', 'OM', 'FL', 'ST'] as const) take(pool.find((p) => p.position === pos && !bench.includes(p)))
+  for (const p of pool) if (p.position !== 'TW') take(p)
+  return bench.map((p) => p.id)
+}
