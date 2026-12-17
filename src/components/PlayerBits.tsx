@@ -36,6 +36,8 @@ export function StatusTag({ p }: { p: Player }) {
     return <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">verletzt {p.injuredMatches}</span>
   if (p.suspendedMatches > 0)
     return <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">gesperrt {p.suspendedMatches}</span>
+  if (p.teamId && p.contractYears === 0)
+    return <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-mut">Vertrag endet</span>
   return null
 }
 

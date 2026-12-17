@@ -76,7 +76,7 @@ export function buyBlocker(state: GameState, p: Player, cost: number): string | 
   return null
 }
 
-function nextShirt(state: GameState, teamId: string, pos: Player['position']): number {
+export function nextShirt(state: GameState, teamId: string, pos: Player['position']): number {
   const used = new Set(squadOf(state, teamId).map((p) => p.shirt))
   const preferred = pos === 'TW' ? [1, 12, 22, 30, 33] : []
   for (const n of preferred) if (!used.has(n)) return n
@@ -265,6 +265,48 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
   offer.status = 'angenommen'
   news(state, `${playerName(p)} wechselt für ${fmt(offer.amount)} zu ${buyer.name}.`)
   return { state, outcome: 'angenommen', message: `${playerName(p)} ist verkauft.` }
+}
+
+/** Gehaltsforderung bei einer Vertragsverlängerung */
+export function extensionSalary(p: Player): number {
+  return Math.max(p.salary, Math.round((salaryFor(p.strength, p.age) * 1.05) / 5_000) * 5_000)
+}
+
+/** Höchstalter für neue Verträge: mit 36 endet jede Karriere */
+export const MAX_CONTRACT_AGE = 36
+
+/** Laufzeiten, die ein Spieler für eine Verlängerung akzeptiert */
+export function extensionYears(p: Player): number[] {
+  const left = MAX_CONTRACT_AGE - p.age
+  if (left <= 0) return []
+  return [1, 2, 3].filter((y) => y <= left)
+}
+
+/** Grund, warum eine Verlängerung nicht geht, oder null */
+export function extensionBlocker(state: GameState, p: Player, years: number): string | null {
+  if (p.teamId !== state.userTeamId) return 'Nur eigene Spieler können verlängert werden.'
+  if (p.contractYears >= 2) return 'Der Vertrag läuft noch lange genug.'
+  if (!extensionYears(p).includes(years)) return 'Der Spieler möchte seine Karriere bald beenden.'
+  const user = teamById(state, state.userTeamId)
+  if (payroll(state, user.id) - p.salary + extensionSalary(p) > user.salaryBudget) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
+  return null
+}
+
+/** Vertrag eines eigenen Spielers verlängern */
+export function extendContract(prev: GameState, playerId: string, years: number): TransferResult {
+  const p0 = prev.players[playerId]
+  if (!p0) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
+  const blocker = extensionBlocker(prev, p0, years)
+  if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
+  const state = structuredClone(prev)
+  const p = state.players[playerId]
+  p.salary = extensionSalary(p)
+  p.contractYears += years
+  return {
+    state,
+    outcome: 'angenommen',
+    message: `${playerName(p)} verlängert um ${years === 1 ? 'eine Saison' : `${years} Saisons`} (${fmt(p.salary)} pro Saison).`,
+  }
 }
 
 /** Fenster schließt: offene Angebote verfallen, Verhandlungen enden */

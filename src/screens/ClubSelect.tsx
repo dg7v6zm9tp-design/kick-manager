@@ -1,10 +1,19 @@
 import { useMemo, useState } from 'react'
 import { Crest } from '../components/Crest'
+import { SlotPicker } from '../components/SaveSlots'
 import { Button, Card } from '../components/ui'
 import { squadStrength } from '../engine/ai'
 import { objectiveFor } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
+import { firstFreeSlot, listSlots, storageAvailable, type SlotId } from '../store/storage'
+
+/** Freier Platz, sonst der am längsten nicht gespeicherte */
+function defaultSlot(): SlotId {
+  const free = firstFreeSlot()
+  if (free) return free
+  return [...listSlots()].sort((a, b) => (a.meta?.savedAt ?? '').localeCompare(b.meta?.savedAt ?? ''))[0].slot
+}
 
 export function ClubSelect() {
   const setup = useGame((s) => s.setup)
@@ -12,6 +21,8 @@ export function ClubSelect() {
   const newSetup = useGame((s) => s.newSetup)
   const [selected, setSelected] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const canStore = storageAvailable()
+  const [slot, setSlot] = useState<SlotId>(defaultSlot)
 
   const clubs = useMemo(() => {
     if (!setup) return []
@@ -29,7 +40,7 @@ export function ClubSelect() {
   const chosen = clubs.find((c) => c.t.id === selected)
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-40 pt-6">
+    <div className="mx-auto max-w-3xl px-4 pb-64 pt-6">
       <h1 className="font-display text-4xl font-bold leading-tight">Wähle deinen Verein</h1>
       <p className="mt-1 text-mut">Favorit oder Abstiegskandidat – der Vorstand setzt das Saisonziel nach der Kaderstärke.</p>
       <ul className="mt-5 grid gap-2">
@@ -62,6 +73,11 @@ export function ClubSelect() {
       </ul>
       <div className="fixed inset-x-0 bottom-0 border-t border-line bg-night/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <Card className="mx-auto flex max-w-3xl flex-wrap items-end gap-3 rounded-none bg-transparent">
+          {canStore && (
+            <div className="w-full">
+              <SlotPicker value={slot} onChange={setSlot} />
+            </div>
+          )}
           <label className="min-w-40 flex-1">
             <span className="text-xs text-mut">Dein Name als Trainer</span>
             <input
@@ -76,7 +92,7 @@ export function ClubSelect() {
           <Button variant="ghost" onClick={() => newSetup()}>
             Neue Liga
           </Button>
-          <Button disabled={!chosen} onClick={() => chosen && chooseClub(chosen.t.id, name)}>
+          <Button disabled={!chosen} onClick={() => chosen && chooseClub(chosen.t.id, name, canStore ? slot : null)}>
             {chosen ? `Mit ${chosen.t.shortName} starten` : 'Verein wählen'}
           </Button>
         </Card>

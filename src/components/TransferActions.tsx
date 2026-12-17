@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { buyBlocker, askingPrice, newSalary, signingFee, talksBroken, transferWindow } from '../engine/transfers'
+import {
+  askingPrice,
+  buyBlocker,
+  extensionBlocker,
+  extensionSalary,
+  extensionYears,
+  newSalary,
+  signingFee,
+  talksBroken,
+  transferWindow,
+} from '../engine/transfers'
 import { formatMoney, roundMoney } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
@@ -98,6 +108,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
       {!window.open && <p className="text-sm text-mut">{window.label}</p>}
+      {player.contractYears < 2 && <ContractActions game={game} player={player} />}
       {offer ? (
         <>
           <div className="text-sm">
@@ -121,6 +132,40 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
           Auf dem Transfermarkt anbieten
         </Button>
       )}
+      <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Vertrag verlängern (für Verträge mit höchstens einer Saison Restlaufzeit) */
+export function ContractActions({ game, player, compact = false }: { game: GameState; player: Player; compact?: boolean }) {
+  const extend = useGame((s) => s.extend)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  if (player.teamId !== game.userTeamId) return null
+  if (player.contractYears >= 2) return <Feedback fb={fb} />
+  const years = extensionYears(player)
+  if (years.length === 0) {
+    return <p className="text-sm text-mut">{player.age} Jahre – der Spieler beendet nach Vertragsende seine Karriere.</p>
+  }
+  const salary = extensionSalary(player)
+  return (
+    <div className="grid gap-2">
+      {!compact && (
+        <div className="text-sm">
+          {player.contractYears === 0 ? 'Vertrag endet zum Saisonende.' : 'Vertrag läuft noch eine Saison.'} Forderung: <b>{formatMoney(salary)}</b>/Saison
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {years.map((y) => {
+          const blocker = extensionBlocker(game, player, y)
+          return (
+            <Button key={y} variant="ghost" className="flex-1" disabled={!!blocker} title={blocker ?? undefined} onClick={() => setFb(extend(player.id, y))}>
+              +{y} {y === 1 ? 'Saison' : 'Saisons'}
+            </Button>
+          )
+        })}
+      </div>
+      {extensionBlocker(game, player, years[0]) && !fb && <p className="text-xs text-loss">{extensionBlocker(game, player, years[0])}</p>}
       <Feedback fb={fb} />
     </div>
   )

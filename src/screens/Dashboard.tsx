@@ -27,7 +27,15 @@ export function Dashboard() {
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-4">
-        {next ? (
+        {game.gameOver ? (
+          <Card className="bg-loss/15">
+            <Title>Entlassen</Title>
+            <p className="mt-1 text-mut">Der Vorstand hat sich von dir getrennt. Starte eine neue Karriere.</p>
+            <Button className="mt-3" onClick={() => go('saisonende')}>
+              Zur Bilanz
+            </Button>
+          </Card>
+        ) : next ? (
           <NextMatch />
         ) : (
           <Card>
@@ -42,7 +50,7 @@ export function Dashboard() {
         <Card className="grid grid-cols-3 gap-3">
           <Stat label="Tabellenplatz" value={row.played > 0 ? `${place}.` : '–'} sub={`${row.points} Punkte`} />
           <Stat label="Saisonziel" value={`${game.season.objective.targetPlace}.`} sub={game.season.objective.label} />
-          <Stat label="Kontostand" value={<span className="text-2xl">{formatMoney(team.balance)}</span>} sub={`Vorstand ${game.boardConfidence} %`} />
+          <Stat label="Kontostand" value={<span className="whitespace-nowrap text-xl">{formatMoney(team.balance)}</span>} sub={`Vorstand ${game.boardConfidence} %`} />
         </Card>
 
         <Card>

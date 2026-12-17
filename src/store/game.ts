@@ -3,9 +3,12 @@ import { create } from 'zustand'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
+import { startNewSeason } from '../engine/newseason'
+import { parseSave, SaveError } from '../engine/save'
 import { createMatchdayStates, playMatchday, squadOf } from '../engine/season'
 import {
   acceptCounter,
+  extendContract,
   makeBid,
   requestOffer,
   respondToOffer,
@@ -13,6 +16,7 @@ import {
   type TransferResult,
 } from '../engine/transfers'
 import type { Formation, GameState, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
+import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
 
 export type TransferFeedback = Omit<TransferResult, 'state'>
 
@@ -50,6 +54,12 @@ export interface LiveState {
 
 export interface GameStore {
   game: GameState | null
+  /** Speicherplatz des laufenden Spiels (null = nicht gespeichert) */
+  slot: SlotId | null
+  /** Letzter Speicherfehler oder null */
+  saveError: string | null
+  /** Zeitpunkt des letzten erfolgreichen Speicherns */
+  savedAt: string | null
   setup: LeagueSetup | null
   screen: Screen
   ligaTab: LigaTab
@@ -57,8 +67,15 @@ export interface GameStore {
   setLigaTab: (tab: LigaTab) => void
   /** Neue Liga zur Vereinsauswahl erzeugen */
   newSetup: (seed?: number) => void
-  /** Karriere mit gewähltem Verein starten */
-  chooseClub: (teamId: string, managerName: string) => void
+  /** Karriere mit gewähltem Verein auf einem Speicherplatz starten */
+  chooseClub: (teamId: string, managerName: string, slot: SlotId | null) => void
+  /** Nach dem Saisonende in die nächste Saison wechseln */
+  newSeason: () => void
+  // Speicherstände
+  loadSlot: (slot: SlotId) => string | null
+  saveToSlot: (slot: SlotId) => string | null
+  removeSlot: (slot: SlotId) => void
+  importSave: (text: string, slot: SlotId | null) => string | null
   /** Nächsten Spieltag sofort simulieren */
   playNextInstant: () => void
   /** Spielstand direkt setzen (Laden, Tests) */
@@ -87,6 +104,7 @@ export interface GameStore {
   signFree: (playerId: string) => TransferFeedback
   answerOffer: (offerId: string, accept: boolean) => TransferFeedback
   offerPlayer: (playerId: string) => TransferFeedback
+  extend: (playerId: string, years: number) => TransferFeedback
 }
 
 /** Ändert den eigenen Verein unveränderlich */
@@ -94,8 +112,18 @@ function withUserTeam(game: GameState, fn: (t: Team) => Team): GameState {
   return { ...game, teams: game.teams.map((t) => (t.id === game.userTeamId ? fn(t) : t)) }
 }
 
+const boot = loadActive()
+
+/** Bildschirm nach einem Spieltag */
+function afterMatchday(game: GameState, current: Screen): Screen {
+  return game.seasonEnded || game.gameOver ? 'saisonende' : current
+}
+
 export const useGame = create<GameStore>((set, get) => ({
-  game: null,
+  game: boot?.state ?? null,
+  slot: boot?.slot ?? null,
+  saveError: null,
+  savedAt: null,
   setup: null,
   screen: 'start',
   ligaTab: 'tabelle',
@@ -105,17 +133,53 @@ export const useGame = create<GameStore>((set, get) => ({
     const s = seed ?? Math.floor(Math.random() * 0xffffffff)
     set({ setup: createLeagueSetup(s), screen: 'auswahl' })
   },
-  chooseClub: (teamId, managerName) => {
+  chooseClub: (teamId, managerName, slot) => {
     const setup = get().setup
     if (!setup) return
     const game = startCareer(setup, teamId, managerName.trim() || 'Trainer')
-    set({ game, setup: null, screen: 'uebersicht' })
+    set({ game, slot, live: null, setup: null, screen: 'uebersicht' })
+  },
+  newSeason: () => {
+    const game = get().game
+    if (!game || !game.seasonEnded || game.gameOver) return
+    set({ game: startNewSeason(game), screen: 'uebersicht' })
+  },
+  loadSlot: (slot) => {
+    try {
+      const game = readSlot(slot)
+      if (!game) return 'Dieser Speicherplatz ist leer.'
+      set({ game, slot, live: null, setup: null, saveError: null, screen: afterMatchday(game, 'uebersicht') })
+      return null
+    } catch (e) {
+      return e instanceof SaveError ? e.message : 'Der Spielstand konnte nicht geladen werden.'
+    }
+  },
+  saveToSlot: (slot) => {
+    const game = get().game
+    if (!game) return 'Kein Spiel geladen.'
+    const error = writeSlot(slot, game)
+    set(error ? { saveError: error } : { slot, saveError: null, savedAt: new Date().toISOString() })
+    return error
+  },
+  removeSlot: (slot) => {
+    deleteSlot(slot)
+    if (get().slot === slot) set({ slot: null })
+  },
+  importSave: (text, slot) => {
+    let game: GameState
+    try {
+      game = parseSave(text).state
+    } catch (e) {
+      return e instanceof SaveError ? e.message : 'Die Datei konnte nicht gelesen werden.'
+    }
+    set({ game, slot, live: null, setup: null, screen: afterMatchday(game, 'uebersicht') })
+    return null
   },
   playNextInstant: () => {
     const game = get().game
     if (!game || game.seasonEnded || game.gameOver) return
     const next = playMatchday(game)
-    set({ game: next, screen: next.seasonEnded ? 'saisonende' : get().screen })
+    set({ game: next, screen: afterMatchday(next, get().screen) })
   },
   setGame: (game) => set({ game }),
   update: (fn) => {
@@ -215,7 +279,7 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!live.done) get().finishLive()
     const finished = get().live!.states
     const next = playMatchday(game, finished)
-    set({ game: next, live: null, screen: next.seasonEnded ? 'saisonende' : 'uebersicht' })
+    set({ game: next, live: null, screen: afterMatchday(next, 'uebersicht') })
   },
 
   bid: (playerId, amount) => applyTransfer(set, get, (g) => makeBid(g, playerId, amount)),
@@ -223,7 +287,16 @@ export const useGame = create<GameStore>((set, get) => ({
   signFree: (playerId) => applyTransfer(set, get, (g) => signFreeAgent(g, playerId)),
   answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
+  extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
 }))
+
+// Automatisch speichern, sobald sich der Spielstand ändert (u. a. nach jedem Spieltag).
+// Während eines Live-Spiels ändert sich der Spielstand nicht; gespeichert wird danach.
+useGame.subscribe((s, prev) => {
+  if (!s.game || s.game === prev.game || !s.slot) return
+  const error = writeSlot(s.slot, s.game)
+  if (error !== s.saveError || !error) useGame.setState(error ? { saveError: error } : { saveError: null, savedAt: new Date().toISOString() })
+})
 
 function applyTransfer(
   set: (p: Partial<GameStore>) => void,

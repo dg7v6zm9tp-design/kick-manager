@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e7d4b"/>
+      <stop offset="1" stop-color="#1c5a34"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0f0d"/>
+  <rect x="40" y="40" width="432" height="432" rx="84" fill="url(#g)"/>
+  <!-- Mittellinie und Mittelkreis -->
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="10">
+    <line x1="40" y1="256" x2="472" y2="256"/>
+    <circle cx="256" cy="256" r="126"/>
+  </g>
+  <!-- Ball -->
+  <circle cx="256" cy="256" r="92" fill="#f4f7f5"/>
+  <polygon points="256,214 296,243 281,290 231,290 216,243" fill="#0b0f0d"/>
+  <g stroke="#0b0f0d" stroke-width="9" stroke-linecap="round">
+    <line x1="256" y1="214" x2="256" y2="166"/>
+    <line x1="296" y1="243" x2="340" y2="227"/>
+    <line x1="281" y1="290" x2="309" y2="330"/>
+    <line x1="231" y1="290" x2="203" y2="330"/>
+    <line x1="216" y1="243" x2="172" y2="227"/>
+  </g>
+</svg>

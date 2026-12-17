@@ -150,6 +150,23 @@ export function objectiveFor(state: Pick<GameState, 'players' | 'teams'>, teamId
   return { targetPlace: 8, label: 'Klassenerhalt (Platz 8)' }
 }
 
+/** Erwartete Punkte pro Spiel je Saisonziel */
+export function expectedPoints(objective: Objective): number {
+  const t = objective.targetPlace
+  return t <= 1 ? 2.2 : t <= 3 ? 1.9 : t <= 5 ? 1.55 : t <= 7 ? 1.25 : 1.0
+}
+
+/** Vorstandsvertrauen nach einem Spiel: Punkte gemessen an der Erwartung */
+export function confidenceAfterMatch(confidence: number, points: number, objective: Objective): number {
+  const delta = (points - expectedPoints(objective)) * 3
+  return Math.max(0, Math.min(100, Math.round(confidence + delta)))
+}
+
+/** Entlassung während der Saison: Vertrauen aufgebraucht und weit hinter dem Ziel */
+export function sackedMidSeason(confidence: number, played: number, place: number, objective: Objective): boolean {
+  return played >= WINTER_BREAK_AFTER && played < MATCHDAYS && confidence <= 10 && place >= Math.min(10, objective.targetPlace + 3)
+}
+
 /** Ziel klar verfehlt → Entlassung */
 export function objectiveFailedBadly(objective: Objective, place: number): boolean {
   if (objective.targetPlace >= 8) return place >= 10
@@ -277,6 +294,15 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
       attendance: res.attendance,
     }
 
+    if (isUser) {
+      const o = outcomeFor(m, state.userTeamId)
+      const before = state.boardConfidence
+      state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective)
+      if (before >= 30 && state.boardConfidence < 30) {
+        state.news.push(news(state, 'Der Vorstand ist unzufrieden mit den Ergebnissen. Es muss sich etwas ändern.', 'vorstand'))
+      }
+    }
+
     const sides = [
       { team: home, played: res.played[0], side: 'home' as const },
       { team: away, played: res.played[1], side: 'away' as const },
@@ -350,6 +376,11 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
     generateIncomingOffers(state)
   }
   if (state.season.played >= MATCHDAYS) endSeason(state)
+  else if (sackedMidSeason(state.boardConfidence, state.season.played, tablePlace(state, state.userTeamId), state.season.objective)) {
+    state.gameOver = true
+    state.history.push(seasonSummary(state))
+    state.news.push(news(state, 'Der Vorstand hat die Geduld verloren und trennt sich mit sofortiger Wirkung von dir.', 'vorstand'))
+  }
   return state
 }
 
@@ -359,13 +390,13 @@ export function endSeason(state: GameState): void {
   state.history.push(summary)
   state.seasonEnded = true
   if (summary.objectiveMet) {
-    state.boardConfidence = Math.min(100, state.boardConfidence + 20)
+    state.boardConfidence = Math.min(100, state.boardConfidence + 15)
     state.news.push(news(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))
   } else if (objectiveFailedBadly(summary.objective, summary.place) || state.boardConfidence < 25) {
     state.gameOver = true
     state.news.push(news(state, `Saisonziel klar verfehlt (Platz ${summary.place}). Der Vorstand trennt sich von dir.`, 'vorstand'))
   } else {
-    state.boardConfidence = Math.max(0, state.boardConfidence - 25)
+    state.boardConfidence = Math.max(0, state.boardConfidence - 15)
     state.news.push(news(state, `Saisonziel knapp verfehlt (Platz ${summary.place}). Der Vorstand erwartet eine Steigerung.`, 'vorstand'))
   }
 }

@@ -1,0 +1,130 @@
+// Speicherstände: Serialisierung, Prüfung und Migration (ohne Browser-APIs).
+import type { GameState, TeamColors } from '../types'
+import { SAVE_VERSION } from './game'
+import { MATCHDAYS } from './query'
+
+export const SAVE_APP = 'kick-manager'
+
+export interface SaveFile {
+  app: typeof SAVE_APP
+  version: number
+  savedAt: string
+  state: GameState
+}
+
+/** Kurzinfo für die Liste der Speicherstände */
+export interface SaveMeta {
+  club: string
+  abbr: string
+  colors: TeamColors
+  manager: string
+  seasonLabel: string
+  played: number
+  seasonEnded: boolean
+  gameOver: boolean
+  savedAt: string
+}
+
+export class SaveError extends Error {}
+
+export function saveMeta(state: GameState, savedAt: string): SaveMeta {
+  const team = state.teams.find((t) => t.id === state.userTeamId)
+  return {
+    club: team?.name ?? '?',
+    abbr: team?.abbr ?? '?',
+    colors: team?.colors ?? { primary: '#2e7d4b', secondary: '#ffffff' },
+    manager: state.managerName,
+    seasonLabel: state.season.label,
+    played: state.season.played,
+    seasonEnded: state.seasonEnded,
+    gameOver: state.gameOver,
+    savedAt,
+  }
+}
+
+export function serializeSave(state: GameState, savedAt = new Date().toISOString()): string {
+  const file: SaveFile = { app: SAVE_APP, version: SAVE_VERSION, savedAt, state }
+  return JSON.stringify(file)
+}
+
+/**
+ * Migrationen: Schlüssel = Version, von der migriert wird.
+ * Jede Funktion hebt den Zustand um genau eine Version an.
+ */
+const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, unknown>> = {}
+
+const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Hebt einen alten Spielstand auf die aktuelle Version und ergänzt fehlende Felder */
+export function migrate(raw: Record<string, unknown>, fromVersion: number): GameState {
+  let s = raw
+  let v = fromVersion
+  while (v < SAVE_VERSION) {
+    const step = MIGRATIONS[v]
+    if (step) s = step(s)
+    v++
+  }
+  // Felder, die in späteren Ständen dazukamen, bekommen Standardwerte
+  const defaults: Partial<GameState> = {
+    ledger: [],
+    offers: [],
+    negotiations: [],
+    news: [],
+    history: [],
+    boardConfidence: 60,
+    gameOver: false,
+    seasonEnded: false,
+    managerName: 'Trainer',
+  }
+  for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
+  s.version = SAVE_VERSION
+  return s as unknown as GameState
+}
+
+/** Grobe Plausibilitätsprüfung, damit kaputte Dateien nicht das Spiel zerstören */
+export function validateState(s: GameState): void {
+  const fail = (why: string) => {
+    throw new SaveError(`Der Spielstand ist beschädigt (${why}).`)
+  }
+  if (!Array.isArray(s.teams) || s.teams.length < 2) fail('Vereine fehlen')
+  if (!isObject(s.players)) fail('Spieler fehlen')
+  if (!s.teams.some((t) => t.id === s.userTeamId)) fail('eigener Verein fehlt')
+  if (!isObject(s.season) || !Array.isArray(s.season.matchdays) || s.season.matchdays.length !== MATCHDAYS) fail('Spielplan fehlt')
+  if (typeof s.season.played !== 'number' || s.season.played < 0 || s.season.played > MATCHDAYS) fail('Spieltag ungültig')
+  if (typeof s.rngState !== 'number' || typeof s.nextId !== 'number') fail('Zufallszustand fehlt')
+  for (const t of s.teams) {
+    if (!Array.isArray(t.lineup) || t.lineup.length !== 11) fail(`Aufstellung von ${t.name}`)
+    if (typeof t.balance !== 'number' || t.balance < 0) fail(`Kontostand von ${t.name}`)
+  }
+}
+
+/** Liest eine Speicherdatei (JSON-Text). Wirft SaveError mit deutscher Meldung. */
+export function parseSave(text: string): { state: GameState; savedAt: string } {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new SaveError('Die Datei ist kein gültiges JSON.')
+  }
+  if (!isObject(data) || data.app !== SAVE_APP || !isObject(data.state)) {
+    throw new SaveError('Das ist kein Spielstand des Kick Managers.')
+  }
+  const version = typeof data.version === 'number' ? data.version : 0
+  if (version > SAVE_VERSION) throw new SaveError('Der Spielstand stammt aus einer neueren Version des Spiels.')
+  const state = migrate(structuredClone(data.state), version)
+  validateState(state)
+  return { state, savedAt: typeof data.savedAt === 'string' ? data.savedAt : '' }
+}
+
+/** Dateiname für den Export, z. B. kick-manager-waldbach-2026-27-st05.json */
+export function exportFileName(state: GameState): string {
+  const team = state.teams.find((t) => t.id === state.userTeamId)
+  const club = (team?.shortName ?? 'verein')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+  return `kick-manager-${club}-${state.season.label.replace('/', '-')}-st${String(state.season.played).padStart(2, '0')}.json`
+}

@@ -1,12 +1,22 @@
+import { useState } from 'react'
+import { SaveSlots } from '../components/SaveSlots'
+import { ImportSave } from '../components/SaveTransfer'
 import { Stadium } from '../components/Stadium'
 import { Button } from '../components/ui'
 import { useGame } from '../store/game'
+import { listSlots } from '../store/storage'
 
 export function StartScreen() {
   const newSetup = useGame((s) => s.newSetup)
+  const game = useGame((s) => s.game)
+  const go = useGame((s) => s.go)
+  const [panel, setPanel] = useState<'laden' | 'import' | null>(null)
+  const hasSaves = listSlots().some((s) => s.meta)
+  const team = game?.teams.find((t) => t.id === game.userTeamId)
+
   return (
     <div className="flex min-h-full flex-col">
-      <div className="relative h-[52vh] min-h-72 overflow-hidden">
+      <div className="relative h-[46vh] min-h-64 overflow-hidden">
         <Stadium />
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-night to-transparent" />
       </div>
@@ -16,9 +26,33 @@ export function StartScreen() {
           Übernimm einen Verein, stell die Elf auf, handle am Transfermarkt und erlebe jedes Spiel im Live-Ticker.
         </p>
         <div className="mt-6 grid gap-3">
-          <Button onClick={() => newSetup()} className="min-h-12 text-lg">
+          {game && team && (
+            <Button
+              onClick={() => go(game.seasonEnded || game.gameOver ? 'saisonende' : 'uebersicht')}
+              className="min-h-14 text-lg"
+            >
+              <span className="grid leading-tight">
+                <span>Weiterspielen</span>
+                <span className="text-xs font-normal opacity-85">
+                  {team.name} · Saison {game.season.label}
+                  {game.gameOver ? ' · entlassen' : game.seasonEnded ? ' · Saisonende' : ` · Spieltag ${game.season.played + 1}`}
+                </span>
+              </span>
+            </Button>
+          )}
+          <Button variant={game ? 'ghost' : 'primary'} onClick={() => newSetup()} className="min-h-12 text-lg">
             Neues Spiel
           </Button>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="ghost" disabled={!hasSaves} aria-expanded={panel === 'laden'} onClick={() => setPanel(panel === 'laden' ? null : 'laden')}>
+              Spielstand laden
+            </Button>
+            <Button variant="ghost" aria-expanded={panel === 'import'} onClick={() => setPanel(panel === 'import' ? null : 'import')}>
+              Importieren
+            </Button>
+          </div>
+          {panel === 'laden' && <SaveSlots mode="load" />}
+          {panel === 'import' && <ImportSave />}
         </div>
       </div>
     </div>

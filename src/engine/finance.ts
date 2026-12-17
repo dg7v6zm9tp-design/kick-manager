@@ -25,7 +25,7 @@ export function ticketPrice(team: Team): number {
 
 /** Fernsehgeld pro Spieltag – deckt das Gehaltsbudget */
 export function tvMoney(team: Team): number {
-  return Math.round(team.salaryBudget / 18 / 1000) * 1000
+  return Math.round((team.salaryBudget * 0.8) / 18 / 1000) * 1000
 }
 
 /** Siegprämie des Sponsors */
@@ -37,13 +37,20 @@ export function winBonus(team: Team): number {
  * Bucht Geld auf ein Vereinskonto. Ausgaben werden gekappt, sodass der
  * Kontostand nie negativ wird. Gibt den tatsächlich gebuchten Betrag zurück.
  */
-export function book(state: GameState, teamId: string, amount: number, kind: LedgerKind, text: string): number {
+export function book(
+  state: GameState,
+  teamId: string,
+  amount: number,
+  kind: LedgerKind,
+  text: string,
+  matchday = state.season.played + 1,
+): number {
   const team = state.teams.find((t) => t.id === teamId)
   if (!team) return 0
   const applied = amount < 0 ? -Math.min(team.balance, -amount) : amount
   team.balance += applied
   if (teamId === state.userTeamId && applied !== 0) {
-    state.ledger.push({ season: state.season.number, matchday: state.season.played + 1, kind, amount: applied, text })
+    state.ledger.push({ season: state.season.number, matchday, kind, amount: applied, text })
   }
   return applied
 }
