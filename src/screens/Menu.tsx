@@ -5,6 +5,7 @@ import { ExportSave, ImportSave } from '../components/SaveTransfer'
 import { Button, Card, Title } from '../components/ui'
 import { teamById } from '../engine/season'
 import { useGame } from '../store/game'
+import { storageAvailable } from '../store/storage'
 
 function confidenceLabel(c: number): string {
   if (c >= 75) return 'Der Vorstand ist begeistert.'
@@ -23,6 +24,7 @@ export function Menu() {
   const [confirmNew, setConfirmNew] = useState(false)
   const team = teamById(game, game.userTeamId)
   const c = game.boardConfidence
+  const canStore = storageAvailable()
 
   return (
     <div className="grid gap-4">
@@ -51,16 +53,20 @@ export function Menu() {
         <p className={`rounded-xl px-3 py-2 text-sm ${saveError ? 'bg-loss/15 text-loss' : 'bg-panel2 text-mut'}`} role="status">
           {saveError
             ? saveError
-            : slot
-              ? `Automatisches Speichern auf Platz ${slot}${savedAt ? ` · zuletzt ${formatSavedAt(savedAt)}` : ''}.`
-              : 'Dieses Spiel wird nicht automatisch gespeichert. Speichere es unten auf einem Platz oder exportiere es.'}
+            : !canStore
+              ? 'Speichern im Browser ist hier nicht möglich. Sichere dein Spiel über den Export.'
+              : slot
+                ? `Automatisches Speichern auf Platz ${slot}${savedAt ? ` · zuletzt ${formatSavedAt(savedAt)}` : ''}.`
+                : 'Dieses Spiel wird nicht automatisch gespeichert. Speichere es unten auf einem Platz oder exportiere es.'}
         </p>
       </Card>
 
-      <Card className="grid gap-3">
-        <Title>Spielstände</Title>
-        <SaveSlots mode="manage" />
-      </Card>
+      {canStore && (
+        <Card className="grid gap-3">
+          <Title>Spielstände</Title>
+          <SaveSlots mode="manage" />
+        </Card>
+      )}
 
       <Card className="grid gap-3">
         <Title>Exportieren</Title>

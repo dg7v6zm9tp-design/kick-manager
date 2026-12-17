@@ -40,7 +40,7 @@ export function ClubSelect() {
   const chosen = clubs.find((c) => c.t.id === selected)
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-64 pt-6">
+    <div className="mx-auto max-w-3xl px-4 pb-64 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <h1 className="font-display text-4xl font-bold leading-tight">Wähle deinen Verein</h1>
       <p className="mt-1 text-mut">Favorit oder Abstiegskandidat – der Vorstand setzt das Saisonziel nach der Kaderstärke.</p>
       <ul className="mt-5 grid gap-2">
