@@ -1,0 +1,279 @@
+// Transfermarkt: Kaufen, Verkaufen, Gegenangebote, KI-Angebote, Transferfenster.
+import type { GameState, IncomingOffer, Player } from '../types'
+import { aiLineup } from './ai'
+import { book, payroll } from './finance'
+import { autoLineup, repairLineup } from './lineup'
+import { createRng, hashSeed, type Rng } from './rng'
+import { playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
+import { roundMoney, salaryFor } from './value'
+
+export const MIN_SQUAD = 18
+export const MAX_SQUAD = 25
+export const MAX_FAILED_BIDS = 3
+
+export interface WindowInfo {
+  open: boolean
+  label: string
+}
+
+/** Transferfenster: vor Saisonstart und in der Winterpause */
+export function transferWindow(state: GameState): WindowInfo {
+  if (state.seasonEnded) return { open: false, label: 'Saison beendet – das Fenster öffnet mit der neuen Saison.' }
+  if (state.season.played === 0) return { open: true, label: 'Sommer-Transferfenster: schließt mit dem 1. Spieltag.' }
+  if (state.season.played === WINTER_BREAK_AFTER)
+    return { open: true, label: 'Winter-Transferfenster: schließt mit dem 10. Spieltag.' }
+  if (state.season.played < WINTER_BREAK_AFTER)
+    return { open: false, label: `Geschlossen – öffnet in der Winterpause nach dem ${WINTER_BREAK_AFTER}. Spieltag.` }
+  return { open: false, label: 'Geschlossen – öffnet wieder vor der nächsten Saison.' }
+}
+
+/** Ist der Spieler Stammspieler seines Vereins? */
+function isKeyPlayer(state: GameState, p: Player): boolean {
+  if (!p.teamId) return false
+  const squad = squadOf(state, p.teamId)
+  const best = autoLineup(squad, teamById(state, p.teamId).tactics.formation)
+  return best.includes(p.id)
+}
+
+/** Verhandlungslaune des Vereins: fester Faktor je Spieler und Saison */
+function mood(state: GameState, p: Player): number {
+  return 0.95 + (hashSeed(`${state.seed}:${state.season.number}:${p.id}`) % 1000) / 1000 * 0.15
+}
+
+/**
+ * Forderung des abgebenden Vereins in Euro.
+ * null = unverkäuflich (Kader zu klein). Vereinslose kosten keine Ablöse.
+ */
+export function askingPrice(state: GameState, p: Player): number | null {
+  if (p.teamId === null) return 0
+  if (p.teamId === state.userTeamId) return null
+  if (squadOf(state, p.teamId).length <= MIN_SQUAD) return null
+  const importance = isKeyPlayer(state, p) ? 1.35 : 1.05
+  const contract = [0.75, 0.88, 1, 1.1, 1.16][Math.min(4, p.contractYears)]
+  const talent = p.age <= 22 && p.potential - p.strength >= 8 ? 1.1 : 1
+  return roundMoney(p.marketValue * importance * contract * talent * mood(state, p))
+}
+
+/** Handgeld für vereinslose Spieler */
+export function signingFee(p: Player): number {
+  return roundMoney(Math.max(20_000, p.marketValue * 0.15))
+}
+
+/** Gehalt im neuen Vertrag */
+export function newSalary(p: Player): number {
+  return Math.max(p.salary, Math.round((salaryFor(p.strength, p.age) * 1.1) / 5_000) * 5_000)
+}
+
+/** Prüft, ob der eigene Verein den Spieler holen darf. Fehlermeldung oder null. */
+export function buyBlocker(state: GameState, p: Player, cost: number): string | null {
+  if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
+  if (p.teamId === state.userTeamId) return 'Der Spieler gehört bereits zu deinem Kader.'
+  if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
+  const user = teamById(state, state.userTeamId)
+  if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
+  if (payroll(state, user.id) + newSalary(p) > user.salaryBudget) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  if (p.teamId && squadOf(state, p.teamId).length <= MIN_SQUAD) return 'Der Verein hat zu wenige Spieler und verkauft nicht.'
+  return null
+}
+
+function nextShirt(state: GameState, teamId: string, pos: Player['position']): number {
+  const used = new Set(squadOf(state, teamId).map((p) => p.shirt))
+  const preferred = pos === 'TW' ? [1, 12, 22, 30, 33] : []
+  for (const n of preferred) if (!used.has(n)) return n
+  for (let n = 2; n < 100; n++) if (!used.has(n) && !(pos !== 'TW' && [1, 12, 22].includes(n))) return n
+  return 99
+}
+
+function news(state: GameState, text: string) {
+  state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
+}
+
+/** Wechselt einen Spieler den Verein (verändert state). */
+export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number): void {
+  const p = state.players[playerId]
+  const fromId = p.teamId
+  if (fee > 0 && toTeamId) book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
+  if (fee > 0 && fromId) book(state, fromId, fee, 'ablöse-ein', `Verkauf ${playerName(p)}`)
+  p.teamId = toTeamId
+  p.salary = toTeamId ? newSalary(p) : p.salary
+  p.contractYears = toTeamId ? 3 : 0
+  p.shirt = toTeamId ? nextShirt(state, toTeamId, p.position) : 0
+  p.yellowCount = 0
+  for (const id of [fromId, toTeamId]) {
+    if (!id) continue
+    const team = teamById(state, id)
+    const squad = squadOf(state, id)
+    team.lineup =
+      id === state.userTeamId ? repairLineup(team.lineup, team.tactics.formation, squad) : aiLineup(squad, team.tactics).lineup
+  }
+  // offene Angebote und Verhandlungen zu diesem Spieler erledigen
+  for (const o of state.offers) if (o.playerId === playerId && o.status === 'offen') o.status = 'abgelaufen'
+  state.negotiations = state.negotiations.filter((n) => n.playerId !== playerId)
+}
+
+export type Outcome = 'angenommen' | 'abgelehnt' | 'gegenangebot' | 'fehler'
+
+export interface TransferResult {
+  state: GameState
+  outcome: Outcome
+  message: string
+  counter?: number
+}
+
+/** Gebot für einen Spieler eines KI-Vereins */
+export function makeBid(prev: GameState, playerId: string, bid: number): TransferResult {
+  const state = structuredClone(prev)
+  const p = state.players[playerId]
+  if (!p || p.teamId === null) return { state: prev, outcome: 'fehler', message: 'Vereinslose Spieler werden direkt verpflichtet.' }
+  const blocker = buyBlocker(state, p, bid)
+  if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
+  const asking = askingPrice(state, p)
+  if (asking === null) return { state: prev, outcome: 'fehler', message: 'Der Verein gibt den Spieler nicht ab.' }
+  const seller = teamById(state, p.teamId)
+  let neg = state.negotiations.find((n) => n.playerId === playerId)
+  if (!neg) {
+    neg = { playerId, fromTeamId: seller.id, bid, status: 'offen', attempts: 0 }
+    state.negotiations.push(neg)
+  }
+  if (neg.attempts >= MAX_FAILED_BIDS) {
+    return { state: prev, outcome: 'abgelehnt', message: `${seller.name} hat die Verhandlungen abgebrochen.` }
+  }
+  neg.bid = bid
+  if (bid >= asking) {
+    movePlayer(state, playerId, state.userTeamId, bid)
+    news(state, `${playerName(p)} wechselt für ${fmt(bid)} von ${seller.name} zu dir.`)
+    return { state, outcome: 'angenommen', message: `${seller.name} nimmt an: ${playerName(p)} gehört jetzt zu deinem Kader.` }
+  }
+  if (bid >= asking * 0.75) {
+    neg.status = 'gegenangebot'
+    neg.counter = asking
+    return { state, outcome: 'gegenangebot', counter: asking, message: `${seller.name} macht ein Gegenangebot: ${fmt(asking)}.` }
+  }
+  // Abgelehnt; nach drei Versuchen bricht der Verein ab
+  neg.status = 'abgelehnt'
+  neg.attempts++
+  const msg =
+    neg.attempts >= MAX_FAILED_BIDS
+      ? `${seller.name} fühlt sich nicht ernst genommen und bricht die Gespräche ab.`
+      : `${seller.name} lehnt ab – das Gebot ist viel zu niedrig.`
+  return { state, outcome: 'abgelehnt', message: msg }
+}
+
+/** Gegenangebot annehmen */
+export function acceptCounter(prev: GameState, playerId: string): TransferResult {
+  const neg = prev.negotiations.find((n) => n.playerId === playerId && n.status === 'gegenangebot')
+  if (!neg?.counter) return { state: prev, outcome: 'fehler', message: 'Es liegt kein Gegenangebot vor.' }
+  return makeBid(prev, playerId, neg.counter)
+}
+
+/** Ist der Verein nach zu vielen Absagen nicht mehr gesprächsbereit? */
+export function talksBroken(state: GameState, playerId: string): boolean {
+  const neg = state.negotiations.find((n) => n.playerId === playerId)
+  return !!neg && neg.attempts >= MAX_FAILED_BIDS
+}
+
+/** Vereinslosen Spieler verpflichten (nur Handgeld) */
+export function signFreeAgent(prev: GameState, playerId: string): TransferResult {
+  const state = structuredClone(prev)
+  const p = state.players[playerId]
+  if (!p || p.teamId !== null) return { state: prev, outcome: 'fehler', message: 'Der Spieler ist nicht vereinslos.' }
+  const fee = signingFee(p)
+  const blocker = buyBlocker(state, p, fee)
+  if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
+  book(state, state.userTeamId, -fee, 'handgeld', `Handgeld ${playerName(p)}`)
+  movePlayer(state, playerId, state.userTeamId, 0)
+  news(state, `${playerName(p)} unterschreibt als vereinsloser Spieler bei dir.`)
+  return { state, outcome: 'angenommen', message: `${playerName(p)} ist verpflichtet (Handgeld ${fmt(fee)}).` }
+}
+
+/** Verein, der einen Spieler kaufen könnte, und sein Angebot */
+function findBuyer(state: GameState, p: Player, rng: Rng): { teamId: string; amount: number } | null {
+  const amount = roundMoney(p.marketValue * (0.8 + rng.random() * 0.45))
+  const candidates = state.teams.filter(
+    (t) => t.id !== state.userTeamId && t.balance >= amount && squadOf(state, t.id).length < MAX_SQUAD,
+  )
+  if (candidates.length === 0) return null
+  const buyer = rng.weighted(candidates, (t) => t.reputation ** 2)
+  return { teamId: buyer.id, amount }
+}
+
+/**
+ * Erzeugt Angebote von KI-Vereinen für eigene Spieler (bei geöffnetem Fenster).
+ * Verändert state und nutzt dessen Zufallszustand.
+ */
+export function generateIncomingOffers(state: GameState, count?: number): IncomingOffer[] {
+  if (!transferWindow(state).open) return []
+  const rng = createRng(state.rngState)
+  const n = count ?? rng.weighted([0, 1, 2, 3], (k) => [1, 3, 3, 1][k])
+  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 100_000)
+  const created: IncomingOffer[] = []
+  for (let i = 0; i < n && squad.length > 0; i++) {
+    const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1))
+    if (state.offers.some((o) => o.playerId === p.id && o.status === 'offen')) continue
+    const buyer = findBuyer(state, p, rng)
+    if (!buyer) continue
+    const offer: IncomingOffer = {
+      id: `o${state.nextId++}`,
+      playerId: p.id,
+      fromTeamId: buyer.teamId,
+      amount: buyer.amount,
+      expiresAfter: state.season.played,
+      status: 'offen',
+    }
+    state.offers.push(offer)
+    created.push(offer)
+    news(state, `${teamById(state, buyer.teamId).name} bietet ${fmt(buyer.amount)} für ${playerName(p)}.`)
+  }
+  state.rngState = rng.getState()
+  return created
+}
+
+/** Eigenen Spieler anbieten: ein KI-Verein meldet sich (oder keiner). */
+export function requestOffer(prev: GameState, playerId: string): TransferResult {
+  const state = structuredClone(prev)
+  const p = state.players[playerId]
+  if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
+  if (!p || p.teamId !== state.userTeamId) return { state: prev, outcome: 'fehler', message: 'Nur eigene Spieler können angeboten werden.' }
+  if (state.offers.some((o) => o.playerId === playerId && o.status === 'offen'))
+    return { state: prev, outcome: 'fehler', message: 'Für diesen Spieler liegt schon ein Angebot vor.' }
+  const rng = createRng(state.rngState)
+  const buyer = findBuyer(state, p, rng)
+  const interested = rng.chance(0.85)
+  state.rngState = rng.getState()
+  if (!buyer || !interested) return { state, outcome: 'abgelehnt', message: `Kein Verein interessiert sich derzeit für ${playerName(p)}.` }
+  state.offers.push({ id: `o${state.nextId++}`, playerId, fromTeamId: buyer.teamId, amount: buyer.amount, expiresAfter: state.season.played, status: 'offen' })
+  return { state, outcome: 'angenommen', message: `${teamById(state, buyer.teamId).name} bietet ${fmt(buyer.amount)}.` }
+}
+
+/** Auf ein Angebot für einen eigenen Spieler antworten */
+export function respondToOffer(prev: GameState, offerId: string, accept: boolean): TransferResult {
+  const state = structuredClone(prev)
+  const offer = state.offers.find((o) => o.id === offerId)
+  if (!offer || offer.status !== 'offen') return { state: prev, outcome: 'fehler', message: 'Das Angebot liegt nicht mehr vor.' }
+  const p = state.players[offer.playerId]
+  if (!accept) {
+    offer.status = 'abgelehnt'
+    return { state, outcome: 'abgelehnt', message: `Angebot für ${playerName(p)} abgelehnt.` }
+  }
+  if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
+  if (squadOf(state, state.userTeamId).length <= MIN_SQUAD)
+    return { state: prev, outcome: 'fehler', message: `Dein Kader braucht mindestens ${MIN_SQUAD} Spieler.` }
+  const buyer = teamById(state, offer.fromTeamId)
+  if (buyer.balance < offer.amount || squadOf(state, buyer.id).length >= MAX_SQUAD)
+    return { state: prev, outcome: 'fehler', message: `${buyer.name} kann den Transfer nicht mehr stemmen.` }
+  movePlayer(state, p.id, buyer.id, offer.amount)
+  offer.status = 'angenommen'
+  news(state, `${playerName(p)} wechselt für ${fmt(offer.amount)} zu ${buyer.name}.`)
+  return { state, outcome: 'angenommen', message: `${playerName(p)} ist verkauft.` }
+}
+
+/** Fenster schließt: offene Angebote verfallen, Verhandlungen enden */
+export function closeWindow(state: GameState): void {
+  for (const o of state.offers) if (o.status === 'offen') o.status = 'abgelaufen'
+  state.negotiations = []
+}
+
+function fmt(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio. €`
+  return `${Math.round(n / 1000).toLocaleString('de-DE')} Tsd. €`
+}

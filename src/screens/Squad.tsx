@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
+import { SellActions } from '../components/TransferActions'
 import { Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { positionGroup } from '../engine/lineup'
@@ -33,7 +34,7 @@ export function sortPlayers(list: Player[], key: SortKey): Player[] {
   })
 }
 
-export function Squad({ renderActions }: { renderActions?: (p: Player, close: () => void) => React.ReactNode }) {
+export function Squad() {
   const game = useGame((s) => s.game)!
   const [sort, setSort] = useState<SortKey>('position')
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Alle')
@@ -128,7 +129,7 @@ export function Squad({ renderActions }: { renderActions?: (p: Player, close: ()
         </ul>
       </Card>
 
-      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={renderActions?.(open, () => setOpenId(null))} />}
+      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={<SellActions game={game} player={open} />} />}
     </div>
   )
 }

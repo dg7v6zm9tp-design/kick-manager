@@ -4,7 +4,9 @@ import { Layout } from './components/Layout'
 import { Card, Title } from './components/ui'
 import { ClubSelect } from './screens/ClubSelect'
 import { Dashboard } from './screens/Dashboard'
+import { Finance } from './screens/Finance'
 import { League } from './screens/League'
+import { Market } from './screens/Market'
 import { LiveMatch } from './screens/LiveMatch'
 import { SeasonEnd } from './screens/SeasonEnd'
 import { Squad } from './screens/Squad'
@@ -70,7 +72,9 @@ export default function App() {
           {effective === 'saisonende' && <SeasonEnd />}
           {effective === 'kader' && <Squad />}
           {effective === 'taktik' && <Tactics />}
-          {['markt', 'finanzen', 'menue'].includes(effective) && (
+          {effective === 'markt' && <Market />}
+          {effective === 'finanzen' && <Finance />}
+          {effective === 'menue' && (
             <Card>
               <Title>Kommt bald</Title>
               <p className="text-mut">Dieser Bereich folgt in einer der nächsten Etappen.</p>

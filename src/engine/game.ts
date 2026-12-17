@@ -3,6 +3,7 @@ import type { GameState } from '../types'
 import { createIdSource, generateLeague, generateSchedule, type League } from './generator'
 import { createRng } from './rng'
 import { objectiveFor } from './season'
+import { generateIncomingOffers } from './transfers'
 
 export const SAVE_VERSION = 1
 export const START_YEAR = 2026
@@ -74,5 +75,6 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     kind: 'vorstand',
     text: `Willkommen bei ${team.name}! Der Vorstand erwartet: ${state.season.objective.label}.`,
   })
+  generateIncomingOffers(state)
   return state
 }

@@ -213,6 +213,8 @@ export interface Negotiation {
   /** Forderung des Vereins beim Gegenangebot */
   counter?: number
   status: OfferStatus
+  /** abgelehnte Gebote */
+  attempts: number
 }
 
 export interface NewsItem {

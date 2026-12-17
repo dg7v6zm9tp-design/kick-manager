@@ -4,7 +4,17 @@ import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
 import { createMatchdayStates, playMatchday, squadOf } from '../engine/season'
+import {
+  acceptCounter,
+  makeBid,
+  requestOffer,
+  respondToOffer,
+  signFreeAgent,
+  type TransferResult,
+} from '../engine/transfers'
 import type { Formation, GameState, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
+
+export type TransferFeedback = Omit<TransferResult, 'state'>
 
 export type Screen =
   | 'start'
@@ -71,6 +81,12 @@ export interface GameStore {
   liveSubstitute: (outId: string, inId: string) => boolean
   liveTactics: (t: Tactics) => void
   closeLive: () => void
+  // Transfers
+  bid: (playerId: string, amount: number) => TransferFeedback
+  takeCounter: (playerId: string) => TransferFeedback
+  signFree: (playerId: string) => TransferFeedback
+  answerOffer: (offerId: string, accept: boolean) => TransferFeedback
+  offerPlayer: (playerId: string) => TransferFeedback
 }
 
 /** Ändert den eigenen Verein unveränderlich */
@@ -201,7 +217,25 @@ export const useGame = create<GameStore>((set, get) => ({
     const next = playMatchday(game, finished)
     set({ game: next, live: null, screen: next.seasonEnded ? 'saisonende' : 'uebersicht' })
   },
+
+  bid: (playerId, amount) => applyTransfer(set, get, (g) => makeBid(g, playerId, amount)),
+  takeCounter: (playerId) => applyTransfer(set, get, (g) => acceptCounter(g, playerId)),
+  signFree: (playerId) => applyTransfer(set, get, (g) => signFreeAgent(g, playerId)),
+  answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
+  offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
 }))
+
+function applyTransfer(
+  set: (p: Partial<GameStore>) => void,
+  get: () => GameStore,
+  fn: (g: GameState) => TransferResult,
+): TransferFeedback {
+  const game = get().game
+  if (!game) return { outcome: 'fehler', message: 'Kein Spielstand geladen.' }
+  const { state, ...feedback } = fn(game)
+  if (state !== game) set({ game: state })
+  return feedback
+}
 
 /** Aufstellung vor dem Spiel bereinigen (Verletzte/Gesperrte raus) */
 export function repairUserLineup(game: GameState): GameState {

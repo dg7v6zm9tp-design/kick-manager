@@ -13,26 +13,14 @@ import type {
 import { aiLineup, aiTactics, squadStrength } from './ai'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
+import { applyMatchFinances } from './finance'
+import { MATCHDAYS, playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
 import { createRng, hashSeed, type Rng } from './rng'
-
-export const MATCHDAYS = 18
-export const WINTER_BREAK_AFTER = 9
+import { closeWindow, generateIncomingOffers } from './transfers'
 
 // ---------------------------------------------------------------- Abfragen
 
-export function teamById(state: Pick<GameState, 'teams'>, id: string): Team {
-  const t = state.teams.find((x) => x.id === id)
-  if (!t) throw new Error(`Team ${id} nicht gefunden`)
-  return t
-}
-
-export function squadOf(state: Pick<GameState, 'players'>, teamId: string): Player[] {
-  return Object.values(state.players).filter((p) => p.teamId === teamId)
-}
-
-export function playerName(p: Pick<Player, 'firstName' | 'lastName'>): string {
-  return `${p.firstName} ${p.lastName}`
-}
+export { MATCHDAYS, playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
 
 /** Der nächste (noch nicht gespielte) Spieltag oder undefined nach Saisonende */
 export function nextMatchday(state: GameState): Match[] | undefined {
@@ -280,6 +268,7 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
     const away = teamById(state, m.awayId)
     const res = toResult(ms, attendanceFor(state, home, away, rng))
     const isUser = m.homeId === state.userTeamId || m.awayId === state.userTeamId
+    applyMatchFinances(state, home.id, away.id, res.homeGoals, res.awayGoals, res.attendance)
     m.result = {
       homeGoals: res.homeGoals,
       awayGoals: res.awayGoals,
@@ -351,8 +340,15 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
   const user = teamById(state, state.userTeamId)
   user.lineup = repairLineup(user.lineup, user.tactics.formation, squadOf(state, user.id))
 
+  // Transferfenster schließt mit dem Anpfiff dieses Spieltags
+  if (state.season.played === 0 || state.season.played === WINTER_BREAK_AFTER) closeWindow(state)
+
   state.season.played++
   state.rngState = rng.getState()
+  if (state.season.played === WINTER_BREAK_AFTER) {
+    state.news.push(news(state, 'Winterpause: Das Transferfenster ist bis zum 10. Spieltag geöffnet.', 'info'))
+    generateIncomingOffers(state)
+  }
   if (state.season.played >= MATCHDAYS) endSeason(state)
   return state
 }
