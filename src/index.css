@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Dunkles Stadion-Theme: Nachtgrund, Rasengrün, Flutlichtweiß, Vereinsfarbe als Akzent */
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", Inter, system-ui, sans-serif;
+  --color-night: #0b0f0d;
+  --color-panel: #141a17;
+  --color-panel2: #1b2420;
+  --color-line: #26332c;
+  --color-ink: #eef3ef;
+  --color-mut: #9aaba2;
+  --color-grass: #2e7d4b;
+  --color-grass-dark: #236a3d;
+  --color-win: #4ade80;
+  --color-draw: #facc15;
+  --color-loss: #f87171;
+}
+
+@theme inline {
+  --color-club: var(--club, #e7c63f);
+  --color-club-ink: var(--club-ink, #111);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-night);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  min-width: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-club);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
