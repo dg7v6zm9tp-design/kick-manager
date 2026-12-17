@@ -3,15 +3,18 @@ import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import type { Player, Position } from '../types'
 import { createIdSource, generateLeague } from './generator'
 import {
+  assignSlot,
   autoLineup,
   bestFormation,
   chooseBench,
   effectiveStrength,
   formFactor,
   isAvailable,
+  lineupIssues,
   positionFit,
   remapLineup,
   repairLineup,
+  swapSlots,
 } from './lineup'
 import { createRng } from './rng'
 
@@ -138,5 +141,30 @@ describe('repairLineup und remapLineup', () => {
     const out = remapLineup(team.lineup, team.tactics.formation, to, list)
     expect(out.filter(Boolean)).toHaveLength(FORMATIONS[to].length)
     expect(new Set(out).size).toBe(11)
+  })
+})
+
+describe('assignSlot, swapSlots und lineupIssues', () => {
+  it('setzt Spieler auf Slots und tauscht bei Doppelbelegung', () => {
+    const l = ['a', 'b', 'c', null]
+    expect(assignSlot(l, 3, 'x')).toEqual(['a', 'b', 'c', 'x'])
+    expect(assignSlot(l, 0, 'c')).toEqual(['c', 'b', 'a', null])
+    expect(swapSlots(l, 1, 3)).toEqual(['a', null, 'c', 'b'])
+  })
+
+  it('meldet leere Slots, falsche Positionen und nicht verfügbare Spieler', () => {
+    const { team, players } = squad(8)
+    expect(lineupIssues(team.lineup, team.tactics.formation, players).filter((i) => i.kind !== 'position')).toHaveLength(0)
+    const keeperSlot = 0
+    const striker = Object.values(players).find((p) => p.teamId === team.id && p.position === 'ST')!
+    const withStrikerInGoal = assignSlot(team.lineup, keeperSlot, striker.id)
+    const issues = lineupIssues(withStrikerInGoal, team.tactics.formation, players)
+    expect(issues.find((i) => i.slot === keeperSlot)?.kind).toBe('position')
+    expect(issues.find((i) => i.slot === keeperSlot)?.penalty).toBeGreaterThan(50)
+    const hurt = { ...players, [team.lineup[3]!]: { ...players[team.lineup[3]!], injuredMatches: 1 } }
+    expect(lineupIssues(team.lineup, team.tactics.formation, hurt).some((i) => i.slot === 3 && i.kind === 'nicht verfügbar')).toBe(true)
+    const empty = team.lineup.slice()
+    empty[5] = null
+    expect(lineupIssues(empty, team.tactics.formation, players).some((i) => i.slot === 5 && i.kind === 'leer')).toBe(true)
   })
 })

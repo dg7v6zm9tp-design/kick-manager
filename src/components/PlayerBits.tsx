@@ -1,0 +1,80 @@
+import { useEffect, type ReactNode } from 'react'
+import { positionGroup } from '../engine/lineup'
+import type { Player, Position } from '../types'
+import { IconClose } from './Icons'
+
+const GROUP_COLOR = {
+  Tor: 'bg-amber-400 text-night',
+  Abwehr: 'bg-sky-400 text-night',
+  Mittelfeld: 'bg-emerald-400 text-night',
+  Sturm: 'bg-rose-400 text-night',
+}
+
+export function PosBadge({ pos, className = '' }: { pos: Position; className?: string }) {
+  return (
+    <span className={`inline-grid h-6 min-w-8 place-items-center rounded-md px-1 text-xs font-bold ${GROUP_COLOR[positionGroup(pos)]} ${className}`}>
+      {pos}
+    </span>
+  )
+}
+
+/** Form 1–10 als fünf Balken */
+export function FormMeter({ form }: { form: number }) {
+  const color = form >= 7 ? 'bg-win' : form <= 3 ? 'bg-loss' : 'bg-draw'
+  const filled = Math.round(form / 2)
+  return (
+    <span className="inline-flex items-end gap-0.5" title={`Form ${form} von 10`} aria-label={`Form ${form} von 10`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className={`w-1 rounded-sm ${i <= filled ? color : 'bg-line'}`} style={{ height: 4 + i * 2 }} />
+      ))}
+    </span>
+  )
+}
+
+export function StatusTag({ p }: { p: Player }) {
+  if (p.injuredMatches > 0)
+    return <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">verletzt {p.injuredMatches}</span>
+  if (p.suspendedMatches > 0)
+    return <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">gesperrt {p.suspendedMatches}</span>
+  return null
+}
+
+/** Modales Fenster: unten auf dem Handy, mittig auf großen Bildschirmen */
+export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose} role="presentation">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-panel p-5 sm:rounded-3xl"
+        style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex items-start gap-3">
+          <div className="min-w-0 flex-1">{title}</div>
+          <button onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl bg-panel2 text-mut hover:text-ink" aria-label="Schließen">
+            <IconClose />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** Stärke mit Potenzial als Balken */
+export function StrengthBar({ strength, potential }: { strength: number; potential: number }) {
+  return (
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-line" aria-label={`Stärke ${strength}, Potenzial ${potential}`}>
+      <div className="relative h-full">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-club/35" style={{ width: `${potential}%` }} />
+        <div className="absolute inset-y-0 left-0 rounded-full bg-club" style={{ width: `${strength}%` }} />
+      </div>
+    </div>
+  )
+}

@@ -557,3 +557,27 @@ export function simulateMatch(
 export function snapshotGroup(p: PlayerSnapshot) {
   return positionGroup(p.position)
 }
+
+/** Durchschnittliche Gewichtssumme je Mannschaftsteil über alle Formationen */
+const PROFILE_REF = (() => {
+  const all = Object.values(FORMATIONS)
+  const sum = (k: 'att' | 'mid' | 'def') =>
+    all.reduce((s, slots) => s + slots.reduce((t, sl) => t + WEIGHTS[sl.pos][k], 0), 0) / all.length
+  return { att: sum('att'), mid: sum('mid'), def: sum('def') }
+})()
+
+/**
+ * Stärkeprofil einer Aufstellung für die Taktik-Ansicht: ohne Heimvorteil und
+ * Tagesform, je Mannschaftsteil auf die Skala der Spielerstärke gebracht.
+ */
+export function profileOf(side: MatchSide): Ratings {
+  const st = createMatch(side, side, 1)
+  st.away.dayForm = 1
+  const r = sideRatings(st, 'away')
+  return {
+    att: (r.att * NORM.att) / PROFILE_REF.att,
+    mid: (r.mid * NORM.mid) / PROFILE_REF.mid,
+    def: (r.def * NORM.def) / PROFILE_REF.def,
+    gk: r.gk,
+  }
+}

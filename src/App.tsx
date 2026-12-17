@@ -6,7 +6,9 @@ import { ClubSelect } from './screens/ClubSelect'
 import { Dashboard } from './screens/Dashboard'
 import { League } from './screens/League'
 import { SeasonEnd } from './screens/SeasonEnd'
+import { Squad } from './screens/Squad'
 import { StartScreen } from './screens/StartScreen'
+import { Tactics } from './screens/Tactics'
 import { SCREENS, useGame, type Screen } from './store/game'
 
 const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
@@ -62,7 +64,9 @@ export default function App() {
           {effective === 'uebersicht' && <Dashboard />}
           {effective === 'liga' && <League />}
           {effective === 'saisonende' && <SeasonEnd />}
-          {['kader', 'taktik', 'spiel', 'markt', 'finanzen', 'menue'].includes(effective) && (
+          {effective === 'kader' && <Squad />}
+          {effective === 'taktik' && <Tactics />}
+          {['spiel', 'markt', 'finanzen', 'menue'].includes(effective) && (
             <Card>
               <Title>Kommt bald</Title>
               <p className="text-mut">Dieser Bereich folgt in einer der nächsten Etappen.</p>

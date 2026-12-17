@@ -1,0 +1,186 @@
+import { useState } from 'react'
+import { Pitch } from '../components/Pitch'
+import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
+import { Button, Card, Title } from '../components/ui'
+import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import { chooseBench, effectiveStrength, isAvailable, lineupIssues, positionFit } from '../engine/lineup'
+import { profileOf } from '../engine/match'
+import { squadOf, teamById } from '../engine/season'
+import { useGame } from '../store/game'
+import type { Player, PlayStyle, Pressing } from '../types'
+import { sortPlayers } from './Squad'
+
+const STYLES: PlayStyle[] = ['defensiv', 'ausgewogen', 'offensiv']
+const PRESSINGS: Pressing[] = ['niedrig', 'mittel', 'hoch']
+
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void }) {
+  return (
+    <div>
+      <div className="mb-1 text-xs text-mut">{label}</div>
+      <div className="flex gap-1 rounded-xl bg-panel2 p-1" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button
+            key={o}
+            role="radio"
+            aria-checked={value === o}
+            onClick={() => onChange(o)}
+            className={`min-h-10 flex-1 rounded-lg px-1 text-[13px] font-semibold capitalize sm:text-sm ${value === o ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Tactics() {
+  const game = useGame((s) => s.game)!
+  const { setFormation, setStyle, setPressing, bestEleven, putOnSlot, swap } = useGame()
+  const [selected, setSelected] = useState<number | null>(null)
+  const team = teamById(game, game.userTeamId)
+  const squad = squadOf(game, team.id)
+  const slots = FORMATIONS[team.tactics.formation]
+  const issues = lineupIssues(team.lineup, team.tactics.formation, game.players)
+  const issueAt = new Map(issues.map((i) => [i.slot, i]))
+  const profile = profileOf({ teamId: team.id, tactics: team.tactics, lineup: team.lineup, bench: chooseBench(squad, team.lineup), players: squad.filter(isAvailable) })
+  const others = sortPlayers(
+    squad.filter((p) => !team.lineup.includes(p.id)),
+    'position',
+  )
+
+  function tapSlot(i: number) {
+    if (selected === null) setSelected(i)
+    else if (selected === i) setSelected(null)
+    else {
+      swap(selected, i)
+      setSelected(null)
+    }
+  }
+
+  function tapPlayer(p: Player) {
+    if (selected === null || !isAvailable(p)) return
+    putOnSlot(selected, p.id)
+    setSelected(null)
+  }
+
+  const problems = issues.filter((i) => i.kind !== 'position').length
+  const wrongPos = issues.filter((i) => i.kind === 'position').length
+
+  return (
+    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid content-start gap-3">
+        <Card className="grid gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <Title>Aufstellung</Title>
+            <Button variant="ghost" onClick={() => { bestEleven(); setSelected(null) }}>
+              Beste Elf automatisch
+            </Button>
+          </div>
+          <div>
+            <div className="mb-1 text-xs text-mut">Formation</div>
+            <div className="flex flex-wrap gap-1">
+              {FORMATION_LIST.map((f) => (
+                <button
+                  key={f}
+                  aria-pressed={team.tactics.formation === f}
+                  onClick={() => { setFormation(f); setSelected(null) }}
+                  className={`min-h-10 rounded-lg px-3 text-sm font-semibold num ${team.tactics.formation === f ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Segmented label="Spielstil" value={team.tactics.style} options={STYLES} onChange={setStyle} />
+          <Segmented label="Pressing" value={team.tactics.pressing} options={PRESSINGS} onChange={setPressing} />
+          <div className="grid grid-cols-3 gap-3">
+            {([['Angriff', profile.att], ['Mittelfeld', profile.mid], ['Abwehr', profile.def]] as const).map(([label, v]) => (
+              <div key={label}>
+                <div className="flex justify-between text-xs text-mut">
+                  <span>{label}</span>
+                  <span className="num">{Math.round(v)}</span>
+                </div>
+                <div className="mt-1 h-2 rounded-full bg-line">
+                  <div className="h-full rounded-full bg-club" style={{ width: `${Math.min(100, v)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {team.tactics.pressing === 'hoch' && <p className="text-xs text-mut">Hohes Pressing erobert mehr Bälle, kostet aber Kondition.</p>}
+        </Card>
+
+        <p className="text-sm text-mut" aria-live="polite">
+          {selected !== null
+            ? 'Tippe einen anderen Platz zum Tauschen oder einen Spieler aus der Liste.'
+            : 'Tippe auf einen Spieler im Feld, um ihn zu tauschen oder zu ersetzen.'}
+          {problems > 0 && <span className="block font-semibold text-loss">{problems} Platz/Plätze ohne einsatzfähigen Spieler.</span>}
+          {wrongPos > 0 && <span className="block text-draw">{wrongPos} Spieler auf ungewohnter Position – Stärkeabzug.</span>}
+        </p>
+      </div>
+
+      <div className="grid content-start gap-3">
+        <Pitch className="mx-auto max-w-md">
+          {slots.map((s, i) => {
+            const id = team.lineup[i]
+            const p = id ? game.players[id] : undefined
+            const issue = issueAt.get(i)
+            const ring = selected === i ? 'ring-4 ring-white' : issue?.kind === 'leer' || issue?.kind === 'nicht verfügbar' ? 'ring-2 ring-loss' : issue ? 'ring-2 ring-draw' : ''
+            return (
+              <button
+                key={i}
+                onClick={() => tapSlot(i)}
+                className="absolute flex w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
+                style={{ left: `${s.x}%`, top: `${s.y}%` }}
+                aria-label={`${s.pos}: ${p ? `${p.firstName} ${p.lastName}` : 'leer'}`}
+              >
+                <span className={`grid size-10 place-items-center rounded-full bg-club font-display text-lg font-bold text-club-ink shadow-lg ${ring}`}>
+                  {p ? p.shirt : '+'}
+                </span>
+                <span className="max-w-full truncate rounded bg-night/75 px-1 text-[11px] font-semibold leading-4 text-white">
+                  {p ? p.lastName : s.pos}
+                </span>
+                <span className="text-[10px] font-semibold leading-3 text-white/85 num">
+                  {s.pos}
+                  {p && ` · ${Math.round(effectiveStrength(p, s.pos))}`}
+                  {issue?.penalty ? ` −${issue.penalty}%` : ''}
+                </span>
+              </button>
+            )
+          })}
+        </Pitch>
+
+        <Card className="p-2">
+          <div className="px-2 pb-1 text-sm font-semibold">Ersatzbank und Reserve</div>
+          <ul className="grid gap-1">
+            {others.map((p) => {
+              const slotPos = selected !== null ? slots[selected].pos : null
+              const fit = slotPos ? positionFit(p.position, slotPos) : 1
+              const available = isAvailable(p)
+              return (
+                <li key={p.id}>
+                  <button
+                    disabled={selected === null || !available}
+                    onClick={() => tapPlayer(p)}
+                    className={`grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem] items-center gap-2 rounded-xl px-2 py-2 text-left ${selected !== null && available ? 'hover:bg-panel2' : ''} ${available ? '' : 'opacity-50'}`}
+                  >
+                    <PosBadge pos={p.position} />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{p.firstName[0]}. {p.lastName}</span>
+                      <StatusTag p={p} />
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-mut num">
+                      <FormMeter form={p.form} />
+                      {slotPos && fit < 1 && <span className="text-draw">−{Math.round((1 - fit) * 100)}%</span>}
+                    </span>
+                    <span className="text-right font-display text-xl font-bold num">{p.strength}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  )
+}

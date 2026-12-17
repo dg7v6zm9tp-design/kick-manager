@@ -1,0 +1,134 @@
+import { useMemo, useState } from 'react'
+import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
+import { PlayerSheet } from '../components/PlayerSheet'
+import { Card, Title } from '../components/ui'
+import { POSITION_ORDER } from '../data/formations'
+import { positionGroup } from '../engine/lineup'
+import { playerName, squadOf, teamById } from '../engine/season'
+import { formatMoney } from '../engine/value'
+import { useGame } from '../store/game'
+import type { Player, PositionGroup } from '../types'
+
+type SortKey = 'position' | 'strength' | 'form' | 'age' | 'marketValue'
+const SORTS: { id: SortKey; label: string }[] = [
+  { id: 'position', label: 'Position' },
+  { id: 'strength', label: 'Stärke' },
+  { id: 'form', label: 'Form' },
+  { id: 'age', label: 'Alter' },
+  { id: 'marketValue', label: 'Marktwert' },
+]
+const FILTERS: ('Alle' | PositionGroup)[] = ['Alle', 'Tor', 'Abwehr', 'Mittelfeld', 'Sturm']
+
+export function sortPlayers(list: Player[], key: SortKey): Player[] {
+  const byPos = (a: Player, b: Player) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position)
+  return [...list].sort((a, b) => {
+    switch (key) {
+      case 'position':
+        return byPos(a, b) || b.strength - a.strength
+      case 'age':
+        return a.age - b.age || b.strength - a.strength
+      default:
+        return b[key] - a[key] || byPos(a, b)
+    }
+  })
+}
+
+export function Squad({ renderActions }: { renderActions?: (p: Player, close: () => void) => React.ReactNode }) {
+  const game = useGame((s) => s.game)!
+  const [sort, setSort] = useState<SortKey>('position')
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Alle')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const team = teamById(game, game.userTeamId)
+  const squad = squadOf(game, team.id)
+  const inXI = new Set(team.lineup)
+
+  const list = useMemo(
+    () => sortPlayers(filter === 'Alle' ? squad : squad.filter((p) => positionGroup(p.position) === filter), sort),
+    [squad, filter, sort],
+  )
+  const totalValue = squad.reduce((s, p) => s + p.marketValue, 0)
+  const avgAge = squad.reduce((s, p) => s + p.age, 0) / Math.max(1, squad.length)
+  const open = openId ? game.players[openId] : null
+
+  return (
+    <div className="grid gap-4">
+      <Card className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Title>Kader</Title>
+          <p className="text-sm text-mut num">
+            {squad.length} Spieler · Ø {avgAge.toFixed(1)} Jahre · Wert {formatMoney(totalValue)}
+          </p>
+        </div>
+        <label className="text-sm">
+          <span className="sr-only">Sortieren nach</span>
+          <select
+            id="squad-sort"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortKey)}
+            className="min-h-11 rounded-xl border border-line bg-panel2 px-3 text-base"
+          >
+            {SORTS.map((s) => (
+              <option key={s.id} value={s.id}>
+                Sortiert nach {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Card>
+
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter nach Mannschaftsteil">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${filter === f ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      <Card className="p-2">
+        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
+          <span>Pos</span>
+          <span>Name</span>
+          <span className="text-center">Stärke</span>
+          <span className="text-center">Form</span>
+          <span className="text-center">Alter</span>
+          <span className="text-right">Marktwert</span>
+        </div>
+        <ul className="grid gap-1">
+          {list.map((p) => (
+            <li key={p.id}>
+              <button
+                onClick={() => setOpenId(p.id)}
+                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_6rem]"
+              >
+                <PosBadge pos={p.position} />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-semibold">{playerName(p)}</span>
+                    {inXI.has(p.id) && <span className="size-2 shrink-0 rounded-full bg-club" title="in der Startelf" />}
+                    <StatusTag p={p} />
+                  </span>
+                  <span className="flex items-center gap-2 text-xs text-mut sm:hidden num">
+                    {p.age} J. · {formatMoney(p.marketValue)} · <FormMeter form={p.form} />
+                  </span>
+                </span>
+                <span className="text-center font-display text-2xl font-bold num">{p.strength}</span>
+                <span className="hidden justify-center sm:flex">
+                  <FormMeter form={p.form} />
+                </span>
+                <span className="hidden text-center num sm:block">{p.age}</span>
+                <span className="hidden text-right text-sm num sm:block">{formatMoney(p.marketValue)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={renderActions?.(open, () => setOpenId(null))} />}
+    </div>
+  )
+}

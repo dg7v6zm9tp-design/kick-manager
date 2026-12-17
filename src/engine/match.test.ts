@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createIdSource, generateLeague } from './generator'
-import { advance, changeTactics, createMatch, MAX_SUBS, runToEnd, sideRatings, simulateMatch, stepMinute, substitute, toResult } from './match'
+import { advance, changeTactics, createMatch, MAX_SUBS, profileOf, runToEnd, sideRatings, simulateMatch, stepMinute, substitute, toResult } from './match'
 import { createRng } from './rng'
 import { BALANCED, makeSide, makeSquad } from './testkit'
 
@@ -214,5 +214,15 @@ describe('Live-Steuerung', () => {
       }
     }
     throw new Error('keine Verletzung in 400 Spielen')
+  })
+})
+
+describe('profileOf', () => {
+  it('zeigt die Wirkung der Taktik auf Angriff und Abwehr', () => {
+    const squad = makeSquad('p', 70)
+    const balanced = profileOf(makeSide('p', squad))
+    const attacking = profileOf(makeSide('p', squad, { formation: '4-3-3', style: 'offensiv', pressing: 'mittel' }))
+    expect(attacking.att).toBeGreaterThan(balanced.att)
+    expect(attacking.def).toBeLessThan(balanced.def)
   })
 })

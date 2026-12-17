@@ -229,3 +229,47 @@ export function chooseBench(squad: Player[], lineup: (string | null)[], size = 9
   for (const p of pool) if (p.position !== 'TW') take(p)
   return bench.map((p) => p.id)
 }
+
+/**
+ * Setzt einen Spieler auf einen Slot. Steht er schon auf einem anderen Slot,
+ * tauschen die beiden Spieler die Plätze.
+ */
+export function assignSlot(lineup: (string | null)[], slot: number, playerId: string): (string | null)[] {
+  const out = lineup.slice()
+  const from = out.indexOf(playerId)
+  const previous = out[slot] ?? null
+  out[slot] = playerId
+  if (from >= 0 && from !== slot) out[from] = previous
+  return out
+}
+
+/** Tauscht zwei Slots */
+export function swapSlots(lineup: (string | null)[], a: number, b: number): (string | null)[] {
+  const out = lineup.slice()
+  ;[out[a], out[b]] = [out[b] ?? null, out[a] ?? null]
+  return out
+}
+
+export interface LineupIssue {
+  slot: number
+  kind: 'leer' | 'position' | 'nicht verfügbar'
+  /** Stärkeabzug in Prozent bei falscher Position */
+  penalty?: number
+}
+
+/** Probleme einer Aufstellung: leere Slots, falsche Positionen, Verletzte/Gesperrte */
+export function lineupIssues(lineup: (string | null)[], formation: Formation, players: Record<string, Player>): LineupIssue[] {
+  const slots = FORMATIONS[formation]
+  const issues: LineupIssue[] = []
+  slots.forEach((s, i) => {
+    const id = lineup[i]
+    const p = id ? players[id] : undefined
+    if (!p) issues.push({ slot: i, kind: 'leer' })
+    else if (!isAvailable(p)) issues.push({ slot: i, kind: 'nicht verfügbar' })
+    else {
+      const fit = positionFit(p.position, s.pos)
+      if (fit < 1) issues.push({ slot: i, kind: 'position', penalty: Math.round((1 - fit) * 100) })
+    }
+  })
+  return issues
+}

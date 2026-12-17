@@ -1,8 +1,9 @@
 // Zustand-Store: hält den Spielstand und die Navigation.
 import { create } from 'zustand'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
-import { playMatchday } from '../engine/season'
-import type { GameState } from '../types'
+import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
+import { playMatchday, squadOf } from '../engine/season'
+import type { Formation, GameState, Pressing, PlayStyle, Team } from '../types'
 
 export type Screen =
   | 'start'
@@ -37,6 +38,18 @@ export interface GameStore {
   /** Spielstand direkt setzen (Laden, Tests) */
   setGame: (game: GameState | null) => void
   update: (fn: (g: GameState) => GameState) => void
+  // Aufstellung und Taktik
+  setFormation: (f: Formation) => void
+  setStyle: (s: PlayStyle) => void
+  setPressing: (p: Pressing) => void
+  bestEleven: () => void
+  putOnSlot: (slot: number, playerId: string) => void
+  swap: (a: number, b: number) => void
+}
+
+/** Ändert den eigenen Verein unveränderlich */
+function withUserTeam(game: GameState, fn: (t: Team) => Team): GameState {
+  return { ...game, teams: game.teams.map((t) => (t.id === game.userTeamId ? fn(t) : t)) }
 }
 
 export const useGame = create<GameStore>((set, get) => ({
@@ -67,4 +80,24 @@ export const useGame = create<GameStore>((set, get) => ({
     const game = get().game
     if (game) set({ game: fn(game) })
   },
+  setFormation: (formation) =>
+    get().update((g) =>
+      withUserTeam(g, (t) => ({
+        ...t,
+        tactics: { ...t.tactics, formation },
+        lineup: remapLineup(t.lineup, t.tactics.formation, formation, squadOf(g, t.id)),
+      })),
+    ),
+  setStyle: (style) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, style } }))),
+  setPressing: (pressing) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, pressing } }))),
+  bestEleven: () =>
+    get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: autoLineup(squadOf(g, t.id), t.tactics.formation) }))),
+  putOnSlot: (slot, playerId) =>
+    get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: assignSlot(t.lineup, slot, playerId) }))),
+  swap: (a, b) => get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: swapSlots(t.lineup, a, b) }))),
 }))
+
+/** Aufstellung vor dem Spiel bereinigen (Verletzte/Gesperrte raus) */
+export function repairUserLineup(game: GameState): GameState {
+  return withUserTeam(game, (t) => ({ ...t, lineup: repairLineup(t.lineup, t.tactics.formation, squadOf(game, t.id)) }))
+}
