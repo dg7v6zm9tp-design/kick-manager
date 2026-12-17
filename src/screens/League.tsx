@@ -1,18 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
 import { Card, Empty, Tabs } from '../components/ui'
-import { computeTable, playerName, topScorers } from '../engine/season'
+import { leagueTable, playerName, topScorers, userLeague, winterBreak } from '../engine/season'
+import { senior } from '../engine/world'
 import { useGame, type LigaTab } from '../store/game'
-import type { GameState, Match } from '../types'
+import type { GameState, League as LeagueT, Match } from '../types'
 
 export function League() {
   const game = useGame((s) => s.game)!
   const tab = useGame((s) => s.ligaTab)
   const setTab = useGame((s) => s.setLigaTab)
+  const own = userLeague(game)
+  const [leagueId, setLeagueId] = useState(own.id)
+  const league = game.leagues.find((l) => l.id === leagueId) ?? own
+  const isOwn = league.id === own.id
   return (
     <div className="grid gap-4">
+      <label className="grid gap-1">
+        <span className="sr-only">Liga</span>
+        <select
+          value={league.id}
+          onChange={(e) => setLeagueId(e.target.value)}
+          className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base font-semibold"
+        >
+          {senior(game).map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.level}. {l.name}
+              {l.id === own.id ? ' (deine Liga)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
       <Tabs<LigaTab>
         value={tab}
         onChange={setTab}
@@ -24,29 +44,44 @@ export function League() {
       />
       {tab === 'tabelle' && (
         <Card className="px-2">
-          <LeagueTable game={game} rows={computeTable(game)} />
+          <LeagueTable game={game} rows={leagueTable(game, league)} level={league.level} />
         </Card>
       )}
-      {tab === 'spielplan' && <Fixtures game={game} />}
-      {tab === 'torschuetzen' && <Scorers game={game} />}
+      {tab === 'spielplan' && <Fixtures key={league.id} game={game} league={league} isOwn={isOwn} />}
+      {tab === 'torschuetzen' &&
+        (isOwn ? (
+          <Scorers game={game} />
+        ) : (
+          <Card>
+            <Empty>Torschützen werden nur für deine eigene Liga erfasst.</Empty>
+          </Card>
+        ))}
     </div>
   )
 }
 
-function Fixtures({ game }: { game: GameState }) {
-  const current = Math.min(game.season.played, 17)
-  const [md, setMd] = useState(game.season.played > 0 ? Math.min(game.season.played - 1, 17) : 0)
+function Fixtures({ game, league, isOwn }: { game: GameState; league: LeagueT; isOwn: boolean }) {
+  const last = league.matchdays.length - 1
+  const current = Math.min(league.played, last)
+  const [md, setMd] = useState(league.played > 0 ? Math.min(league.played - 1, last) : 0)
   const [open, setOpen] = useState<string | null>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  const wb = isOwn ? winterBreak(game) : -1
+  useEffect(() => {
+    // gewählten Spieltag in den sichtbaren Bereich schieben
+    const el = strip.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [md])
   return (
     <div className="grid gap-3">
-      <div className="flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Spieltag">
-        {game.season.matchdays.map((_, i) => (
+      <div ref={strip} className="flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Spieltag">
+        {league.matchdays.map((_, i) => (
           <button
             key={i}
             role="tab"
             aria-selected={md === i}
             onClick={() => setMd(i)}
-            className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-sm font-semibold num ${md === i ? 'bg-club text-club-ink' : i < game.season.played ? 'bg-panel text-ink' : i === current ? 'bg-panel2 text-ink ring-1 ring-club' : 'bg-panel text-mut'}`}
+            className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-xl text-sm font-semibold num ${md === i ? 'bg-club text-club-ink' : i < league.played ? 'bg-panel text-ink' : i === current ? 'bg-panel2 text-ink ring-1 ring-club' : 'bg-panel text-mut'}`}
           >
             {i + 1}
           </button>
@@ -55,12 +90,12 @@ function Fixtures({ game }: { game: GameState }) {
       <Card>
         <div className="mb-2 text-sm text-mut">
           Spieltag {md + 1}
-          {md === 8 ? ' · danach Winterpause' : ''}
+          {md === wb - 1 ? ' · danach Winterpause' : ''}
         </div>
         <div className="grid gap-1">
-          {game.season.matchdays[md].map((m) => (
+          {league.matchdays[md].map((m) => (
             <div key={m.id}>
-              <MatchLine game={game} match={m} onClick={m.result ? () => setOpen(open === m.id ? null : m.id) : undefined} />
+              <MatchLine game={game} match={m} onClick={m.result?.events ? () => setOpen(open === m.id ? null : m.id) : undefined} />
               {open === m.id && <Goals game={game} match={m} />}
             </div>
           ))}
@@ -71,7 +106,7 @@ function Fixtures({ game }: { game: GameState }) {
 }
 
 function Goals({ game, match }: { game: GameState; match: Match }) {
-  const goals = match.result?.events.filter((e) => e.type === 'goal' || e.type === 'red' || e.type === 'secondYellow') ?? []
+  const goals = match.result?.events?.filter((e) => e.type === 'goal' || e.type === 'red' || e.type === 'secondYellow') ?? []
   if (goals.length === 0) return <p className="px-3 pb-2 text-sm text-mut">Keine Tore.</p>
   return (
     <ul className="grid gap-0.5 px-3 pb-2 text-sm">

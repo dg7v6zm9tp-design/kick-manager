@@ -1,5 +1,5 @@
 // Tickertexte. Platzhalter: {spieler} {team} {gegner} {vorlage} {torwart}
-// {rein} {raus} {stand} {heim} {gast} {stadion} {spieltag}
+// {rein} {raus} {stand} {heim} {gast} {stadion} {runde}
 import type { MatchEventType } from '../types'
 
 export const COMMENTARY: Record<MatchEventType, string[]> = {
@@ -7,7 +7,7 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Anpfiff! Der Ball rollt im {stadion}.',
     'Los geht’s: {heim} gegen {gast}.',
     'Der Schiedsrichter pfeift an – {heim} hat Anstoß.',
-    'Spieltag {spieltag}: Anpfiff zwischen {heim} und {gast}.',
+    '{runde}: Anpfiff zwischen {heim} und {gast}.',
     'Beide Teams sind bereit – das Spiel beginnt.',
     'Flutlicht an, Anpfiff! {heim} empfängt {gast}.',
     'Der Ball ist freigegeben.',
@@ -156,10 +156,46 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Der Schiedsrichter beendet die Partie beim Stand von {stand}.',
     'Das war’s: {stand} ist das Endergebnis.',
     'Feierabend! {heim} gegen {gast} endet {stand}.',
-    'Ende! {stand} nach 90 Minuten.',
+    'Ende! {stand} – das Spiel ist vorbei.',
     'Schlusspfiff – {stand}.',
     'Vorbei. Endstand: {stand}.',
     'Die Partie ist beendet, {stand}.',
+  ],
+  extratime: [
+    'Nach 90 Minuten steht es {stand} – es geht in die Verlängerung!',
+    'Verlängerung! {heim} und {gast} müssen nachsitzen.',
+    'Keine Entscheidung in der regulären Spielzeit: {stand}. Jetzt 2 × 15 Minuten.',
+    'Es geht weiter – Verlängerung beim Stand von {stand}.',
+    'Die Beine werden schwer, doch es gibt Verlängerung.',
+    'Unentschieden nach 90 Minuten, also Verlängerung im {stadion}.',
+    'Noch keine Entscheidung – die Verlängerung läuft.',
+    '{stand} nach 90 Minuten. Wer hat jetzt die besseren Kräfte?',
+    'Pokalabend im {stadion}: Es gibt Verlängerung!',
+    'Weiter geht’s! 30 Minuten Zugabe beim Stand von {stand}.',
+  ],
+  penScored: [
+    '{spieler} verwandelt sicher. {stand} im Elfmeterschießen.',
+    'Drin! {spieler} schickt den Torwart in die falsche Ecke – {stand}.',
+    '{spieler} trifft souverän zum {stand}.',
+    'Eiskalt: {spieler} versenkt den Elfmeter. {stand}.',
+    'Unhaltbar ins Eck – {spieler} trifft, {stand}.',
+    '{spieler} läuft an … und trifft! {stand}.',
+    'Ganz sicher geschossen von {spieler}. {stand}.',
+    '{spieler} hämmert den Ball unter die Latte – {stand}.',
+    'Flach ins linke Eck: {spieler} trifft zum {stand}.',
+    'Kein Zittern bei {spieler}: {stand}.',
+  ],
+  penMissed: [
+    '{spieler} scheitert! Der Torwart pariert. {stand}.',
+    'Verschossen! {spieler} setzt den Ball neben das Tor. {stand}.',
+    '{spieler} trifft nur den Pfosten – {stand}.',
+    'Gehalten! {spieler} kann es nicht fassen. {stand}.',
+    'Drüber! {spieler} jagt den Ball in den Nachthimmel. {stand}.',
+    '{spieler} zögert beim Anlauf – und der Torwart ist da. {stand}.',
+    'Was für eine Parade gegen {spieler}! {stand}.',
+    '{spieler} vergibt vom Punkt. {stand}.',
+    'Zu unplatziert: {spieler} scheitert. {stand}.',
+    'Latte! {spieler} hat Pech. {stand}.',
   ],
 }
 

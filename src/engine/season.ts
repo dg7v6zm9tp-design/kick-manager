@@ -1,42 +1,40 @@
-// Saisonablauf: Spieltage simulieren, Tabelle, Torschützen, Sperren, Form.
-import type {
-  GameState,
-  Match,
-  MatchEvent,
-  NewsItem,
-  Objective,
-  Player,
-  SeasonSummary,
-  TableRow,
-  Team,
-} from '../types'
+// Saisonablauf: Spieltage simulieren (eigene Liga mit der Match-Engine, alle
+// anderen Ligen schnell), Torschützen, Sperren, Form, Saisonziel und Saisonabschluss.
+import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, SeasonSummary, Team, Transition } from '../types'
 import { aiLineup, aiTactics, squadStrength } from './ai'
+import { applyMatchFinances, expectedAttendance } from './finance'
+import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
-import { applyMatchFinances } from './finance'
-import { MATCHDAYS, playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
+import { computeTransition } from './promotion'
+import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
+import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
+import { leagueTable, tablePlace } from './table'
 import { closeWindow, generateIncomingOffers } from './transfers'
+import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
 // ---------------------------------------------------------------- Abfragen
 
-export { MATCHDAYS, playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
+export { playerName, seasonRounds, squadOf, teamById, userLeague, winterBreak } from './query'
+export { compareRows, computeTable, emptyRow, leagueTable, tablePlace } from './table'
 
-/** Der nächste (noch nicht gespielte) Spieltag oder undefined nach Saisonende */
-export function nextMatchday(state: GameState): Match[] | undefined {
-  return state.season.matchdays[state.season.played]
+/** Der nächste (noch nicht gespielte) Spieltag der eigenen Liga oder undefined nach Saisonende */
+export function nextMatchday(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): Match[] | undefined {
+  const league = userLeague(state)
+  return league.matchdays[league.played]
 }
 
-/** Nächstes Spiel eines Teams */
+/** Nächstes Ligaspiel eines Teams der eigenen Liga */
 export function nextMatchFor(state: GameState, teamId: string): Match | undefined {
   return nextMatchday(state)?.find((m) => m.homeId === teamId || m.awayId === teamId)
 }
 
-/** Alle gespielten Spiele eines Teams, neueste zuletzt */
-export function playedMatchesOf(state: GameState, teamId: string): Match[] {
-  return state.season.matchdays
-    .flat()
-    .filter((m) => m.result && (m.homeId === teamId || m.awayId === teamId))
+/** Alle gespielten Ligaspiele eines Teams, neueste zuletzt */
+export function playedMatchesOf(state: Pick<GameState, 'leagues' | 'teams'>, teamId: string): Match[] {
+  const league = leagueOf(state, teamId)
+  if (!league) return []
+  return league.matchdays.flat().filter((m) => m.result && (m.homeId === teamId || m.awayId === teamId))
 }
 
 /** Ergebnis aus Sicht eines Teams */
@@ -47,70 +45,6 @@ export function outcomeFor(m: Match, teamId: string): 'S' | 'U' | 'N' | null {
   return own > opp ? 'S' : own === opp ? 'U' : 'N'
 }
 
-// ---------------------------------------------------------------- Tabelle
-
-export function emptyRow(teamId: string): TableRow {
-  return { teamId, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, goalDiff: 0, points: 0, formGuide: [] }
-}
-
-/** Sortierung: Punkte > Tordifferenz > geschossene Tore > Name */
-export function compareRows(a: TableRow, b: TableRow, nameOf: (id: string) => string = (id) => id): number {
-  return (
-    b.points - a.points ||
-    b.goalDiff - a.goalDiff ||
-    b.goalsFor - a.goalsFor ||
-    nameOf(a.teamId).localeCompare(nameOf(b.teamId), 'de')
-  )
-}
-
-export function computeTable(state: Pick<GameState, 'teams' | 'season'>, upToMatchday = MATCHDAYS): TableRow[] {
-  const rows = new Map(state.teams.map((t) => [t.id, emptyRow(t.id)]))
-  for (const md of state.season.matchdays.slice(0, upToMatchday)) {
-    for (const m of md) {
-      if (!m.result) continue
-      const h = rows.get(m.homeId)
-      const a = rows.get(m.awayId)
-      if (!h || !a) continue
-      const hg = m.result.homeGoals
-      const ag = m.result.awayGoals
-      h.played++
-      a.played++
-      h.goalsFor += hg
-      h.goalsAgainst += ag
-      a.goalsFor += ag
-      a.goalsAgainst += hg
-      if (hg > ag) {
-        h.won++
-        a.lost++
-        h.points += 3
-        h.formGuide.push('S')
-        a.formGuide.push('N')
-      } else if (hg < ag) {
-        a.won++
-        h.lost++
-        a.points += 3
-        h.formGuide.push('N')
-        a.formGuide.push('S')
-      } else {
-        h.drawn++
-        a.drawn++
-        h.points++
-        a.points++
-        h.formGuide.push('U')
-        a.formGuide.push('U')
-      }
-    }
-  }
-  const names = new Map(state.teams.map((t) => [t.id, t.name]))
-  return [...rows.values()]
-    .map((r) => ({ ...r, goalDiff: r.goalsFor - r.goalsAgainst, formGuide: r.formGuide.slice(-5) }))
-    .sort((a, b) => compareRows(a, b, (id) => names.get(id) ?? id))
-}
-
-export function tablePlace(state: Pick<GameState, 'teams' | 'season'>, teamId: string): number {
-  return computeTable(state).findIndex((r) => r.teamId === teamId) + 1
-}
-
 export interface ScorerRow {
   player: Player
   team: Team | null
@@ -118,9 +52,11 @@ export interface ScorerRow {
   assists: number
 }
 
-export function topScorers(state: Pick<GameState, 'players' | 'teams'>, limit = 15): ScorerRow[] {
+/** Torschützenliste der eigenen Liga (nur dort gibt es Spieler) */
+export function topScorers(state: Pick<GameState, 'players' | 'teams' | 'leagues' | 'userTeamId'>, limit = 15): ScorerRow[] {
+  const ids = new Set(userLeague(state).teamIds)
   return Object.values(state.players)
-    .filter((p) => p.stats.goals > 0)
+    .filter((p) => p.stats.goals > 0 && (p.teamId === null || ids.has(p.teamId)))
     .sort((a, b) => b.stats.goals - a.stats.goals || b.stats.assists - a.stats.assists || a.lastName.localeCompare(b.lastName, 'de'))
     .slice(0, limit)
     .map((p) => ({
@@ -133,49 +69,75 @@ export function topScorers(state: Pick<GameState, 'players' | 'teams'>, limit = 
 
 // ---------------------------------------------------------------- Saisonziel
 
-export function teamStrength(state: Pick<GameState, 'players'>, teamId: string): number {
-  return squadStrength(squadOf(state, teamId))
+/** Stärke eines Vereins (Kader oder gespeicherter Wert) */
+export function teamStrength(state: Pick<GameState, 'players' | 'teams'>, teamId: string): number {
+  return teamRating(state, teamId)
 }
 
-/** Saisonziel des Vorstands nach Stärke-Rang des Kaders */
-export function objectiveFor(state: Pick<GameState, 'players' | 'teams'>, teamId: string): Objective {
-  const ranking = state.teams
-    .map((t) => ({ id: t.id, s: teamStrength(state, t.id) + t.reputation * 0.15 }))
+/** Letzter Platz, der sicher den Klassenerhalt bedeutet */
+export function safePlace(level: number, size: number): number {
+  if (level >= LOWEST_LEVEL) return size - 1
+  return size - FIXED_DOWN[level] - (level <= 2 ? 1 : 0)
+}
+
+/** Saisonziel des Vorstands nach dem Stärke-Rang in der eigenen Liga */
+export function objectiveFor(state: Pick<GameState, 'players' | 'teams' | 'leagues'>, teamId: string): Objective {
+  const league = leagueOf(state, teamId)
+  if (!league) return { targetPlace: 1, label: 'Gute Saison', kind: 'platz' }
+  const size = league.teamIds.length
+  const ranking = league.teamIds
+    .map((id) => ({ id, s: teamRating(state, id) + teamById(state, id).reputation * 0.1 }))
     .sort((a, b) => b.s - a.s)
   const rank = ranking.findIndex((r) => r.id === teamId) + 1
-  if (rank <= 1) return { targetPlace: 1, label: 'Meisterschaft' }
-  if (rank <= 3) return { targetPlace: 3, label: 'Platz 1 bis 3' }
-  if (rank <= 5) return { targetPlace: 5, label: 'Obere Tabellenhälfte' }
-  if (rank <= 7) return { targetPlace: 7, label: 'Sicheres Mittelfeld' }
-  return { targetPlace: 8, label: 'Klassenerhalt (Platz 8)' }
+  const def = levelDef(league.level)
+  const top = Math.max(3, Math.round(size * 0.2))
+  const half = Math.floor(size / 2)
+  const mid = Math.round(size * 0.7)
+  const safe = safePlace(league.level, size)
+  if (rank <= 1) {
+    if (league.level === 1) return { targetPlace: 1, label: 'Meisterschaft', kind: 'titel' }
+    return { targetPlace: Math.max(1, def.up), label: 'Aufstieg', kind: 'aufstieg' }
+  }
+  if (rank <= top) return { targetPlace: top, label: `Oben mitspielen (Platz 1 bis ${top})`, kind: 'platz' }
+  if (rank <= half) return { targetPlace: half, label: 'Obere Tabellenhälfte', kind: 'platz' }
+  if (rank <= mid && mid < safe) return { targetPlace: mid, label: 'Sicheres Mittelfeld', kind: 'platz' }
+  if (league.level >= LOWEST_LEVEL) return { targetPlace: safe, label: 'Nicht Tabellenletzter werden', kind: 'platz' }
+  return { targetPlace: safe, label: `Klassenerhalt (Platz ${safe})`, kind: 'klassenerhalt' }
 }
 
 /** Erwartete Punkte pro Spiel je Saisonziel */
-export function expectedPoints(objective: Objective): number {
-  const t = objective.targetPlace
-  return t <= 1 ? 2.2 : t <= 3 ? 1.9 : t <= 5 ? 1.55 : t <= 7 ? 1.25 : 1.0
+export function expectedPoints(objective: Objective, size: number): number {
+  const f = objective.targetPlace / size
+  return f <= 0.07 ? 2.2 : f <= 0.2 ? 1.9 : f <= 0.5 ? 1.55 : f <= 0.72 ? 1.25 : 1.0
 }
 
 /** Vorstandsvertrauen nach einem Spiel: Punkte gemessen an der Erwartung */
-export function confidenceAfterMatch(confidence: number, points: number, objective: Objective): number {
-  const delta = (points - expectedPoints(objective)) * 3
+export function confidenceAfterMatch(confidence: number, points: number, objective: Objective, size: number, rounds: number): number {
+  // In langen Saisons zählt das einzelne Spiel etwas weniger
+  const delta = (points - expectedPoints(objective, size)) * 3 * Math.sqrt(18 / rounds)
   return Math.max(0, Math.min(100, Math.round(confidence + delta)))
 }
 
 /** Entlassung während der Saison: Vertrauen aufgebraucht und weit hinter dem Ziel */
-export function sackedMidSeason(confidence: number, played: number, place: number, objective: Objective): boolean {
-  return played >= WINTER_BREAK_AFTER && played < MATCHDAYS && confidence <= 10 && place >= Math.min(10, objective.targetPlace + 3)
+export function sackedMidSeason(confidence: number, played: number, rounds: number, place: number, size: number, objective: Objective): boolean {
+  return played >= Math.floor(rounds / 2) && played < rounds && confidence <= 10 && place >= Math.min(size, objective.targetPlace + 3)
 }
 
 /** Ziel klar verfehlt → Entlassung */
-export function objectiveFailedBadly(objective: Objective, place: number): boolean {
-  if (objective.targetPlace >= 8) return place >= 10
-  return place >= objective.targetPlace + 3
+export function objectiveFailedBadly(objective: Objective, place: number, size: number): boolean {
+  return place >= Math.min(size, objective.targetPlace + 3)
+}
+
+/** Saisonziel erreicht? Aufstieg zählt immer, Abstieg nie. */
+export function objectiveMet(objective: Objective, place: number, move: 'auf' | 'ab' | null | undefined): boolean {
+  if (move === 'auf') return true
+  if (move === 'ab') return false
+  return place <= objective.targetPlace || objective.kind === 'klassenerhalt'
 }
 
 // ---------------------------------------------------------------- Spieltag
 
-export function matchSeed(state: GameState, match: Match): number {
+export function matchSeed(state: GameState, match: { id: string }): number {
   return hashSeed(`${state.seed}:${state.season.number}:${match.id}`)
 }
 
@@ -183,11 +145,11 @@ export function matchSeed(state: GameState, match: Match): number {
 export function buildMatchSide(state: GameState, teamId: string, opponentId: string, isHome: boolean, rng: Rng): MatchSide {
   const team = teamById(state, teamId)
   const squad = squadOf(state, teamId)
-  if (teamId === state.userTeamId) {
+  if (teamId === state.userTeamId && !state.gameOver) {
     const lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad }
   }
-  const tactics = aiTactics(squad, squadStrength(squad), teamStrength(state, opponentId), isHome, rng)
+  const tactics = aiTactics(squad, squadStrength(squad), teamRating(state, opponentId), isHome, rng)
   const { lineup, bench } = aiLineup(squad, tactics)
   return { teamId, tactics, lineup, bench, players: squad }
 }
@@ -199,8 +161,8 @@ export interface MatchdayStates {
 }
 
 /**
- * Bereitet alle Spiele des nächsten Spieltags vor. Im eigenen Spiel wechselt
- * der Co-Trainer nicht automatisch (das macht der Spieler im Live-Modus).
+ * Bereitet alle Spiele des nächsten Spieltags der eigenen Liga vor. Im eigenen
+ * Spiel wechselt der Co-Trainer nicht automatisch (das macht der Spieler im Live-Modus).
  */
 export function createMatchdayStates(state: GameState, userAutoSubs = false): MatchdayStates {
   const md = nextMatchday(state)
@@ -243,40 +205,49 @@ export function updateForm(form: number, outcome: 'S' | 'U' | 'N', goals: number
   return clampForm(form + step)
 }
 
-function news(state: GameState, text: string, kind: NewsItem['kind']): NewsItem {
+export function newsItem(state: GameState, text: string, kind: NewsItem['kind']): NewsItem {
   return { id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind }
 }
 
 /** Zuschauerzahl eines Heimspiels */
 export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng): number {
-  const place = tablePlace(state, home.id)
-  const base = 0.5 + home.reputation / 250 + (11 - place) * 0.012 + away.reputation / 600
-  const fill = Math.min(1, base + rng.normal(0, 0.04))
-  return Math.round((home.stadium.capacity * fill) / 10) * 10
+  const league = leagueOf(state, home.id)
+  const size = league?.teamIds.length ?? 18
+  const place = (league && league.played > 0 && tablePlace(state, home.id)) || size / 2
+  const expected = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation })
+  const fans = Math.min(home.stadium.capacity, expected * Math.max(0.5, 1 + rng.normal(0, 0.08)))
+  return fans >= 1000 ? Math.round(fans / 10) * 10 : Math.round(fans)
 }
 
 /**
  * Übernimmt die fertigen Spiele eines Spieltags in den Spielstand:
  * Ergebnisse, Statistiken, Karten, Sperren, Verletzungen, Form.
- * Nicht übergebene Spiele werden simuliert.
+ * Nicht übergebene Spiele werden simuliert. Alle anderen Ligen laufen mit.
  */
 export function playMatchday(prev: GameState, finished: Record<string, MatchState> = {}): GameState {
+  if (prev.seasonEnded || prev.gameOver || !nextMatchday(prev)) return prev
   const state = structuredClone(prev)
-  const md = nextMatchday(state)
-  if (!md || state.gameOver) return state
   const rng = createRng(state.rngState)
+  advance(state, finished, rng)
+  state.rngState = rng.getState()
+  return state
+}
+
+/** Ein Spieltag der eigenen Liga mit der Match-Engine (verändert state) */
+function playUserMatchday(state: GameState, md: Match[], finished: Record<string, MatchState>, rng: Rng): void {
+  const league = userLeague(state)
+  const size = league.teamIds.length
+  const rounds = league.matchdays.length
   const prepared = createMatchdayStates(state, true)
+  const managing = !state.gameOver
+  const teamIds = new Set(league.teamIds)
 
   // Wer am Spieltag bereits gesperrt/verletzt war, hat ein Spiel abgesessen
-  const servedSuspension = new Set<string>()
-  const servedInjury = new Set<string>()
   for (const p of Object.values(state.players)) {
-    if (p.teamId === null) continue
-    if (p.suspendedMatches > 0) servedSuspension.add(p.id)
-    if (p.injuredMatches > 0) servedInjury.add(p.id)
+    if (p.teamId === null || !teamIds.has(p.teamId)) continue
+    if (p.suspendedMatches > 0) p.suspendedMatches--
+    if (p.injuredMatches > 0) p.injuredMatches--
   }
-  for (const id of servedSuspension) state.players[id].suspendedMatches--
-  for (const id of servedInjury) state.players[id].injuredMatches--
   const playedIds = new Set<string>()
 
   for (const m of md) {
@@ -294,18 +265,18 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
       attendance: res.attendance,
     }
 
-    if (isUser) {
+    if (isUser && managing) {
       const o = outcomeFor(m, state.userTeamId)
       const before = state.boardConfidence
-      state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective)
+      state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds)
       if (before >= 30 && state.boardConfidence < 30) {
-        state.news.push(news(state, 'Der Vorstand ist unzufrieden mit den Ergebnissen. Es muss sich etwas ändern.', 'vorstand'))
+        state.news.push(newsItem(state, 'Der Vorstand ist unzufrieden mit den Ergebnissen. Es muss sich etwas ändern.', 'vorstand'))
       }
     }
 
     const sides = [
-      { team: home, played: res.played[0], side: 'home' as const },
-      { team: away, played: res.played[1], side: 'away' as const },
+      { team: home, played: res.played[0] },
+      { team: away, played: res.played[1] },
     ]
     for (const s of sides) {
       const outcome = outcomeFor(m, s.team.id)!
@@ -322,94 +293,161 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
         p.form = updateForm(p.form, outcome, goals, assists, red, rng)
       }
     }
-
-    // Karten und Verletzungen
-    for (const e of res.events) {
-      if (!e.playerId || !e.side) continue
-      const p = state.players[e.playerId]
-      if (!p) continue
-      const own = p.teamId === state.userTeamId
-      if (e.type === 'yellow') {
-        p.stats.yellow++
-        p.yellowCount++
-        if (p.yellowCount >= 5) {
-          p.yellowCount = 0
-          p.suspendedMatches += 1
-          if (own) state.news.push(news(state, `${playerName(p)} ist nach der 5. Gelben Karte für ein Spiel gesperrt.`, 'sperre'))
-        }
-      } else if (e.type === 'secondYellow') {
-        p.stats.red++
-        p.suspendedMatches += 1
-        if (own) state.news.push(news(state, `${playerName(p)} sah Gelb-Rot und fehlt im nächsten Spiel.`, 'sperre'))
-      } else if (e.type === 'red') {
-        p.stats.red++
-        const games = rng.int(2, 3)
-        p.suspendedMatches += games
-        if (own) state.news.push(news(state, `${playerName(p)} wurde nach der Roten Karte für ${games} Spiele gesperrt.`, 'sperre'))
-      } else if (e.type === 'injury') {
-        const games = rng.weighted([1, 2, 3, 4, 6, 9], (g) => (g <= 2 ? 4 : g <= 4 ? 2 : 1))
-        p.injuredMatches = Math.max(p.injuredMatches, games)
-        if (own) {
-          state.news.push(news(state, `${playerName(p)} hat sich verletzt und fällt ${games === 1 ? 'ein Spiel' : `${games} Spiele`} aus.`, 'verletzung'))
-        }
-      }
-    }
+    applyCards(state, res.events, rng)
   }
 
   // Spieler ohne Einsatz: Form pendelt langsam zur Mitte
   for (const p of Object.values(state.players)) {
-    if (p.teamId === null || playedIds.has(p.id)) continue
+    if (p.teamId === null || !teamIds.has(p.teamId) || playedIds.has(p.id)) continue
     if (rng.chance(0.15)) p.form = clampForm(p.form + Math.sign(5.5 - p.form))
   }
 
   // Aufstellung des eigenen Vereins reparieren (Verletzte/Gesperrte raus)
   const user = teamById(state, state.userTeamId)
   user.lineup = repairLineup(user.lineup, user.tactics.formation, squadOf(state, user.id))
-
-  // Transferfenster schließt mit dem Anpfiff dieses Spieltags
-  if (state.season.played === 0 || state.season.played === WINTER_BREAK_AFTER) closeWindow(state)
-
-  state.season.played++
-  state.rngState = rng.getState()
-  if (state.season.played === WINTER_BREAK_AFTER) {
-    state.news.push(news(state, 'Winterpause: Das Transferfenster ist bis zum 10. Spieltag geöffnet.', 'info'))
-    generateIncomingOffers(state)
-  }
-  if (state.season.played >= MATCHDAYS) endSeason(state)
-  else if (sackedMidSeason(state.boardConfidence, state.season.played, tablePlace(state, state.userTeamId), state.season.objective)) {
-    state.gameOver = true
-    state.history.push(seasonSummary(state))
-    state.news.push(news(state, 'Der Vorstand hat die Geduld verloren und trennt sich mit sofortiger Wirkung von dir.', 'vorstand'))
-  }
-  return state
 }
 
-/** Saisonabschluss: Zusammenfassung, Zielprüfung, ggf. Entlassung */
-export function endSeason(state: GameState): void {
-  const summary = seasonSummary(state)
+/** Karten, Sperren und Verletzungen aus den Ereignissen eines Spiels */
+export function applyCards(state: GameState, events: MatchEvent[], rng: Rng): void {
+  const managing = !state.gameOver
+  for (const e of events) {
+    if (!e.playerId || !e.side) continue
+    const p = state.players[e.playerId]
+    if (!p) continue
+    const own = managing && p.teamId === state.userTeamId
+    if (e.type === 'yellow') {
+      p.stats.yellow++
+      p.yellowCount++
+      if (p.yellowCount >= 5) {
+        p.yellowCount = 0
+        p.suspendedMatches += 1
+        if (own) state.news.push(newsItem(state, `${playerName(p)} ist nach der 5. Gelben Karte für ein Spiel gesperrt.`, 'sperre'))
+      }
+    } else if (e.type === 'secondYellow') {
+      p.stats.red++
+      p.suspendedMatches += 1
+      if (own) state.news.push(newsItem(state, `${playerName(p)} sah Gelb-Rot und fehlt im nächsten Spiel.`, 'sperre'))
+    } else if (e.type === 'red') {
+      p.stats.red++
+      const games = rng.int(2, 3)
+      p.suspendedMatches += games
+      if (own) state.news.push(newsItem(state, `${playerName(p)} wurde nach der Roten Karte für ${games} Spiele gesperrt.`, 'sperre'))
+    } else if (e.type === 'injury') {
+      const games = rng.weighted([1, 2, 3, 4, 6, 9], (g) => (g <= 2 ? 4 : g <= 4 ? 2 : 1))
+      p.injuredMatches = Math.max(p.injuredMatches, games)
+      if (own) {
+        state.news.push(newsItem(state, `${playerName(p)} hat sich verletzt und fällt ${games === 1 ? 'ein Spiel' : `${games} Spiele`} aus.`, 'verletzung'))
+      }
+    }
+  }
+}
+
+/** Alle anderen Ligen im gleichen Verhältnis mitlaufen lassen */
+export function syncOtherLeagues(state: GameState, rng: Rng): void {
+  const own = userLeague(state)
+  const rounds = own.matchdays.length
+  for (const l of state.leagues) {
+    if (l.id === own.id) continue
+    const target = own.played >= rounds ? l.matchdays.length : Math.round((own.played * l.matchdays.length) / rounds)
+    advanceLeague(state, l, target, rng)
+  }
+}
+
+/** Ein kompletter Spieltag (verändert state) */
+export function advance(state: GameState, finished: Record<string, MatchState>, rng: Rng): void {
+  const league = userLeague(state)
+  const md = league.matchdays[league.played]
+  if (!md || state.seasonEnded) return
+  playUserMatchday(state, md, finished, rng)
+  const wb = winterBreak(state)
+  // Transferfenster schließt mit dem Anpfiff dieses Spieltags
+  if (league.played === 0 || league.played === wb) closeWindow(state)
+  league.played++
+  state.season.played = league.played
+  syncOtherLeagues(state, rng)
+  if (league.played === wb && !state.gameOver) {
+    state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet.`, 'info'))
+    generateIncomingOffers(state, undefined, rng)
+  }
+  if (league.played >= league.matchdays.length) {
+    endSeason(state, rng)
+    return
+  }
+  const size = league.teamIds.length
+  if (!state.gameOver && sackedMidSeason(state.boardConfidence, league.played, league.matchdays.length, tablePlace(state, state.userTeamId), size, state.season.objective)) {
+    dismissMidSeason(state, rng)
+  }
+}
+
+/** Entlassung während der Saison: Die Saison wird ohne dich zu Ende gespielt. */
+function dismissMidSeason(state: GameState, rng: Rng): void {
+  state.news.push(newsItem(state, 'Der Vorstand hat die Geduld verloren und trennt sich mit sofortiger Wirkung von dir.', 'vorstand'))
+  state.gameOver = true
+  state.season.sackedAt = state.season.played
+  closeWindow(state)
+  while (!state.seasonEnded) advance(state, {}, rng)
+}
+
+/** Saisonabschluss: restliche Ligen, Auf- und Abstieg, Zielprüfung, Jobangebote */
+export function endSeason(state: GameState, rng: Rng): void {
+  for (const l of state.leagues) advanceLeague(state, l, l.matchdays.length, rng)
+  const transition = computeTransition(state, rng)
+  state.transition = transition
+  const summary = seasonSummary(state, transition)
   state.history.push(summary)
   state.seasonEnded = true
+  const user = teamById(state, state.userTeamId)
+  const target = transition.moves[user.id]
+  const nextLeague = target ? leagueById(state, target) : undefined
+
+  if (state.gameOver) {
+    summary.dismissed = true
+    state.jobOffers = generateJobOffers(state, 'entlassen', rng)
+    return
+  }
+  if (transition.userMove === 'auf' && nextLeague) {
+    state.news.push(newsItem(state, `Aufstieg! ${user.name} spielt in der nächsten Saison in der ${nextLeague.name}.`, 'vorstand'))
+  } else if (transition.userMove === 'ab' && nextLeague) {
+    state.news.push(newsItem(state, `Abstieg: ${user.name} muss in die ${nextLeague.name}.`, 'vorstand'))
+  }
+  if (target === POOL_EXTERN) {
+    state.gameOver = true
+    summary.dismissed = true
+    state.news.push(newsItem(state, `${user.name} steigt in eine andere Regionalliga ab – dein Vertrag wird nicht verlängert.`, 'vorstand'))
+    state.jobOffers = generateJobOffers(state, 'entlassen', rng)
+    return
+  }
+  const size = userLeague(state).teamIds.length
   if (summary.objectiveMet) {
     state.boardConfidence = Math.min(100, state.boardConfidence + 15)
-    state.news.push(news(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))
-  } else if (objectiveFailedBadly(summary.objective, summary.place) || state.boardConfidence < 25) {
+    state.news.push(newsItem(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))
+    state.jobOffers = generateJobOffers(state, 'erfolg', rng)
+  } else if (objectiveFailedBadly(summary.objective, summary.place, size) || state.boardConfidence < 25) {
     state.gameOver = true
-    state.news.push(news(state, `Saisonziel klar verfehlt (Platz ${summary.place}). Der Vorstand trennt sich von dir.`, 'vorstand'))
+    summary.dismissed = true
+    state.news.push(newsItem(state, `Saisonziel klar verfehlt (Platz ${summary.place}). Der Vorstand trennt sich von dir.`, 'vorstand'))
+    state.jobOffers = generateJobOffers(state, 'entlassen', rng)
   } else {
     state.boardConfidence = Math.max(0, state.boardConfidence - 15)
-    state.news.push(news(state, `Saisonziel knapp verfehlt (Platz ${summary.place}). Der Vorstand erwartet eine Steigerung.`, 'vorstand'))
+    state.news.push(newsItem(state, `Saisonziel knapp verfehlt (Platz ${summary.place}). Der Vorstand erwartet eine Steigerung.`, 'vorstand'))
+    state.jobOffers = []
   }
 }
 
-export function seasonSummary(state: GameState): SeasonSummary {
-  const table = computeTable(state)
+export function seasonSummary(state: GameState, transition: Transition | null = state.transition): SeasonSummary {
+  const league = userLeague(state)
+  const table = leagueTable(state, league)
   const place = table.findIndex((r) => r.teamId === state.userTeamId) + 1
   const row = table[place - 1]
   const top = topScorers(state, 1)[0]
   const objective = state.season.objective
+  const move = transition?.userMove ?? null
   return {
     season: state.season.number,
     label: state.season.label,
+    league: league.name,
+    level: league.level,
+    teamId: state.userTeamId,
     place,
     points: row.points,
     goalsFor: row.goalsFor,
@@ -417,6 +455,8 @@ export function seasonSummary(state: GameState): SeasonSummary {
     champion: teamById(state, table[0].teamId).name,
     topScorer: top ? { name: playerName(top.player), team: top.team?.name ?? '', goals: top.goals } : null,
     objective,
-    objectiveMet: place <= objective.targetPlace,
+    objectiveMet: objectiveMet(objective, place, move),
+    move,
+    dismissedAt: state.season.sackedAt,
   }
 }

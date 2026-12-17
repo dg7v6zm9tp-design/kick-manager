@@ -9,7 +9,7 @@ const ctx: TickerContext = {
   home: 'Waldbach',
   away: 'Rotenfels',
   stadium: 'Waldbacher Arena',
-  matchday: 3,
+  round: 'Spieltag 3',
   name: (id) => (id ? `Spieler-${id}` : 'Unbekannt'),
 }
 

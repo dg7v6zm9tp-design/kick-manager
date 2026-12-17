@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import type { Player, Position } from '../types'
-import { createIdSource, generateLeague } from './generator'
+import { createIdSource, generateSquad, setupTeam } from './generator'
 import {
   assignSlot,
   autoLineup,
@@ -19,9 +19,10 @@ import {
 import { createRng } from './rng'
 
 function squad(seed = 1) {
-  const { teams, players } = generateLeague(createRng(seed), createIdSource())
-  const team = teams[0]
-  return { team, players, list: Object.values(players).filter((p) => p.teamId === team.id) }
+  const list = generateSquad(createRng(seed), createIdSource(), 't0', 60)
+  const team = { id: 't0', ...setupTeam(list) }
+  const players: Record<string, Player> = Object.fromEntries(list.map((p) => [p.id, p]))
+  return { team, players, list }
 }
 
 const mk = (id: string, position: Position, strength: number, extra: Partial<Player> = {}): Player => ({

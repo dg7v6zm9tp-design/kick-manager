@@ -16,10 +16,11 @@ describe('Marktwert', () => {
     expect(marketValue(65, 19, 85)).toBeGreaterThan(marketValue(65, 19, 66))
   })
 
-  it('liegt in realistischen Größenordnungen', () => {
-    expect(marketValue(80, 26)).toBeGreaterThan(2_000_000)
-    expect(marketValue(80, 26)).toBeLessThan(10_000_000)
-    expect(marketValue(55, 26)).toBeLessThan(1_000_000)
+  it('liegt in realistischen Größenordnungen je Spielklasse', () => {
+    expect(marketValue(85, 26)).toBeGreaterThan(40_000_000)
+    expect(marketValue(85, 26)).toBeLessThan(120_000_000)
+    expect(marketValue(52, 26)).toBeLessThan(1_000_000)
+    expect(marketValue(28, 26)).toBeLessThan(20_000)
   })
 
   it('ist nie null oder negativ', () => {
@@ -30,12 +31,15 @@ describe('Marktwert', () => {
 describe('Gehalt und Geld', () => {
   it('Gehalt steigt mit der Stärke', () => {
     expect(salaryFor(80, 26)).toBeGreaterThan(salaryFor(60, 26))
-    expect(salaryFor(20, 20)).toBeGreaterThanOrEqual(20_000)
+    expect(salaryFor(20, 20)).toBeGreaterThanOrEqual(1_000)
+    expect(salaryFor(20, 20)).toBeLessThan(10_000)
+    expect(salaryFor(85, 26)).toBeGreaterThan(1_000_000)
   })
 
   it('rundet auf glatte Beträge', () => {
     expect(roundMoney(1_234_567)).toBe(1_250_000)
     expect(roundMoney(123_456)).toBe(120_000)
+    expect(roundMoney(12_345)).toBe(12_500)
     expect(roundMoney(-5)).toBe(0)
   })
 

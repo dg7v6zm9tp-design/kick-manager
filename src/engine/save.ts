@@ -1,7 +1,6 @@
 // Speicherstände: Serialisierung, Prüfung und Migration (ohne Browser-APIs).
 import type { GameState, TeamColors } from '../types'
 import { SAVE_VERSION } from './game'
-import { MATCHDAYS } from './query'
 
 export const SAVE_APP = 'kick-manager'
 
@@ -19,6 +18,8 @@ export interface SaveMeta {
   colors: TeamColors
   manager: string
   seasonLabel: string
+  /** Liga des eigenen Vereins */
+  league?: string
   played: number
   seasonEnded: boolean
   gameOver: boolean
@@ -35,6 +36,7 @@ export function saveMeta(state: GameState, savedAt: string): SaveMeta {
     colors: team?.colors ?? { primary: '#2e7d4b', secondary: '#ffffff' },
     manager: state.managerName,
     seasonLabel: state.season.label,
+    league: state.leagues?.find((l) => l.id === team?.leagueId)?.name,
     played: state.season.played,
     seasonEnded: state.seasonEnded,
     gameOver: state.gameOver,
@@ -75,6 +77,12 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     gameOver: false,
     seasonEnded: false,
     managerName: 'Trainer',
+    cup: null,
+    transition: null,
+    jobOffers: [],
+    scouting: {},
+    youthScout: 0,
+    totoWinnerId: null,
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
   s.version = SAVE_VERSION
@@ -88,14 +96,23 @@ export function validateState(s: GameState): void {
   }
   if (!Array.isArray(s.teams) || s.teams.length < 2) fail('Vereine fehlen')
   if (!isObject(s.players)) fail('Spieler fehlen')
-  if (!s.teams.some((t) => t.id === s.userTeamId)) fail('eigener Verein fehlt')
-  if (!isObject(s.season) || !Array.isArray(s.season.matchdays) || s.season.matchdays.length !== MATCHDAYS) fail('Spielplan fehlt')
-  if (typeof s.season.played !== 'number' || s.season.played < 0 || s.season.played > MATCHDAYS) fail('Spieltag ungültig')
+  const user = s.teams.find((t) => t.id === s.userTeamId)
+  if (!user) fail('eigener Verein fehlt')
+  if (!Array.isArray(s.leagues) || s.leagues.length === 0) fail('Ligen fehlen')
+  const own = s.leagues.find((l) => l.id === user!.leagueId)
+  if (!own) fail('Liga des eigenen Vereins fehlt')
+  for (const l of s.leagues) {
+    if (!Array.isArray(l.teamIds) || !Array.isArray(l.matchdays)) fail(`Spielplan der ${l.name}`)
+    if (l.teamIds.length >= 2 && l.matchdays.length !== 2 * (l.teamIds.length - 1)) fail(`Spielplan der ${l.name}`)
+    if (typeof l.played !== 'number' || l.played < 0 || l.played > l.matchdays.length) fail(`Spieltag der ${l.name}`)
+  }
+  if (!isObject(s.season) || s.season.played !== own!.played) fail('Spieltag ungültig')
   if (typeof s.rngState !== 'number' || typeof s.nextId !== 'number') fail('Zufallszustand fehlt')
   for (const t of s.teams) {
-    if (!Array.isArray(t.lineup) || t.lineup.length !== 11) fail(`Aufstellung von ${t.name}`)
+    if (!Array.isArray(t.lineup) || (t.lineup.length !== 11 && t.lineup.length !== 0)) fail(`Aufstellung von ${t.name}`)
     if (typeof t.balance !== 'number' || t.balance < 0) fail(`Kontostand von ${t.name}`)
   }
+  if (user!.lineup.length !== 11) fail('eigene Aufstellung')
 }
 
 /** Liest eine Speicherdatei (JSON-Text). Wirft SaveError mit deutscher Meldung. */
@@ -111,6 +128,8 @@ export function parseSave(text: string): { state: GameState; savedAt: string } {
   }
   const version = typeof data.version === 'number' ? data.version : 0
   if (version > SAVE_VERSION) throw new SaveError('Der Spielstand stammt aus einer neueren Version des Spiels.')
+  if (version < 2)
+    throw new SaveError('Dieser Spielstand stammt aus der alten Version mit Fantasieliga und kann nicht weitergespielt werden. Bitte starte ein neues Spiel.')
   const state = migrate(structuredClone(data.state), version)
   validateState(state)
   return { state, savedAt: typeof data.savedAt === 'string' ? data.savedAt : '' }

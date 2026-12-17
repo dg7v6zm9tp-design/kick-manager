@@ -29,7 +29,8 @@ export function SlotSummary({ meta }: { meta: SaveMeta }) {
       <span className="min-w-0">
         <span className="block truncate font-semibold">{meta.club}</span>
         <span className="block text-xs text-mut num">
-          {meta.gameOver ? 'Entlassen' : meta.seasonEnded ? 'Saisonende' : `Spieltag ${meta.played + 1}`} · Saison {meta.seasonLabel}
+          {meta.league ? `${meta.league} · ` : ''}
+          {meta.gameOver ? 'Ohne Verein' : meta.seasonEnded ? 'Saisonende' : `Spieltag ${meta.played + 1}`} · Saison {meta.seasonLabel}
         </span>
         <span className="block text-xs text-mut">
           {meta.manager} · {formatSavedAt(meta.savedAt)}

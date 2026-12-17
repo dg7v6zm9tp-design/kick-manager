@@ -529,7 +529,9 @@ export function matchStats(state: MatchState): MatchStats {
   }
 }
 
-export function toResult(state: MatchState, attendance = 0): MatchResult & { played: [string[], string[]] } {
+export type FullResult = MatchResult & { events: MatchEvent[]; stats: MatchStats; attendance: number; played: [string[], string[]] }
+
+export function toResult(state: MatchState, attendance = 0): FullResult {
   return {
     homeGoals: state.score[0],
     awayGoals: state.score[1],

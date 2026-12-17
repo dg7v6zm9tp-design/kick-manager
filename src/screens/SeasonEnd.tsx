@@ -1,18 +1,23 @@
+import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { PosBadge } from '../components/PlayerBits'
 import { ContractActions } from '../components/TransferActions'
 import { Button, Card, Stat, Title } from '../components/ui'
-import { computeTable, playerName, squadOf } from '../engine/season'
+import { leagueById, leagueOf } from '../engine/query'
+import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
+import { bezirkById } from '../engine/world'
 import { useGame } from '../store/game'
+import type { GameState, PlayoffResult } from '../types'
 
 export function SeasonEnd() {
   const game = useGame((s) => s.game)!
   const go = useGame((s) => s.go)
   const newSetup = useGame((s) => s.newSetup)
   const newSeason = useGame((s) => s.newSeason)
+  const takeJob = useGame((s) => s.takeJob)
   const summary = game.history.find((h) => h.season === game.season.number)
-  if (!summary) {
+  if (!summary || !game.seasonEnded) {
     return (
       <Card>
         <Title>Die Saison läuft noch</Title>
@@ -22,33 +27,43 @@ export function SeasonEnd() {
       </Card>
     )
   }
-  const midSeason = game.gameOver && !game.seasonEnded
-  const expiring = game.gameOver ? [] : squadOf(game, game.userTeamId).filter((p) => p.contractYears === 0).sort((a, b) => b.strength - a.strength)
+  const oldTeam = teamById(game, summary.teamId)
+  const league = leagueOf(game, oldTeam.id)!
+  const table = leagueTable(game, league)
+  const switched = game.userTeamId !== summary.teamId
+  const t = game.transition
+  const nextLeagueId = t?.moves[oldTeam.id]
+  const nextLeague = nextLeagueId ? leagueById(game, nextLeagueId) : undefined
+  const expiring = game.gameOver || switched ? [] : squadOf(game, game.userTeamId).filter((p) => p.contractYears === 0).sort((a, b) => b.strength - a.strength)
+  const headline = summary.move === 'auf' ? 'Aufstieg!' : summary.move === 'ab' ? 'Abstieg' : summary.place === 1 ? 'Meister!' : `Platz ${summary.place} von ${table.length}`
+  const good = summary.objectiveMet && !summary.dismissed
 
   return (
     <div className="grid gap-4">
-      <section className={`rounded-2xl p-5 ${summary.objectiveMet && !game.gameOver ? 'bg-grass-dark' : game.gameOver ? 'bg-loss/20' : 'bg-panel'}`}>
+      <section className={`rounded-2xl p-5 ${good ? 'bg-grass-dark' : summary.dismissed ? 'bg-loss/20' : 'bg-panel'}`}>
         <div className="text-sm font-semibold text-mut">
-          Saison {summary.label} · {midSeason ? `Entlassung nach dem ${game.season.played}. Spieltag` : 'Abschluss'}
+          Saison {summary.label} · {summary.league}
         </div>
         <div className="mt-2 flex items-end gap-4">
           <span className="font-display text-7xl font-bold leading-none num">{summary.place}.</span>
-          <span className="pb-2 text-lg">{summary.place === 1 && !midSeason ? 'Meister!' : `Platz ${summary.place} von 10`}</span>
+          <span className="pb-2 text-lg font-semibold">{headline}</span>
         </div>
         <p className="mt-3">
-          {midSeason
-            ? `Das Vertrauen des Vorstands ist aufgebraucht – du wurdest während der Saison entlassen.`
+          {summary.dismissed
+            ? summary.dismissedAt
+              ? `Das Vertrauen des Vorstands war aufgebraucht – du wurdest nach dem ${summary.dismissedAt}. Spieltag entlassen. Die Saison wurde ohne dich zu Ende gespielt.`
+              : `Saisonziel „${summary.objective.label}“ verfehlt – der Vorstand hat sich von dir getrennt.`
             : summary.objectiveMet
               ? `Saisonziel „${summary.objective.label}“ erreicht.`
-              : game.gameOver
-                ? `Saisonziel „${summary.objective.label}“ klar verfehlt – der Vorstand hat dich entlassen.`
-                : `Saisonziel „${summary.objective.label}“ verfehlt. Der Vorstand gibt dir noch eine Chance.`}
+              : `Saisonziel „${summary.objective.label}“ verfehlt. Der Vorstand gibt dir noch eine Chance.`}
+          {nextLeague && !summary.dismissed && ` Nächste Saison spielt ${oldTeam.shortName} in der ${nextLeague.name}.`}
         </p>
       </section>
+
       <Card className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="Punkte" value={summary.points} />
         <Stat label="Tore" value={`${summary.goalsFor}:${summary.goalsAgainst}`} />
-        <Stat label={midSeason ? 'Tabellenführer' : 'Meister'} value={<span className="text-xl">{summary.champion}</span>} />
+        <Stat label="Meister" value={<span className="text-xl">{summary.champion}</span>} />
         <Stat
           label="Torschützenkönig"
           value={<span className="text-xl">{summary.topScorer?.name ?? '–'}</span>}
@@ -56,7 +71,9 @@ export function SeasonEnd() {
         />
       </Card>
 
-      {game.seasonEnded && !game.gameOver && (
+      <JobOffers game={game} switched={switched} onTake={takeJob} />
+
+      {expiring.length > 0 || (!game.gameOver && !switched) ? (
         <Card className="grid gap-3">
           <Title>Auslaufende Verträge</Title>
           {expiring.length === 0 ? (
@@ -83,23 +100,155 @@ export function SeasonEnd() {
             </>
           )}
         </Card>
-      )}
+      ) : null}
 
-      {game.seasonEnded && !game.gameOver && (
+      {!game.gameOver && (
         <Button onClick={newSeason} className="min-h-12 text-lg">
-          Neue Saison starten
+          {switched ? `Mit ${teamById(game, game.userTeamId).shortName} in die neue Saison` : 'Neue Saison starten'}
         </Button>
       )}
 
       <Card className="px-2">
-        <Title className="px-2">{midSeason ? 'Tabelle' : 'Abschlusstabelle'}</Title>
-        <LeagueTable game={game} rows={computeTable(game)} />
+        <Title className="px-2">Abschlusstabelle {league.name}</Title>
+        <LeagueTable game={game} rows={table} level={league.level} />
       </Card>
+
+      {t && <Movements game={game} leagueId={league.id} />}
+      {t && t.playoffs.length > 0 && (
+        <Card>
+          <Title>Relegation</Title>
+          <ul className="mt-2 grid gap-2">
+            {t.playoffs.map((p) => (
+              <Playoff key={p.label} game={game} p={p} />
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {game.gameOver && (
-        <Button onClick={() => newSetup()} className="min-h-12 text-lg">
-          Neues Spiel beginnen
+        <Button variant="ghost" onClick={() => newSetup()} className="min-h-12 text-lg">
+          {game.jobOffers.length > 0 ? 'Karriere beenden und neu beginnen' : 'Neues Spiel beginnen'}
         </Button>
       )}
     </div>
+  )
+}
+
+function JobOffers({ game, switched, onTake }: { game: GameState; switched: boolean; onTake: (id: string) => void }) {
+  if (switched) {
+    const team = teamById(game, game.userTeamId)
+    return (
+      <Card className="flex items-center gap-3">
+        <Crest team={team} size={44} />
+        <p>
+          Vertrag unterschrieben: Ab der neuen Saison trainierst du <b>{team.name}</b>.
+        </p>
+      </Card>
+    )
+  }
+  if (game.jobOffers.length === 0) {
+    if (!game.gameOver) return null
+    return (
+      <Card>
+        <Title>Karriereende</Title>
+        <p className="mt-1 text-mut">Kein Verein hat sich gemeldet. Starte eine neue Karriere.</p>
+      </Card>
+    )
+  }
+  return (
+    <Card className="grid gap-3">
+      <Title>Jobangebote</Title>
+      <p className="text-sm text-mut">
+        {game.gameOver ? 'Diese Vereine möchten dich als Trainer verpflichten.' : 'Du kannst bleiben – oder zur neuen Saison wechseln.'}
+      </p>
+      <ul className="grid gap-2">
+        {game.jobOffers.map((o) => {
+          const team = teamById(game, o.teamId)
+          return (
+            <li key={o.teamId} className="flex flex-wrap items-center gap-3 rounded-xl bg-panel2 p-3">
+              <Crest team={team} size={40} />
+              <span className="min-w-0 flex-1 text-sm">{o.text}</span>
+              <Button onClick={() => onTake(o.teamId)}>Annehmen</Button>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+/** Auf- und Absteiger der eigenen Liga */
+function Movements({ game, leagueId }: { game: GameState; leagueId: string }) {
+  const t = game.transition!
+  const league = leagueById(game, leagueId)!
+  const out = Object.entries(t.moves).filter(([id]) => league.teamIds.includes(id))
+  const incoming = Object.entries(t.moves).filter(([, to]) => to === leagueId)
+  if (out.length === 0 && incoming.length === 0) return null
+  const otherHalf = bezirkById(game.bezirk).bayernliga === 'Nord' ? 'Süd' : 'Nord'
+  const where = (to: string) => leagueById(game, to)?.name ?? (to === 'extern' ? 'andere Regionalliga' : to === 'extern-by' ? `Bayernliga ${otherHalf}` : 'B-Klasse')
+  return (
+    <Card className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <Title>Verlassen die Liga</Title>
+        <ul className="mt-2 grid gap-1 text-sm">
+          {out.map(([id, to]) => {
+            const team = teamById(game, id)
+            const up = (leagueById(game, to)?.level ?? 99) < league.level
+            return (
+              <li key={id} className="flex items-center gap-2">
+                <Crest team={team} size={22} />
+                <span className="min-w-0 flex-1 truncate">{team.shortName}</span>
+                <span className={up ? 'text-win' : 'text-loss'}>
+                  {up ? '▲' : '▼'} {where(to)}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+      <div>
+        <Title>Neu in der Liga</Title>
+        <ul className="mt-2 grid gap-1 text-sm">
+          {incoming.map(([id]) => {
+            const team = teamById(game, id)
+            const from = leagueOf(game, id)
+            return (
+              <li key={id} className="flex items-center gap-2">
+                <Crest team={team} size={22} />
+                <span className="min-w-0 flex-1 truncate">{team.shortName}</span>
+                <span className="text-mut">aus {from?.name ?? 'einer anderen Staffel'}</span>
+              </li>
+            )
+          })}
+          {(t.newcomers[leagueId] ?? 0) > 0 && (
+            <li className="text-mut">+ {t.newcomers[leagueId]} Aufsteiger aus anderen Staffeln</li>
+          )}
+        </ul>
+      </div>
+    </Card>
+  )
+}
+
+function Playoff({ game, p }: { game: GameState; p: PlayoffResult }) {
+  const upper = teamById(game, p.upperId)
+  const lower = teamById(game, p.lowerId)
+  const [first, second] = p.legs
+  return (
+    <li className="rounded-xl bg-panel2 p-3 text-sm">
+      <div className="text-xs text-mut">{p.label}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex items-center gap-1.5">
+          <Crest team={lower} size={20} /> {lower.shortName}
+        </span>
+        <span className="num">
+          {first[0]}:{first[1]} · {second[1]}:{second[0]}
+          {p.penalties ? ` · i. E. ${p.penalties[1]}:${p.penalties[0]}` : ''}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Crest team={upper} size={20} /> {upper.shortName}
+        </span>
+      </div>
+      <div className="mt-1 font-semibold">{teamById(game, p.winnerId).shortName} spielt in der höheren Klasse.</div>
+    </li>
   )
 }

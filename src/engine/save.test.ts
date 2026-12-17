@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { createLeagueSetup, SAVE_VERSION, startCareer } from './game'
+import { SAVE_VERSION } from './game'
+import { userLeague } from './query'
 import { exportFileName, parseSave, saveMeta, SaveError, serializeSave } from './save'
 import { playMatchday } from './season'
+import { makeCareer } from './testkit'
 
 function game() {
-  const setup = createLeagueSetup(11)
-  return startCareer(setup, setup.league.teams[2].id, 'Kim')
+  const g = makeCareer(11, 8, 2)
+  g.managerName = 'Kim'
+  return g
 }
 
 describe('Speicherstand', () => {
@@ -16,6 +19,11 @@ describe('Speicherstand', () => {
     const { state, savedAt } = parseSave(text)
     expect(state).toEqual(g)
     expect(savedAt).toBe('2026-12-01T10:00:00.000Z')
+  })
+
+  it('bleibt klein genug für den Browserspeicher', () => {
+    const g = playMatchday(game())
+    expect(serializeSave(g).length).toBeLessThan(1_200_000)
   })
 
   it('geladener Stand spielt identisch weiter', () => {
@@ -29,31 +37,39 @@ describe('Speicherstand', () => {
     expect(() => parseSave('{"foo":1}')).toThrow(/kein Spielstand/)
     const g = game()
     const broken = JSON.parse(serializeSave(g))
-    broken.state.season.matchdays = []
+    broken.state.leagues[0].matchdays = []
     expect(() => parseSave(JSON.stringify(broken))).toThrow(/beschädigt/)
     const future = JSON.parse(serializeSave(g))
     future.version = SAVE_VERSION + 1
     expect(() => parseSave(JSON.stringify(future))).toThrow(/neueren Version/)
   })
 
-  it('ergänzt fehlende Felder älterer Stände', () => {
+  it('erklärt, warum alte Spielstände mit Fantasieliga nicht mehr laden', () => {
+    const old = JSON.parse(serializeSave(game()))
+    old.version = 1
+    expect(() => parseSave(JSON.stringify(old))).toThrow(/alten Version/)
+  })
+
+  it('ergänzt fehlende Felder', () => {
     const g = game()
-    const old = JSON.parse(serializeSave(g))
-    old.version = 0
-    delete old.state.negotiations
-    delete old.state.boardConfidence
-    const { state } = parseSave(JSON.stringify(old))
+    const file = JSON.parse(serializeSave(g))
+    delete file.state.negotiations
+    delete file.state.jobOffers
+    delete file.state.scouting
+    const { state } = parseSave(JSON.stringify(file))
     expect(state.negotiations).toEqual([])
-    expect(state.boardConfidence).toBe(60)
+    expect(state.jobOffers).toEqual([])
+    expect(state.scouting).toEqual({})
     expect(state.version).toBe(SAVE_VERSION)
   })
 
   it('liefert Kurzinfo und Dateinamen', () => {
     const g = game()
     const meta = saveMeta(g, 'x')
-    expect(meta.club).toBe(g.teams[2].name)
+    expect(meta.club).toBe(g.teams.find((t) => t.id === g.userTeamId)!.name)
     expect(meta.manager).toBe('Kim')
+    expect(meta.league).toBe(userLeague(g).name)
     expect(meta.played).toBe(0)
-    expect(exportFileName(g)).toMatch(/^kick-manager-[a-z0-9-]+-2026-27-st00\.json$/)
+    expect(exportFileName(g)).toMatch(/^kick-manager-[a-z0-9-]+-2025-26-st00\.json$/)
   })
 })

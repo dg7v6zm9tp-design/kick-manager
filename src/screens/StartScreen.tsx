@@ -35,7 +35,7 @@ export function StartScreen() {
                 <span>Weiterspielen</span>
                 <span className="text-xs font-normal opacity-85">
                   {team.name} · Saison {game.season.label}
-                  {game.gameOver ? ' · entlassen' : game.seasonEnded ? ' · Saisonende' : ` · Spieltag ${game.season.played + 1}`}
+                  {game.gameOver ? ' · ohne Verein' : game.seasonEnded ? ' · Saisonende' : ` · Spieltag ${game.season.played + 1}`}
                 </span>
               </span>
             </Button>

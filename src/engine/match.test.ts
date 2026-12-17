@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createIdSource, generateLeague } from './generator'
 import { advance, changeTactics, createMatch, MAX_SUBS, profileOf, runToEnd, sideRatings, simulateMatch, stepMinute, substitute, toResult } from './match'
 import { createRng } from './rng'
-import { BALANCED, makeSide, makeSquad } from './testkit'
+import { BALANCED, makeSide, makeSquad, testTeams } from './testkit'
 
 function playMany(n: number, make: (k: number) => { home: ReturnType<typeof makeSide>; away: ReturnType<typeof makeSide> }, seed = 1) {
   const rng = createRng(seed)
@@ -44,8 +43,8 @@ describe('simulateMatch', () => {
   })
 
   it('Liga-Statistik über 1000 Spiele ist realistisch', () => {
-    const { teams, players } = generateLeague(createRng(2026), createIdSource())
-    const squads = teams.map((t) => Object.values(players).filter((p) => p.teamId === t.id))
+    const teams = testTeams(2026)
+    const squads = teams.map((t) => t.players)
     const results = playMany(1000, (k) => {
       const i = k % 10
       const j = (i + 1 + Math.floor(k / 10) % 9) % 10

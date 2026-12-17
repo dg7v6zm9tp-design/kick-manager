@@ -4,8 +4,8 @@ import { aiLineup } from './ai'
 import { book, payroll } from './finance'
 import { autoLineup, repairLineup } from './lineup'
 import { createRng, hashSeed, type Rng } from './rng'
-import { playerName, squadOf, teamById, WINTER_BREAK_AFTER } from './query'
-import { roundMoney, salaryFor } from './value'
+import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
+import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
 
 export const MIN_SQUAD = 18
 export const MAX_SQUAD = 25
@@ -19,11 +19,11 @@ export interface WindowInfo {
 /** Transferfenster: vor Saisonstart und in der Winterpause */
 export function transferWindow(state: GameState): WindowInfo {
   if (state.seasonEnded) return { open: false, label: 'Saison beendet – das Fenster öffnet mit der neuen Saison.' }
+  if (state.gameOver) return { open: false, label: 'Du bist derzeit ohne Verein.' }
+  const wb = winterBreak(state)
   if (state.season.played === 0) return { open: true, label: 'Sommer-Transferfenster: schließt mit dem 1. Spieltag.' }
-  if (state.season.played === WINTER_BREAK_AFTER)
-    return { open: true, label: 'Winter-Transferfenster: schließt mit dem 10. Spieltag.' }
-  if (state.season.played < WINTER_BREAK_AFTER)
-    return { open: false, label: `Geschlossen – öffnet in der Winterpause nach dem ${WINTER_BREAK_AFTER}. Spieltag.` }
+  if (state.season.played === wb) return { open: true, label: `Winter-Transferfenster: schließt mit dem ${wb + 1}. Spieltag.` }
+  if (state.season.played < wb) return { open: false, label: `Geschlossen – öffnet in der Winterpause nach dem ${wb}. Spieltag.` }
   return { open: false, label: 'Geschlossen – öffnet wieder vor der nächsten Saison.' }
 }
 
@@ -56,12 +56,12 @@ export function askingPrice(state: GameState, p: Player): number | null {
 
 /** Handgeld für vereinslose Spieler */
 export function signingFee(p: Player): number {
-  return roundMoney(Math.max(20_000, p.marketValue * 0.15))
+  return roundMoney(Math.max(500, p.marketValue * 0.15))
 }
 
 /** Gehalt im neuen Vertrag */
 export function newSalary(p: Player): number {
-  return Math.max(p.salary, Math.round((salaryFor(p.strength, p.age) * 1.1) / 5_000) * 5_000)
+  return Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.1))
 }
 
 /** Prüft, ob der eigene Verein den Spieler holen darf. Fehlermeldung oder null. */
@@ -88,10 +88,34 @@ function news(state: GameState, text: string) {
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
 }
 
-/** Wechselt einen Spieler den Verein (verändert state). */
+/** Spielt der Verein in der Liga, die mit Spielern simuliert wird? */
+export function isDetailed(state: GameState, teamId: string): boolean {
+  return userLeague(state).teamIds.includes(teamId)
+}
+
+/**
+ * Wechselt einen Spieler den Verein (verändert state). Wechselt er zu einem
+ * Verein einer anderen Liga, verschwindet er aus dem Spielstand.
+ */
 export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number): void {
   const p = state.players[playerId]
   const fromId = p.teamId
+  if (toTeamId && !isDetailed(state, toTeamId)) {
+    if (fee > 0) {
+      book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
+      if (fromId) book(state, fromId, fee, 'ablöse-ein', `Verkauf ${playerName(p)}`)
+    }
+    delete state.players[playerId]
+    delete state.scouting[playerId]
+    if (fromId) {
+      const team = teamById(state, fromId)
+      const squad = squadOf(state, fromId)
+      team.lineup = fromId === state.userTeamId ? repairLineup(team.lineup, team.tactics.formation, squad) : aiLineup(squad, team.tactics).lineup
+    }
+    for (const o of state.offers) if (o.playerId === playerId && o.status === 'offen') o.status = 'abgelaufen'
+    state.negotiations = state.negotiations.filter((n) => n.playerId !== playerId)
+    return
+  }
   if (fee > 0 && toTeamId) book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
   if (fee > 0 && fromId) book(state, fromId, fee, 'ablöse-ein', `Verkauf ${playerName(p)}`)
   p.teamId = toTeamId
@@ -189,11 +213,17 @@ export function signFreeAgent(prev: GameState, playerId: string): TransferResult
 /** Verein, der einen Spieler kaufen könnte, und sein Angebot */
 function findBuyer(state: GameState, p: Player, rng: Rng): { teamId: string; amount: number } | null {
   const amount = roundMoney(p.marketValue * (0.8 + rng.random() * 0.45))
-  const candidates = state.teams.filter(
-    (t) => t.id !== state.userTeamId && t.balance >= amount && squadOf(state, t.id).length < MAX_SQUAD,
-  )
+  const own = userLeague(state)
+  // Interessenten: Vereine, zu deren Niveau der Spieler passt (auch aus anderen Ligen)
+  const candidates = state.teams.filter((t) => {
+    if (t.id === state.userTeamId || t.youthOf || t.balance < amount) return false
+    const league = leagueById(state, t.leagueId)
+    if (!league || league.kind !== 'liga' || Math.abs(league.level - own.level) > 2) return false
+    if (t.rating > p.strength + 8 || t.rating < p.strength - 12) return false
+    return !isDetailed(state, t.id) || squadOf(state, t.id).length < MAX_SQUAD
+  })
   if (candidates.length === 0) return null
-  const buyer = rng.weighted(candidates, (t) => t.reputation ** 2)
+  const buyer = rng.weighted(candidates, (t) => Math.max(1, t.reputation) ** 2)
   return { teamId: buyer.id, amount }
 }
 
@@ -201,11 +231,11 @@ function findBuyer(state: GameState, p: Player, rng: Rng): { teamId: string; amo
  * Erzeugt Angebote von KI-Vereinen für eigene Spieler (bei geöffnetem Fenster).
  * Verändert state und nutzt dessen Zufallszustand.
  */
-export function generateIncomingOffers(state: GameState, count?: number): IncomingOffer[] {
+export function generateIncomingOffers(state: GameState, count?: number, external?: Rng): IncomingOffer[] {
   if (!transferWindow(state).open) return []
-  const rng = createRng(state.rngState)
+  const rng = external ?? createRng(state.rngState)
   const n = count ?? rng.weighted([0, 1, 2, 3], (k) => [1, 3, 3, 1][k])
-  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 100_000)
+  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0)
   const created: IncomingOffer[] = []
   for (let i = 0; i < n && squad.length > 0; i++) {
     const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1))
@@ -224,7 +254,7 @@ export function generateIncomingOffers(state: GameState, count?: number): Incomi
     created.push(offer)
     news(state, `${teamById(state, buyer.teamId).name} bietet ${fmt(buyer.amount)} für ${playerName(p)}.`)
   }
-  state.rngState = rng.getState()
+  if (!external) state.rngState = rng.getState()
   return created
 }
 
@@ -258,8 +288,9 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
   if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
   if (squadOf(state, state.userTeamId).length <= MIN_SQUAD)
     return { state: prev, outcome: 'fehler', message: `Dein Kader braucht mindestens ${MIN_SQUAD} Spieler.` }
-  const buyer = teamById(state, offer.fromTeamId)
-  if (buyer.balance < offer.amount || squadOf(state, buyer.id).length >= MAX_SQUAD)
+  const buyer = state.teams.find((t) => t.id === offer.fromTeamId)
+  if (!buyer) return { state: prev, outcome: 'fehler', message: 'Der Verein ist nicht mehr interessiert.' }
+  if (buyer.balance < offer.amount || (isDetailed(state, buyer.id) && squadOf(state, buyer.id).length >= MAX_SQUAD))
     return { state: prev, outcome: 'fehler', message: `${buyer.name} kann den Transfer nicht mehr stemmen.` }
   movePlayer(state, p.id, buyer.id, offer.amount)
   offer.status = 'angenommen'
@@ -269,7 +300,7 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
 
 /** Gehaltsforderung bei einer Vertragsverlängerung */
 export function extensionSalary(p: Player): number {
-  return Math.max(p.salary, Math.round((salaryFor(p.strength, p.age) * 1.05) / 5_000) * 5_000)
+  return Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.05))
 }
 
 /** Höchstalter für neue Verträge: mit 36 endet jede Karriere */
@@ -315,7 +346,4 @@ export function closeWindow(state: GameState): void {
   state.negotiations = []
 }
 
-function fmt(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio. €`
-  return `${Math.round(n / 1000).toLocaleString('de-DE')} Tsd. €`
-}
+const fmt = formatMoney

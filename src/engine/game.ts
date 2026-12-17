@@ -1,12 +1,15 @@
-// Neues Spiel: Liga erzeugen, Verein wählen, Karriere starten.
-import type { GameState } from '../types'
-import { createIdSource, generateLeague, generateSchedule, type League } from './generator'
+// Neues Spiel: Ligensystem für einen Bezirk erzeugen, Verein wählen, Karriere starten.
+import type { BezirkId } from '../data/germany'
+import type { GameState, League, Team } from '../types'
+import { createIdSource } from './generator'
 import { createRng } from './rng'
 import { objectiveFor } from './season'
 import { generateIncomingOffers } from './transfers'
+import { createWorld, scheduleLeagues, syncDetail } from './world'
 
-export const SAVE_VERSION = 1
-export const START_YEAR = 2026
+export const SAVE_VERSION = 2
+/** Erste Saison: 2025/26 */
+export const START_YEAR = 2025
 
 export function seasonLabel(number: number): string {
   const y = START_YEAR + number - 1
@@ -15,47 +18,36 @@ export function seasonLabel(number: number): string {
 
 export interface LeagueSetup {
   seed: number
-  league: League
+  bezirk: BezirkId
+  teams: Team[]
+  leagues: League[]
   rngState: number
   nextId: number
 }
 
-/** Erzeugt eine Liga zur Vereinsauswahl. */
-export function createLeagueSetup(seed: number): LeagueSetup {
+/** Erzeugt das Ligensystem eines Bezirks zur Vereinsauswahl. */
+export function createLeagueSetup(seed: number, bezirk: BezirkId = 'oberbayern'): LeagueSetup {
   const rng = createRng(seed)
   const ids = createIdSource()
-  const league = generateLeague(rng, ids)
-  return { seed, league, rngState: rng.getState(), nextId: ids.peek() }
+  const { teams, leagues } = createWorld(rng, ids, bezirk)
+  return { seed, bezirk, teams, leagues, rngState: rng.getState(), nextId: ids.peek() }
 }
 
 /** Startet die Karriere mit dem gewählten Verein. */
 export function startCareer(setup: LeagueSetup, userTeamId: string, managerName = 'Trainer'): GameState {
   const rng = createRng(setup.rngState)
-  const ids = createIdSource(setup.nextId)
-  const teams = structuredClone(setup.league.teams)
-  const players = structuredClone(setup.league.players)
-  if (!teams.some((t) => t.id === userTeamId)) throw new Error('Unbekannter Verein')
-  const matchdays = generateSchedule(
-    teams.map((t) => t.id),
-    rng,
-    ids,
-  )
+  const team = setup.teams.find((t) => t.id === userTeamId)
+  if (!team || !setup.leagues.some((l) => l.id === team.leagueId)) throw new Error('Unbekannter Verein')
   const state: GameState = {
     version: SAVE_VERSION,
     seed: setup.seed,
     rngState: 0,
     userTeamId,
     managerName,
-    teams,
-    players,
-    season: {
-      number: 1,
-      label: seasonLabel(1),
-      matchdays,
-      played: 0,
-      objective: { targetPlace: 5, label: '' },
-    },
-    nextId: ids.peek(),
+    teams: structuredClone(setup.teams),
+    players: {},
+    season: { number: 1, label: seasonLabel(1), played: 0, objective: { targetPlace: 1, label: '' } },
+    nextId: setup.nextId,
     ledger: [],
     offers: [],
     negotiations: [],
@@ -64,16 +56,28 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     boardConfidence: 60,
     gameOver: false,
     seasonEnded: false,
+    bezirk: setup.bezirk,
+    leagues: structuredClone(setup.leagues),
+    cup: null,
+    transition: null,
+    jobOffers: [],
+    scouting: {},
+    youthScout: 0,
+    totoWinnerId: null,
   }
+  const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
+  scheduleLeagues(state.leagues, rng, ids)
+  syncDetail(state, rng, ids)
   state.season.objective = objectiveFor(state, userTeamId)
   state.rngState = rng.getState()
-  const team = teams.find((t) => t.id === userTeamId)!
+  const user = state.teams.find((t) => t.id === userTeamId)!
+  const league = state.leagues.find((l) => l.id === user.leagueId)!
   state.news.push({
     id: `n${state.nextId++}`,
     season: 1,
     matchday: 0,
     kind: 'vorstand',
-    text: `Willkommen bei ${team.name}! Der Vorstand erwartet: ${state.season.objective.label}.`,
+    text: `Willkommen bei ${user.name} (${league.name})! Der Vorstand erwartet: ${state.season.objective.label}.`,
   })
   generateIncomingOffers(state)
   return state

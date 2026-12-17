@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { userLeague } from '../engine/query'
 import { useGame, type Screen } from '../store/game'
 import { Crest } from './Crest'
 import { IconBoard, IconHome, IconMenu, IconShirt, IconSwap, IconTable } from './Icons'
@@ -17,7 +18,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const go = useGame((s) => s.go)
   if (!game) return <>{children}</>
   const team = game.teams.find((t) => t.id === game.userTeamId)!
-  const md = Math.min(game.season.played + 1, 18)
+  const league = userLeague(game)
+  const rounds = league.matchdays.length
+  const md = Math.min(game.season.played + 1, rounds)
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-20 border-b border-line bg-night/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
@@ -26,7 +29,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-xl font-bold leading-tight">{team.name}</div>
             <div className="text-xs text-mut num">
-              Saison {game.season.label} · {game.seasonEnded ? 'Saisonende' : `Spieltag ${md} von 18`}
+              {league.short} · {game.season.label} · {game.seasonEnded ? 'Saisonende' : `Spieltag ${md}/${rounds}`}
             </div>
           </div>
           <button

@@ -27,7 +27,7 @@ export function LiveMatch() {
 
   if (!live) return null
   const st = live.states[live.userMatchId]
-  const match = game.season.matchdays[game.season.played].find((m) => m.id === live.userMatchId)!
+  const match = live.fixtures.find((m) => m.id === live.userMatchId)!
   const home = teamById(game, match.homeId)
   const away = teamById(game, match.awayId)
   const halftime = live.paused && !live.done && st.minute === 45
@@ -73,7 +73,7 @@ export function LiveMatch() {
             </section>
           )}
         </div>
-        <Ticker st={st} game={game} home={home} away={away} matchday={match.matchday} seed={match.id} />
+        <Ticker st={st} game={game} home={home} away={away} round={live.title} seed={match.id} />
       </div>
     </div>
   )
@@ -209,7 +209,7 @@ function Conference({ game }: { game: GameState }) {
     <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Konferenz">
       {others.map((id) => {
         const st = live.states[id]
-        const m = game.season.matchdays[game.season.played].find((x) => x.id === id)!
+        const m = live.fixtures.find((x) => x.id === id)!
         const h = teamById(game, m.homeId)
         const a = teamById(game, m.awayId)
         const lastGoal = [...st.events].reverse().find((e) => e.type === 'goal')
@@ -239,7 +239,7 @@ const MARK: Partial<Record<MatchEventType, string>> = {
   sub: 'bg-emerald-400',
 }
 
-function Ticker({ st, game, home, away, matchday, seed }: { st: MatchState; game: GameState; home: Team; away: Team; matchday: number; seed: string }) {
+function Ticker({ st, game, home, away, round, seed }: { st: MatchState; game: GameState; home: Team; away: Team; round: string; seed: string }) {
   const lines = useMemo(
     () =>
       buildTicker(
@@ -248,12 +248,12 @@ function Ticker({ st, game, home, away, matchday, seed }: { st: MatchState; game
           home: home.shortName,
           away: away.shortName,
           stadium: home.stadium.name,
-          matchday,
+          round,
           name: (id) => (id && game.players[id] ? game.players[id].lastName : 'Unbekannt'),
         },
         seed,
       ),
-    [st.events, game.players, home, away, matchday, seed],
+    [st.events, game.players, home, away, round, seed],
   )
   return (
     <section className="rounded-2xl bg-panel p-3">

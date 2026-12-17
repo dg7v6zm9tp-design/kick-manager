@@ -1,15 +1,19 @@
-// Saisonwechsel: Altern, Entwicklung, Karriereende, Verträge, Nachwuchs,
-// Kaderauffüllung der KI, Budgets und neuer Spielplan.
+// Saisonwechsel: Prämien, Auf- und Abstieg, Altern, Entwicklung, Karriereende,
+// Verträge, Nachwuchs, Detailgrad, Budgets und neue Spielpläne aller Ligen.
 import type { GameState, NewsItem, Player, Position } from '../types'
-import { aiLineup, squadStrength } from './ai'
-import { book, payroll } from './finance'
+import { aiLineup } from './ai'
+import { book, payroll, placementBonus } from './finance'
 import { seasonLabel } from './game'
-import { generateFreeAgents, generatePlayer, generateSchedule, type IdSource } from './generator'
+import { generatePlayer, type IdSource } from './generator'
 import { bestFormation, repairLineup } from './lineup'
+import { applyTransition } from './promotion'
+import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
-import { computeTable, MATCHDAYS, objectiveFor, playerName, squadOf, teamById } from './season'
+import { objectiveFor } from './season'
+import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
 import { marketValue, roundMoney, salaryFor } from './value'
+import { budgetFor, levelDef, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -17,8 +21,7 @@ export const RETIRE_FROM = 34
 export const AI_SQUAD_TARGET = 22
 /** Mindestens so viele Torhüter je Kader */
 export const MIN_KEEPERS = 2
-/** Größe des Pools vereinsloser Spieler */
-export const FREE_AGENT_MIN = 20
+/** Höchstzahl vereinsloser Spieler */
 export const FREE_AGENT_MAX = 40
 
 /** Mindestbesetzung je Position für Nachwuchs und KI-Einkäufe */
@@ -40,7 +43,7 @@ export function developPlayer(p: Player, rng: Rng): void {
   else if (p.age <= 28) delta = gap > 0 ? Math.min(gap, rng.int(0, 2) + regular) : rng.int(-1, 1)
   else if (p.age <= 31) delta = rng.int(-3, 0) + (regular && rng.chance(0.5) ? 1 : 0)
   else delta = rng.int(-5, -1)
-  p.strength = clamp(p.strength + delta, 25, 96)
+  p.strength = clamp(p.strength + delta, 5, 96)
   p.potential = p.age >= 29 ? p.strength : Math.max(p.potential, p.strength)
   p.marketValue = marketValue(p.strength, p.age, p.potential)
   p.form = rng.int(4, 7)
@@ -77,11 +80,12 @@ export function neededPosition(squad: Player[], rng: Rng): Position {
 
 /** Erzeugt einen Nachwuchsspieler (17–18 Jahre) für einen Verein */
 export function youthPlayer(state: GameState, teamId: string, position: Position, rng: Rng, ids: IdSource): Player {
-  const squad = squadOf(state, teamId)
-  const base = squadStrength(squad) || 60
+  const base = teamRating(state, teamId)
+  // Bei Amateuren liegt der Nachwuchs näher an der ersten Elf
+  const gap = rng.int(13, 22) * clamp((base - 10) / 50, 0.3, 1)
   const p = generatePlayer(rng, ids, {
     position,
-    strength: base - rng.int(13, 22),
+    strength: base - gap,
     age: rng.int(17, 18),
     teamId,
     shirt: nextShirt(state, teamId, position),
@@ -96,7 +100,7 @@ function retireOrLeaveText(p: Player): string {
 }
 
 /**
- * Startet die nächste Saison. Nur nach Saisonende und ohne Entlassung,
+ * Startet die nächste Saison. Nur nach Saisonende und mit Verein,
  * sonst wird der Zustand unverändert zurückgegeben.
  */
 export function startNewSeason(prev: GameState): GameState {
@@ -107,23 +111,44 @@ export function startNewSeason(prev: GameState): GameState {
   const userId = state.userTeamId
   const userNews: { text: string; kind: NewsItem['kind'] }[] = []
   const lastSummary = state.history[state.history.length - 1]
+  const sameClub = lastSummary?.teamId === userId
+  const userMove = sameClub ? (state.transition?.userMove ?? null) : null
 
-  // 1. Platzierungsprämien und Ansehen nach der Abschlusstabelle
-  const table = computeTable(state)
-  const byReputation = [...state.teams].sort((a, b) => b.reputation - a.reputation).map((t) => t.id)
-  table.forEach((row, i) => {
-    const team = teamById(state, row.teamId)
-    const place = i + 1
-    book(state, team.id, roundMoney(250_000 + (10 - place) * 120_000), 'praemie', `Platzierungsprämie (Platz ${place})`, MATCHDAYS)
-    const expected = byReputation.indexOf(team.id) + 1
-    team.reputation = clamp(team.reputation + clamp(Math.round((expected - place) / 2), -3, 3), 30, 95)
-  })
+  // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen
+  for (const l of senior(state)) {
+    const table = leagueTable(state, l)
+    const byRating = [...l.teamIds].sort((a, b) => teamRating(state, b) - teamRating(state, a))
+    table.forEach((row, i) => {
+      const team = teamById(state, row.teamId)
+      const place = i + 1
+      book(state, team.id, placementBonus(team, place, table.length), 'praemie', `Platzierungsprämie (Platz ${place})`, l.matchdays.length)
+      const expected = byRating.indexOf(team.id) + 1
+      const to = state.transition?.moves[team.id]
+      const toLevel = to ? leagueById(state, to)?.level : undefined
+      const moveBonus = to === undefined ? 0 : toLevel !== undefined && toLevel < l.level ? 2 : -2
+      team.reputation = clamp(team.reputation + clamp(Math.round((expected - place) / 3), -3, 3) + moveBonus, 1, 99)
+    })
+  }
 
   // 2. Transfergeschäfte der alten Saison sind erledigt
   state.offers = []
   state.negotiations = []
 
-  // 3. Entwicklung und Karriereende
+  // 3. Auf- und Abstieg anwenden
+  applyTransition(state, rng, ids)
+
+  // 4. Vereine ohne Kader: Stärke schwankt und nähert sich dem Niveau der Klasse
+  const withSquad = new Set(Object.values(state.players).map((p) => p.teamId))
+  for (const team of state.teams) {
+    if (team.youthOf || withSquad.has(team.id)) continue
+    const league = leagueById(state, team.leagueId)
+    const mean = league ? levelMean(league.level) : team.leagueId === POOL_EXTERN ? 54 : 46
+    team.rating = clamp(Math.round(team.rating + rng.normal(0, 1.2) + (mean - team.rating) * 0.12), 5, 92)
+    team.salaryBudget = budgetFor(team.rating)
+    team.balance = roundMoney(team.salaryBudget * (0.3 + rng.random() * 0.5))
+  }
+
+  // 5. Entwicklung und Karriereende
   for (const p of Object.values(state.players)) {
     developPlayer(p, rng)
     if (rng.chance(retirementChance(p.age, p.teamId !== null))) {
@@ -132,8 +157,9 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 4. Verträge: 0 = lief mit dieser Saison aus
-  for (const team of state.teams) {
+  // 6. Verträge: 0 = lief mit dieser Saison aus
+  const squadTeams = state.teams.filter((t) => withSquad.has(t.id))
+  for (const team of squadTeams) {
     const squad = squadOf(state, team.id)
     const median = [...squad].map((p) => p.strength).sort((a, b) => a - b)[Math.floor(squad.length / 2)] ?? 0
     for (const p of squad) {
@@ -156,8 +182,8 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 5. Nachwuchs: jeder Verein bekommt 1–2 Talente (soweit Platz ist)
-  for (const team of state.teams) {
+  // 7. Nachwuchs: jeder Verein mit Kader bekommt 1–2 Talente (soweit Platz ist)
+  for (const team of squadTeams) {
     const n = rng.int(1, 2)
     for (let i = 0; i < n; i++) {
       const squad = squadOf(state, team.id)
@@ -168,23 +194,29 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 6. Vereinslose: Pool begrenzen und auffüllen
-  let free = Object.values(state.players).filter((p) => p.teamId === null)
+  // 8. Detailgrad: Vereine der (neuen) eigenen Liga bekommen Kader, alle anderen verlieren sie
+  syncDetail(state, rng, ids)
+  const teamIds = new Set(state.teams.map((t) => t.id))
+  for (const p of Object.values(state.players)) if (p.teamId !== null && !teamIds.has(p.teamId)) delete state.players[p.id]
+
+  // 9. Vereinslose: Pool begrenzen
+  const free = Object.values(state.players).filter((p) => p.teamId === null)
   if (free.length > FREE_AGENT_MAX) {
     const drop = [...free].sort((a, b) => a.strength - b.strength).slice(0, free.length - FREE_AGENT_MAX)
     for (const p of drop) delete state.players[p.id]
   }
-  free = Object.values(state.players).filter((p) => p.teamId === null)
-  if (free.length < FREE_AGENT_MIN) for (const p of generateFreeAgents(rng, ids, FREE_AGENT_MIN - free.length)) state.players[p.id] = p
 
-  // 7. KI-Kader: auf Zielgröße auffüllen, Überzählige abgeben
-  for (const team of state.teams) {
+  const league = userLeague(state)
+  const detailed = league.teamIds.map((id) => teamById(state, id))
+
+  // 10. KI-Kader: auf Zielgröße auffüllen, Überzählige abgeben
+  for (const team of detailed) {
     if (team.id === userId) continue
     let squad = squadOf(state, team.id)
     const target = rng.int(AI_SQUAD_TARGET - 2, AI_SQUAD_TARGET + 1)
     while (squad.length < target) {
       const pos = neededPosition(squad, rng)
-      const level = squadStrength(squad) || 60
+      const level = teamRating(state, team.id)
       const pool = Object.values(state.players)
         .filter((p) => p.teamId === null && p.position === pos && p.strength <= level + 3)
         .sort((a, b) => b.strength - a.strength)
@@ -208,8 +240,8 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 8. Eigener Kader: Mindestgröße und zwei Torhüter sichern
-  for (const team of state.teams) {
+  // 11. Mindestgröße und zwei Torhüter sichern
+  for (const team of detailed) {
     const isUser = team.id === userId
     let squad = squadOf(state, team.id)
     while (squad.filter((p) => p.position === 'TW').length < MIN_KEEPERS && squad.length < MAX_SQUAD) {
@@ -226,13 +258,23 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 9. Budgets, Taktik und Aufstellungen
-  for (const team of state.teams) {
+  // 12. Budgets, Taktik und Aufstellungen
+  const [levelLow, levelHigh] = levelDef(league.level).strength
+  for (const team of detailed) {
     const squad = squadOf(state, team.id)
     const pay = payroll(state, team.id)
     if (team.id === userId) {
-      const factor = lastSummary?.objectiveMet ? 1.06 : 0.98
-      team.salaryBudget = roundMoney(Math.max(pay * 1.05, team.salaryBudget * factor))
+      if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * 1.08, budgetFor(team.rating)))
+      else if (userMove === 'auf') team.salaryBudget = roundMoney(Math.max(pay * 1.1, team.salaryBudget * 1.25, budgetFor(levelLow + 2)))
+      else if (userMove === 'ab') {
+        team.salaryBudget = roundMoney(Math.max(budgetFor(levelHigh), team.salaryBudget * 0.7))
+        if (pay > team.salaryBudget) {
+          userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
+        }
+      } else {
+        const factor = lastSummary?.objectiveMet ? 1.06 : 0.98
+        team.salaryBudget = roundMoney(Math.max(pay * 1.05, team.salaryBudget * factor))
+      }
       team.lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     } else {
       team.salaryBudget = roundMoney(pay * 1.12)
@@ -241,29 +283,23 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 10. Neue Saison mit Spielplan und Saisonziel
+  // 13. Neue Saison mit Spielplänen und Saisonziel
   const number = state.season.number + 1
-  state.season = {
-    number,
-    label: seasonLabel(number),
-    matchdays: generateSchedule(
-      state.teams.map((t) => t.id),
-      rng,
-      ids,
-    ),
-    played: 0,
-    objective: { targetPlace: 5, label: '' },
-  }
+  scheduleLeagues(state.leagues, rng, ids)
+  state.season = { number, label: seasonLabel(number), played: 0, objective: { targetPlace: 1, label: '' } }
   state.season.objective = objectiveFor(state, userId)
   state.seasonEnded = false
-  state.boardConfidence = clamp(Math.round(state.boardConfidence * 0.6 + 30), 0, 100)
+  state.transition = null
+  state.jobOffers = []
+  state.boardConfidence = sameClub ? clamp(Math.round(state.boardConfidence * 0.6 + 30), 0, 100) : 55
+  for (const id of Object.keys(state.scouting)) if (!state.players[id]) delete state.scouting[id]
 
-  // 11. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen
+  // 14. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen
   state.ledger = state.ledger.filter((e) => e.season >= number - 1)
   state.news = state.news.slice(-30)
   const push = (text: string, kind: NewsItem['kind']) =>
     state.news.push({ id: `n${state.nextId++}`, season: number, matchday: 0, text, kind })
-  push(`Die Saison ${state.season.label} beginnt. Der Vorstand erwartet: ${state.season.objective.label}.`, 'vorstand')
+  push(`Die Saison ${state.season.label} beginnt – ${league.name}. Der Vorstand erwartet: ${state.season.objective.label}.`, 'vorstand')
   for (const n of userNews) push(n.text, n.kind)
 
   state.rngState = rng.getState()

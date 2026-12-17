@@ -1,10 +1,17 @@
+import { zoneOf, type Zone } from '../engine/world'
 import type { GameState, TableRow } from '../types'
 import { Crest } from './Crest'
 import { FormGuide } from './ui'
 
-/** Ligatabelle; compact zeigt nur Platz, Verein, Spiele, Differenz, Punkte */
-export function LeagueTable({ game, rows, compact = false }: { game: GameState; rows: TableRow[]; compact?: boolean }) {
+const ZONE_COLOR: Record<Exclude<Zone, null>, string> = { auf: 'var(--color-win)', relegation: 'var(--color-draw)', ab: 'var(--color-loss)' }
+
+/**
+ * Ligatabelle; compact zeigt nur Platz, Verein, Spiele, Differenz, Punkte.
+ * Mit `level` werden Auf- und Abstiegsplätze markiert; `offset` = Platz der ersten Zeile − 1.
+ */
+export function LeagueTable({ game, rows, compact = false, level, size, offset = 0 }: { game: GameState; rows: TableRow[]; compact?: boolean; level?: number; size?: number; offset?: number }) {
   const all = rows
+  const total = size ?? rows.length
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm num">
@@ -22,12 +29,19 @@ export function LeagueTable({ game, rows, compact = false }: { game: GameState; 
         </thead>
         <tbody>
           {all.map((r) => {
-            const place = rows.indexOf(r) + 1
+            const place = rows.indexOf(r) + 1 + offset
             const team = game.teams.find((t) => t.id === r.teamId)!
             const user = r.teamId === game.userTeamId
+            const zone = level ? zoneOf(level, total, place) : null
             return (
               <tr key={r.teamId} className={`border-t border-line ${user ? 'bg-panel2 font-semibold' : ''}`}>
-                <td className={`py-2 pl-2 ${user ? 'text-club' : ''}`}>{place}</td>
+                <td
+                  className={`py-2 pl-2 ${user ? 'text-club' : ''}`}
+                  style={zone ? { boxShadow: `inset 3px 0 0 ${ZONE_COLOR[zone]}` } : undefined}
+                  title={zone === 'auf' ? 'Aufstiegsplatz' : zone === 'relegation' ? 'Relegation' : zone === 'ab' ? 'Abstiegsplatz' : undefined}
+                >
+                  {place}
+                </td>
                 <td className="py-2">
                   <span className="flex min-w-0 items-center gap-2">
                     <Crest team={team} size={22} />
@@ -57,6 +71,22 @@ export function LeagueTable({ game, rows, compact = false }: { game: GameState; 
           })}
         </tbody>
       </table>
+      {level && !compact && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pt-2 text-xs text-mut">
+          {level > 1 && <ZoneKey color={ZONE_COLOR.auf} label="Aufstieg" />}
+          {(level <= 3) && <ZoneKey color={ZONE_COLOR.relegation} label="Relegation" />}
+          <ZoneKey color={ZONE_COLOR.ab} label={level >= 10 ? 'Abstieg in die B-Klasse' : 'Abstieg (mindestens)'} />
+        </div>
+      )}
     </div>
+  )
+}
+
+function ZoneKey({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-3 w-1 rounded" style={{ background: color }} />
+      {label}
+    </span>
   )
 }

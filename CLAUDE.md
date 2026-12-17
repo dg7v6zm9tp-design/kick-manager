@@ -1,8 +1,10 @@
 # Kick Manager – Projektregeln
 
 ## Ziel
-Browser-Fußballmanager. Der Spieler führt einen fiktiven Verein
-durch eine Saison: Aufstellung, Taktik, Transfers, Live-Ticker.
+Browser-Fußballmanager. Der Spieler übernimmt einen Verein im
+bayerischen Ligensystem (A-Klasse bis Bundesliga) und arbeitet sich
+über Auf- und Abstiege und Jobangebote hoch: Aufstellung, Taktik,
+Transfers, Live-Ticker.
 
 ## Tech-Stack
 - React 18 + TypeScript (strict) + Vite
@@ -25,13 +27,23 @@ durch eine Saison: Aufstellung, Taktik, Transfers, Live-Ticker.
 - Zufall nur über einen seedbaren Zufallsgenerator (src/engine/rng.ts),
   damit Spiele reproduzierbar und testbar sind.
 - Jede Engine-Funktion bekommt Unit-Tests.
-- Nur fiktive Vereine, Spieler und Wappen – keine echten Namen oder Logos.
+- Vereine und Ligen: echte Namen und Vereinsfarben (Stand 2025/26),
+  Wappen selbst gezeichnet – keine echten Logos.
+  Ab der Landesliga abwärts werden Vereine aus echten Ortsnamen des Bezirks erzeugt.
+- Spieler sind immer erfunden – keine echten Spielernamen.
 - Oberfläche auf Deutsch, mobil zuerst (ab 375 px Breite).
 - Nach jeder Etappe: npm run test und npm run build müssen fehlerfrei laufen.
 - Kleine Commits mit aussagekräftiger Nachricht auf Deutsch.
 
 ## Spielregeln
-- Liga: 10 Teams, Hin- und Rückrunde = 18 Spieltage
+- Ligen (Stufe 1–10): Bundesliga, 2. Bundesliga, 3. Liga, Regionalliga Bayern,
+  Bayernliga (Nord/Süd), Landesliga, Bezirksliga, Kreisliga, Kreisklasse, A-Klasse
+- 14–20 Teams je Liga, Hin- und Rückrunde (Spieltage = 2 × (Teams − 1))
+- Nur die eigene Liga wird mit Spielern im Detail gespielt, alle anderen
+  über eine Schnellsimulation mit Teamstärke
+- Auf- und Abstieg mit Relegation (1./2. und 2./3. Liga),
+  zweite Mannschaften höchstens bis zur 3. Liga
+- Entlassung bei zu wenig Vertrauen; Jobangebote nach Erfolg oder Entlassung
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

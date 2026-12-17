@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { userLeague } from '../engine/query'
 import { Crest } from '../components/Crest'
 import { formatSavedAt, SaveSlots } from '../components/SaveSlots'
 import { ExportSave, ImportSave } from '../components/SaveTransfer'
@@ -34,7 +35,7 @@ export function Menu() {
           <div className="min-w-0">
             <div className="truncate font-display text-2xl font-bold leading-tight">{game.managerName}</div>
             <div className="text-sm text-mut">
-              Trainer bei {team.name} · Saison {game.season.number}
+              {game.gameOver ? 'Ohne Verein' : `Trainer bei ${team.name}`} · {userLeague(game).name} · Saison {game.season.label}
             </div>
           </div>
         </div>

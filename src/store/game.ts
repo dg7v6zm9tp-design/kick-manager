@@ -1,11 +1,13 @@
 // Zustand-Store: hält den Spielstand und die Navigation.
 import { create } from 'zustand'
+import type { BezirkId } from '../data/germany'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
+import { acceptJob } from '../engine/jobs'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
 import { startNewSeason } from '../engine/newseason'
 import { parseSave, SaveError } from '../engine/save'
-import { createMatchdayStates, playMatchday, squadOf } from '../engine/season'
+import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import {
   acceptCounter,
   extendContract,
@@ -16,6 +18,13 @@ import {
   type TransferResult,
 } from '../engine/transfers'
 import type { Formation, GameState, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
+
+/** Paarung im Live-Modus (Liga oder Pokal) */
+export interface LiveFixture {
+  id: string
+  homeId: string
+  awayId: string
+}
 import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
 
 export type TransferFeedback = Omit<TransferResult, 'state'>
@@ -41,6 +50,10 @@ export type Speed = 1 | 2 | 5
 
 /** Laufender Spieltag im Live-Modus */
 export interface LiveState {
+  kind: 'liga' | 'pokal'
+  /** z. B. "Spieltag 5" oder "DFB-Pokal · 1. Runde" */
+  title: string
+  fixtures: LiveFixture[]
   states: Record<string, MatchState>
   /** Reihenfolge der Spiele des Spieltags */
   order: string[]
@@ -65,12 +78,14 @@ export interface GameStore {
   ligaTab: LigaTab
   go: (screen: Screen) => void
   setLigaTab: (tab: LigaTab) => void
-  /** Neue Liga zur Vereinsauswahl erzeugen */
-  newSetup: (seed?: number) => void
+  /** Neues Ligensystem zur Vereinsauswahl erzeugen */
+  newSetup: (seed?: number, bezirk?: BezirkId) => void
   /** Karriere mit gewähltem Verein auf einem Speicherplatz starten */
   chooseClub: (teamId: string, managerName: string, slot: SlotId | null) => void
   /** Nach dem Saisonende in die nächste Saison wechseln */
   newSeason: () => void
+  /** Jobangebot nach Saisonende annehmen */
+  takeJob: (teamId: string) => void
   // Speicherstände
   loadSlot: (slot: SlotId) => string | null
   saveToSlot: (slot: SlotId) => string | null
@@ -129,9 +144,9 @@ export const useGame = create<GameStore>((set, get) => ({
   ligaTab: 'tabelle',
   go: (screen) => set({ screen }),
   setLigaTab: (ligaTab) => set({ ligaTab }),
-  newSetup: (seed) => {
+  newSetup: (seed, bezirk) => {
     const s = seed ?? Math.floor(Math.random() * 0xffffffff)
-    set({ setup: createLeagueSetup(s), screen: 'auswahl' })
+    set({ setup: createLeagueSetup(s, bezirk ?? get().setup?.bezirk ?? 'oberbayern'), screen: 'auswahl' })
   },
   chooseClub: (teamId, managerName, slot) => {
     const setup = get().setup
@@ -143,6 +158,11 @@ export const useGame = create<GameStore>((set, get) => ({
     const game = get().game
     if (!game || !game.seasonEnded || game.gameOver) return
     set({ game: startNewSeason(game), screen: 'uebersicht' })
+  },
+  takeJob: (teamId) => {
+    const game = get().game
+    if (!game) return
+    set({ game: acceptJob(game, teamId) })
   },
   loadSlot: (slot) => {
     try {
@@ -209,13 +229,16 @@ export const useGame = create<GameStore>((set, get) => ({
     if (get().live) return set({ screen: 'spiel' })
     const repaired = repairUserLineup(game)
     const { states, userMatchId } = createMatchdayStates(repaired)
-    if (!userMatchId) return
-    const md = repaired.season.matchdays[repaired.season.played]
+    const md = nextMatchday(repaired)
+    if (!userMatchId || !md) return
     const um = md.find((m) => m.id === userMatchId)!
     set({
       game: repaired,
       screen: 'spiel',
       live: {
+        kind: 'liga',
+        title: `Spieltag ${um.matchday}`,
+        fixtures: md.map(({ id, homeId, awayId }) => ({ id, homeId, awayId })),
         states,
         order: md.map((m) => m.id),
         userMatchId,

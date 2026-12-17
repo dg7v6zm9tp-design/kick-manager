@@ -2,7 +2,7 @@ import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
-import { computeTable, nextMatchFor, outcomeFor, playedMatchesOf, teamById } from '../engine/season'
+import { computeTable, nextMatchFor, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
 
@@ -13,6 +13,7 @@ export function Dashboard() {
   const startLive = useGame((s) => s.startLive)
   const live = useGame((s) => s.live)
   const team = teamById(game, game.userTeamId)
+  const league = userLeague(game)
   const table = computeTable(game)
   const place = table.findIndex((r) => r.teamId === team.id) + 1
   const row = table[place - 1]
@@ -29,8 +30,10 @@ export function Dashboard() {
       <div className="grid content-start gap-4">
         {game.gameOver ? (
           <Card className="bg-loss/15">
-            <Title>Entlassen</Title>
-            <p className="mt-1 text-mut">Der Vorstand hat sich von dir getrennt. Starte eine neue Karriere.</p>
+            <Title>Ohne Verein</Title>
+            <p className="mt-1 text-mut">
+              {game.jobOffers.length > 0 ? `Du hast ${game.jobOffers.length === 1 ? 'ein Jobangebot' : `${game.jobOffers.length} Jobangebote`}.` : 'Der Vorstand hat sich von dir getrennt.'}
+            </p>
             <Button className="mt-3" onClick={() => go('saisonende')}>
               Zur Bilanz
             </Button>
@@ -40,7 +43,7 @@ export function Dashboard() {
         ) : (
           <Card>
             <Title>Saison beendet</Title>
-            <p className="mt-1 text-mut">Alle 18 Spieltage sind gespielt.</p>
+            <p className="mt-1 text-mut">Alle {league.matchdays.length} Spieltage der {league.name} sind gespielt.</p>
             <Button className="mt-3" onClick={() => go('saisonende')}>
               Zum Saisonabschluss
             </Button>
@@ -79,7 +82,7 @@ export function Dashboard() {
               Alle
             </button>
           </div>
-          <LeagueTable game={game} rows={slice} compact />
+          <LeagueTable game={game} rows={slice} compact level={league.level} size={table.length} offset={start} />
         </Card>
         <Card>
           <Title>Nachrichten</Title>

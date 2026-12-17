@@ -1,8 +1,5 @@
 // Einfache Abfragen auf den Spielstand (ohne weitere Abhängigkeiten).
-import type { GameState, Player, Team } from '../types'
-
-export const MATCHDAYS = 18
-export const WINTER_BREAK_AFTER = 9
+import type { GameState, League, Player, Team } from '../types'
 
 export function teamById(state: Pick<GameState, 'teams'>, id: string): Team {
   const t = state.teams.find((x) => x.id === id)
@@ -18,3 +15,29 @@ export function playerName(p: Pick<Player, 'firstName' | 'lastName'>): string {
   return `${p.firstName} ${p.lastName}`
 }
 
+export function leagueById(state: Pick<GameState, 'leagues'>, id: string): League | undefined {
+  return state.leagues.find((l) => l.id === id)
+}
+
+/** Liga, in der ein Verein spielt (undefined für Vereine außerhalb des Ligensystems) */
+export function leagueOf(state: Pick<GameState, 'leagues' | 'teams'>, teamId: string): League | undefined {
+  const team = state.teams.find((t) => t.id === teamId)
+  return team ? leagueById(state, team.leagueId) : undefined
+}
+
+/** Liga des eigenen Vereins (wird als einzige mit Spielern simuliert) */
+export function userLeague(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): League {
+  const league = leagueOf(state, state.userTeamId)
+  if (!league) throw new Error('Liga des eigenen Vereins fehlt')
+  return league
+}
+
+/** Spieltage der eigenen Liga in dieser Saison */
+export function seasonRounds(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): number {
+  return userLeague(state).matchdays.length
+}
+
+/** Winterpause nach so vielen Spieltagen (Ende der Hinrunde) */
+export function winterBreak(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): number {
+  return Math.floor(seasonRounds(state) / 2)
+}

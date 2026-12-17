@@ -1,91 +1,80 @@
 import { describe, expect, it } from 'vitest'
-import { createIdSource, generateClubNames, generateLeague, generateSchedule, LEAGUE_SIZE, SQUAD_SIZE } from './generator'
+import { createIdSource, estimatedPayroll, generateFreeAgents, generateSchedule, generateSquad, setupTeam, SQUAD_SIZE } from './generator'
 import { positionGroup } from './lineup'
 import { createRng } from './rng'
 
-const league = (seed: number) => generateLeague(createRng(seed), createIdSource())
+const squad = (seed: number, base = 60) => generateSquad(createRng(seed), createIdSource(), 'x', base)
 
-describe('generateLeague', () => {
-  it('erzeugt 10 Vereine mit je 22 Spielern', () => {
-    const { teams, players } = league(1)
-    expect(teams).toHaveLength(LEAGUE_SIZE)
-    for (const t of teams) {
-      const squad = Object.values(players).filter((p) => p.teamId === t.id)
-      expect(squad).toHaveLength(SQUAD_SIZE)
-    }
+describe('generateSquad', () => {
+  it('erzeugt 22 Spieler für den Verein', () => {
+    const players = squad(1)
+    expect(players).toHaveLength(SQUAD_SIZE)
+    for (const p of players) expect(p.teamId).toBe('x')
   })
 
   it('verteilt die Positionen 3 TW, 7 Abwehr, 7 Mittelfeld, 5 Sturm', () => {
-    const { teams, players } = league(2)
-    for (const t of teams) {
-      const squad = Object.values(players).filter((p) => p.teamId === t.id)
-      const count = (g: string) => squad.filter((p) => positionGroup(p.position) === g).length
-      expect(count('Tor')).toBe(3)
-      expect(count('Abwehr')).toBe(7)
-      expect(count('Mittelfeld')).toBe(7)
-      expect(count('Sturm')).toBe(5)
-    }
+    const players = squad(2)
+    const count = (g: string) => players.filter((p) => positionGroup(p.position) === g).length
+    expect(count('Tor')).toBe(3)
+    expect(count('Abwehr')).toBe(7)
+    expect(count('Mittelfeld')).toBe(7)
+    expect(count('Sturm')).toBe(5)
   })
 
-  it('gleicher Seed erzeugt die gleiche Liga', () => {
-    expect(league(77)).toEqual(league(77))
-    expect(league(77)).not.toEqual(league(78))
+  it('gleicher Seed erzeugt den gleichen Kader', () => {
+    expect(squad(77)).toEqual(squad(77))
+    expect(squad(77)).not.toEqual(squad(78))
   })
 
-  it('hat eindeutige Vereinsnamen, Kürzel und Trikotnummern', () => {
-    const { teams, players } = league(3)
-    expect(new Set(teams.map((t) => t.name)).size).toBe(LEAGUE_SIZE)
-    expect(new Set(teams.map((t) => t.abbr)).size).toBe(LEAGUE_SIZE)
-    for (const t of teams) {
-      const shirts = Object.values(players)
-        .filter((p) => p.teamId === t.id)
-        .map((p) => p.shirt)
-      expect(new Set(shirts).size).toBe(shirts.length)
-    }
+  it('vergibt eindeutige Trikotnummern', () => {
+    const shirts = squad(3).map((p) => p.shirt)
+    expect(new Set(shirts).size).toBe(shirts.length)
   })
 
-  it('verteilt die Teamstärken vom Favoriten bis zum Absteiger', () => {
-    const { teams, players } = league(4)
-    const avg = teams.map((t) => {
-      const ids = t.lineup.filter((x): x is string => !!x)
-      return ids.reduce((s, id) => s + players[id].strength, 0) / ids.length
-    })
-    expect(Math.max(...avg) - Math.min(...avg)).toBeGreaterThan(18)
+  it('folgt der Grundstärke – von der A-Klasse bis zur Bundesliga', () => {
+    const avg = (base: number) => squad(4, base).reduce((s, p) => s + p.strength, 0) / SQUAD_SIZE
+    expect(avg(18)).toBeLessThan(25)
+    expect(avg(84)).toBeGreaterThan(75)
   })
 
   it('hält Spielerwerte in den erlaubten Grenzen', () => {
-    const { players } = league(5)
-    for (const p of Object.values(players)) {
-      expect(p.strength).toBeGreaterThanOrEqual(1)
-      expect(p.strength).toBeLessThanOrEqual(100)
-      expect(p.age).toBeGreaterThanOrEqual(17)
-      expect(p.age).toBeLessThanOrEqual(36)
-      expect(p.form).toBeGreaterThanOrEqual(1)
-      expect(p.form).toBeLessThanOrEqual(10)
-      expect(p.marketValue).toBeGreaterThan(0)
-      expect(p.potential).toBeGreaterThanOrEqual(p.strength)
+    for (const base of [12, 50, 88]) {
+      for (const p of squad(5, base)) {
+        expect(p.strength).toBeGreaterThanOrEqual(1)
+        expect(p.strength).toBeLessThanOrEqual(100)
+        expect(p.age).toBeGreaterThanOrEqual(17)
+        expect(p.age).toBeLessThanOrEqual(36)
+        expect(p.form).toBeGreaterThanOrEqual(1)
+        expect(p.form).toBeLessThanOrEqual(10)
+        expect(p.marketValue).toBeGreaterThan(0)
+        expect(p.potential).toBeGreaterThanOrEqual(p.strength)
+      }
     }
   })
 
-  it('stellt für jeden Verein eine volle Startelf auf', () => {
-    const { teams, players } = league(6)
-    for (const t of teams) {
-      expect(t.lineup.filter(Boolean)).toHaveLength(11)
-      expect(new Set(t.lineup).size).toBe(11)
-      for (const id of t.lineup) expect(players[id!].teamId).toBe(t.id)
-    }
+  it('setupTeam stellt eine volle Startelf auf', () => {
+    const players = squad(6)
+    const { lineup } = setupTeam(players)
+    expect(lineup.filter(Boolean)).toHaveLength(11)
+    expect(new Set(lineup).size).toBe(11)
   })
 
-  it('erzeugt vereinslose Spieler', () => {
-    const { players } = league(7)
-    expect(Object.values(players).filter((p) => p.teamId === null).length).toBeGreaterThan(10)
+  it('Gehaltssumme steigt mit der Stärke', () => {
+    expect(estimatedPayroll(20)).toBeLessThan(estimatedPayroll(50))
+    expect(estimatedPayroll(50)).toBeLessThan(estimatedPayroll(80))
+    expect(estimatedPayroll(20)).toBeLessThan(200_000)
+    expect(estimatedPayroll(85)).toBeGreaterThan(50_000_000)
   })
 })
 
-describe('generateClubNames', () => {
-  it('liefert eindeutige Namen', () => {
-    const names = generateClubNames(createRng(9), 10)
-    expect(new Set(names.map((n) => n.shortName)).size).toBe(10)
+describe('generateFreeAgents', () => {
+  it('erzeugt vereinslose Spieler rund um das Niveau', () => {
+    const free = generateFreeAgents(createRng(7), createIdSource(), 30, 30)
+    expect(free).toHaveLength(30)
+    for (const p of free) expect(p.teamId).toBeNull()
+    const avg = free.reduce((s, p) => s + p.strength, 0) / free.length
+    expect(avg).toBeGreaterThan(25)
+    expect(avg).toBeLessThan(35)
   })
 })
 
@@ -96,6 +85,14 @@ describe('generateSchedule', () => {
   it('hat 18 Spieltage mit je 5 Spielen', () => {
     expect(schedule).toHaveLength(18)
     for (const md of schedule) expect(md).toHaveLength(5)
+  })
+
+  it('funktioniert für 14, 16, 18 und 20 Vereine', () => {
+    for (const n of [14, 16, 18, 20]) {
+      const s = generateSchedule(Array.from({ length: n }, (_, i) => `t${i}`), createRng(n), createIdSource())
+      expect(s).toHaveLength(2 * (n - 1))
+      for (const md of s) expect(md).toHaveLength(n / 2)
+    }
   })
 
   it('jedes Team spielt pro Spieltag genau einmal', () => {

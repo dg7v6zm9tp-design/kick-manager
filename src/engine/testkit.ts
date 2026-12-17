@@ -1,8 +1,12 @@
-// Hilfen für Tests: synthetische Kader mit fester Stärke.
-import type { Player, Position, Tactics } from '../types'
-import { SQUAD_TEMPLATE } from './generator'
+// Hilfen für Tests: synthetische Kader mit fester Stärke, Testkarrieren.
+import type { BezirkId } from '../data/germany'
+import type { GameState, Player, Position, Tactics } from '../types'
+import { createLeagueSetup, startCareer } from './game'
+import { createIdSource, generateSquad, setupTeam, SQUAD_TEMPLATE } from './generator'
 import { autoLineup, chooseBench } from './lineup'
 import type { MatchSide } from './match'
+import { createRng } from './rng'
+import { playMatchday } from './season'
 
 let counter = 0
 
@@ -43,4 +47,48 @@ export function makeSide(teamId: string, squad: Player[], tactics: Tactics = BAL
   const lineup = autoLineup(squad, tactics.formation)
   const bench = chooseBench(squad, lineup)
   return { teamId, tactics, lineup, bench, players: squad }
+}
+
+export interface TestTeam {
+  id: string
+  players: Player[]
+  tactics: Tactics
+  lineup: (string | null)[]
+}
+
+/** Erzeugte Kader unterschiedlicher Stärke (Favorit bis Abstiegskandidat) */
+export function testTeams(seed: number, bases = [68, 66, 63, 61, 59, 57, 55, 53, 51, 48]): TestTeam[] {
+  const rng = createRng(seed)
+  const ids = createIdSource()
+  return bases.map((base, i) => {
+    const id = `t${i}`
+    const players = generateSquad(rng, ids, id, base)
+    return { id, players, ...setupTeam(players) }
+  })
+}
+
+/**
+ * Karriere für Tests: Verein Nr. `pick` (nach Stärke sortiert) einer Spielklasse.
+ * Standard ist die Kreisliga (14 Vereine, 26 Spieltage) – schnell durchzuspielen.
+ */
+export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: BezirkId = 'oberbayern'): GameState {
+  const setup = createLeagueSetup(seed, bezirk)
+  const league = setup.leagues.find((l) => l.level === level)!
+  const teams = setup.teams.filter((t) => league.teamIds.includes(t.id)).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name))
+  return startCareer(setup, teams[pick].id, 'Test')
+}
+
+/** Spielt die Saison zu Ende; der Vorstand bleibt für Tests geduldig */
+export function finishSeason(g: GameState): GameState {
+  let s = g
+  while (!s.seasonEnded) {
+    s = structuredClone(s)
+    s.boardConfidence = Math.max(s.boardConfidence, 50)
+    s = playMatchday(s)
+  }
+  if (s.gameOver) {
+    s = structuredClone(s)
+    s.gameOver = false
+  }
+  return s
 }

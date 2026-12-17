@@ -1,49 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState, Player } from '../types'
-import { createLeagueSetup, startCareer } from './game'
-import { makePlayer } from './testkit'
-import {
-  developPlayer,
-  FREE_AGENT_MAX,
-  FREE_AGENT_MIN,
-  MIN_KEEPERS,
-  neededPosition,
-  retirementChance,
-  startNewSeason,
-} from './newseason'
+import { finishSeason, makeCareer, makePlayer } from './testkit'
+import { developPlayer, FREE_AGENT_MAX, MIN_KEEPERS, neededPosition, retirementChance, startNewSeason } from './newseason'
+import { userLeague } from './query'
 import { createRng } from './rng'
-import {
-  confidenceAfterMatch,
-  expectedPoints,
-  MATCHDAYS,
-  playMatchday,
-  sackedMidSeason,
-  squadOf,
-  teamById,
-} from './season'
+import { squadOf, teamById } from './season'
 import { extendContract, extensionBlocker, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD } from './transfers'
+import { levelDef, senior } from './world'
 
-function newGame(seed = 3): GameState {
-  const setup = createLeagueSetup(seed)
-  return startCareer(setup, setup.league.teams[0].id, 'Test')
-}
+const newGame = (seed = 3) => makeCareer(seed)
 
-/** Spielt die Saison zu Ende; eine Entlassung wird für Tests aufgehoben */
-function finishSeason(g: GameState): GameState {
-  let s = g
-  while (!s.seasonEnded) {
-    s = playMatchday(s)
-    if (s.gameOver) {
-      s = structuredClone(s)
-      s.gameOver = false
-      s.boardConfidence = 50
-    }
-  }
-  return s
-}
 
 function checkLeague(g: GameState) {
-  for (const t of g.teams) {
+  const own = userLeague(g)
+  for (const l of senior(g)) {
+    expect(l.teamIds, l.name).toHaveLength(levelDef(l.level).size)
+    for (const id of l.teamIds) expect(g.teams.find((t) => t.id === id)?.leagueId).toBe(l.id)
+  }
+  for (const p of Object.values(g.players)) if (p.teamId) expect(own.teamIds).toContain(p.teamId)
+  for (const id of own.teamIds) {
+    const t = teamById(g, id)
     const squad = squadOf(g, t.id)
     expect(squad.length, t.name).toBeGreaterThanOrEqual(MIN_SQUAD)
     expect(squad.length, t.name).toBeLessThanOrEqual(MAX_SQUAD)
@@ -115,25 +91,6 @@ describe('Spielerentwicklung', () => {
   })
 })
 
-describe('Vorstand', () => {
-  it('Vertrauen steigt mit Siegen und fällt mit Niederlagen', () => {
-    const obj = { targetPlace: 5, label: '' }
-    expect(confidenceAfterMatch(50, 3, obj)).toBeGreaterThan(50)
-    expect(confidenceAfterMatch(50, 0, obj)).toBeLessThan(50)
-    expect(confidenceAfterMatch(99, 3, obj)).toBeLessThanOrEqual(100)
-    expect(confidenceAfterMatch(1, 0, obj)).toBeGreaterThanOrEqual(0)
-    expect(expectedPoints({ targetPlace: 1, label: '' })).toBeGreaterThan(expectedPoints({ targetPlace: 8, label: '' }))
-  })
-
-  it('entlässt während der Saison nur bei aufgebrauchtem Vertrauen und schlechtem Platz', () => {
-    const obj = { targetPlace: 3, label: '' }
-    expect(sackedMidSeason(5, 12, 7, obj)).toBe(true)
-    expect(sackedMidSeason(5, 5, 7, obj)).toBe(false)
-    expect(sackedMidSeason(40, 12, 7, obj)).toBe(false)
-    expect(sackedMidSeason(5, 12, 4, obj)).toBe(false)
-  })
-})
-
 describe('Vertragsverlängerung', () => {
   it('verlängert auslaufende Verträge mit höherem oder gleichem Gehalt', () => {
     const g = newGame()
@@ -171,15 +128,19 @@ describe('Neue Saison', () => {
     const end = finishSeason(newGame())
     const next = startNewSeason(end)
     expect(next.season.number).toBe(2)
-    expect(next.season.label).toBe('2027/28')
+    expect(next.season.label).toBe('2026/27')
     expect(next.season.played).toBe(0)
-    expect(next.season.matchdays).toHaveLength(MATCHDAYS)
-    expect(next.season.matchdays.flat().every((m) => !m.result)).toBe(true)
+    for (const l of next.leagues) {
+      expect(l.played).toBe(0)
+      expect(l.matchdays).toHaveLength(2 * (l.teamIds.length - 1))
+      expect(l.matchdays.flat().every((m) => !m.result)).toBe(true)
+    }
     expect(next.season.objective.label).not.toBe('')
     expect(next.seasonEnded).toBe(false)
+    expect(next.transition).toBeNull()
     expect(next.history).toHaveLength(1)
     expect(next.offers.every((o) => o.status === 'offen')).toBe(true)
-    expect(next.news.some((n) => n.text.includes('2027/28'))).toBe(true)
+    expect(next.news.some((n) => n.text.includes('2026/27'))).toBe(true)
     checkLeague(next)
   })
 
@@ -195,7 +156,7 @@ describe('Neue Saison', () => {
       }
       expect(p.stats.apps).toBe(0)
     }
-    expect(aged).toBeGreaterThan(200)
+    expect(aged).toBeGreaterThan(15)
   })
 
   it('auslaufende Verträge des eigenen Vereins enden, andere zählen herunter', () => {
@@ -206,7 +167,7 @@ describe('Neue Saison', () => {
     end.players[leaving.id].contractYears = 0
     end.players[staying.id].contractYears = 2
     const next = startNewSeason(end)
-    expect(next.players[leaving.id].teamId).toBeNull()
+    expect(next.players[leaving.id]?.teamId ?? null).toBeNull()
     expect(next.players[staying.id].teamId).toBe(end.userTeamId)
     expect(next.players[staying.id].contractYears).toBe(1)
     expect(next.news.some((n) => n.text.includes(leaving.lastName) && n.text.includes('ausgelaufen'))).toBe(true)
@@ -235,13 +196,13 @@ describe('Neue Saison', () => {
       expect(g.season.number).toBe(season + 1)
       checkLeague(g)
       const free = Object.values(g.players).filter((p) => p.teamId === null).length
-      expect(free).toBeGreaterThanOrEqual(FREE_AGENT_MIN - 2)
-      expect(free).toBeLessThanOrEqual(FREE_AGENT_MAX + 30)
+      expect(free).toBeGreaterThanOrEqual(10)
+      expect(free).toBeLessThanOrEqual(FREE_AGENT_MAX)
     }
     // Spielerzahl bleibt stabil
-    expect(Object.keys(g.players).length).toBeLessThan(330)
+    expect(Object.keys(g.players).length).toBeLessThan(500)
     // Ledger und News wachsen nicht unbegrenzt
     expect(new Set(g.ledger.map((e) => e.season)).size).toBeLessThanOrEqual(2)
     expect(g.news.length).toBeLessThan(80)
-  })
+  }, 30_000)
 })

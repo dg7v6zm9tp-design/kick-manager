@@ -85,6 +85,32 @@ export interface Team {
   /** Erlaubte Gehaltssumme pro Saison */
   salaryBudget: number
   stadium: { name: string; capacity: number }
+  /** Liga, in der der Verein spielt ('extern' = außerhalb des modellierten Ligensystems) */
+  leagueId: string
+  /** Stärke der ersten Elf, solange der Verein keinen ausgespielten Kader hat */
+  rating: number
+  /** Verein aus Bayern */
+  bavarian: boolean
+  /** Zweite Mannschaft eines Profivereins */
+  reserve: boolean
+  /** Bayerische Vereine: Nord- oder Südhälfte */
+  half?: 'Nord' | 'Süd'
+  /** Jugendmannschaft (U19) eines Vereins */
+  youthOf?: string
+}
+
+/** Eine Liga mit Spielplan. Nur die Liga des eigenen Vereins wird mit Spielern simuliert. */
+export interface League {
+  id: string
+  /** 1 = Bundesliga … 10 = A-Klasse; 0 = Jugendliga */
+  level: number
+  name: string
+  short: string
+  kind: 'liga' | 'jugend'
+  teamIds: string[]
+  matchdays: Match[][]
+  /** gespielte Spieltage */
+  played: number
 }
 
 export type MatchEventType =
@@ -101,6 +127,9 @@ export type MatchEventType =
   | 'sub'
   | 'halftime'
   | 'fulltime'
+  | 'extratime'
+  | 'penScored'
+  | 'penMissed'
 
 export interface MatchEvent {
   minute: number
@@ -127,9 +156,14 @@ export interface MatchStats {
 export interface MatchResult {
   homeGoals: number
   awayGoals: number
-  events: MatchEvent[]
-  stats: MatchStats
-  attendance: number
+  /** nur bei ausgespielten Partien */
+  events?: MatchEvent[]
+  stats?: MatchStats
+  attendance?: number
+  /** K.-o.-Spiele: Verlängerung, Elfmeterschießen, Sieger */
+  extraTime?: boolean
+  penalties?: [number, number]
+  winnerId?: string
 }
 
 export interface Match {
@@ -159,18 +193,20 @@ export interface Objective {
   /** Zielplatz oder besser */
   targetPlace: number
   label: string
+  /** Klassenerhalt zählt als erreicht, solange der Verein nicht absteigt */
+  kind?: 'titel' | 'aufstieg' | 'platz' | 'klassenerhalt'
 }
 
 export interface Season {
   /** 1 = erste Saison */
   number: number
-  /** z. B. "2026/27" */
+  /** z. B. "2025/26" */
   label: string
-  /** 18 Spieltage mit je 5 Spielen */
-  matchdays: Match[][]
-  /** Anzahl gespielter Spieltage (0–18) */
+  /** gespielte Spieltage der eigenen Liga (gleich League.played) */
   played: number
   objective: Objective
+  /** Entlassung während der Saison nach so vielen Spieltagen */
+  sackedAt?: number
 }
 
 export type LedgerKind =
@@ -228,6 +264,10 @@ export interface NewsItem {
 export interface SeasonSummary {
   season: number
   label: string
+  /** Liga des eigenen Vereins */
+  league: string
+  level: number
+  teamId: string
   place: number
   points: number
   goalsFor: number
@@ -236,6 +276,70 @@ export interface SeasonSummary {
   topScorer: { name: string; team: string; goals: number } | null
   objective: Objective
   objectiveMet: boolean
+  /** Auf- oder Abstieg des eigenen Vereins */
+  move?: 'auf' | 'ab' | null
+  /** erreichte Pokalrunde */
+  cup?: string
+  /** Trainer wurde entlassen bzw. Vertrag endete */
+  dismissed?: boolean
+  /** Entlassung während der Saison nach so vielen Spieltagen */
+  dismissedAt?: number
+}
+
+export interface CupTie {
+  id: string
+  homeId: string
+  awayId: string
+  result?: MatchResult
+}
+
+export interface CupRound {
+  name: string
+  /** wird vor diesem Liga-Spieltag (Anzahl gespielter Spieltage) ausgetragen */
+  at: number
+  ties: CupTie[]
+}
+
+export interface Cup {
+  name: string
+  kind: 'dfb' | 'toto'
+  rounds: CupRound[]
+  /** Index der nächsten Runde */
+  current: number
+  /** Leihkader für Gegner ohne ausgespielten Kader (Team-ID → Spieler) */
+  guests: Record<string, Player[]>
+  winnerId?: string
+}
+
+/** Relegationsduell (Hin- und Rückspiel) */
+export interface PlayoffResult {
+  label: string
+  upperId: string
+  lowerId: string
+  legs: [number, number][]
+  penalties?: [number, number]
+  winnerId: string
+}
+
+/** Auf- und Abstiege zum Saisonende (werden mit der neuen Saison wirksam) */
+export interface Transition {
+  /** Team-ID → neue Liga-ID ('extern' = verlässt das Ligensystem, 'raus' = aufgelöst) */
+  moves: Record<string, string>
+  /** neue Vereine aus unteren Klassen bzw. anderen Regionalligen: Liga-ID → Anzahl */
+  newcomers: Record<string, number>
+  playoffs: PlayoffResult[]
+  userMove: 'auf' | 'ab' | null
+}
+
+export interface JobOffer {
+  teamId: string
+  text: string
+}
+
+export interface ScoutReport {
+  /** fertig, sobald so viele Spieltage gespielt sind */
+  readyAt: number
+  season: number
 }
 
 export interface GameState {
@@ -261,4 +365,17 @@ export interface GameState {
   gameOver: boolean
   /** Saisonabschluss liegt vor und wartet auf "Neue Saison" */
   seasonEnded: boolean
+  /** Bezirk für die Amateurligen */
+  bezirk: string
+  /** alle Ligen inklusive Jugendliga */
+  leagues: League[]
+  cup: Cup | null
+  transition: Transition | null
+  jobOffers: JobOffer[]
+  /** Scout-Aufträge: Spieler-ID → Bericht */
+  scouting: Record<string, ScoutReport>
+  /** Jugendscouting-Stufe 0–3 */
+  youthScout: number
+  /** Gewinner des Toto-Pokals der Vorsaison (spielt im DFB-Pokal) */
+  totoWinnerId: string | null
 }

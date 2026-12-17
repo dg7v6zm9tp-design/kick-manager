@@ -1,8 +1,10 @@
 // Marktwert und Gehalt aus Stärke, Alter und Potenzial.
 
-/** Rundet Geldbeträge auf "glatte" Werte (10 Tsd. bzw. 50 Tsd. / 100 Tsd.). */
+/** Rundet Geldbeträge auf "glatte" Werte (500 € bis 100 Tsd. € Schritte je nach Größe). */
 export function roundMoney(amount: number): number {
   const a = Math.max(0, amount)
+  if (a < 20_000) return Math.round(a / 500) * 500
+  if (a < 100_000) return Math.round(a / 1_000) * 1_000
   if (a < 1_000_000) return Math.round(a / 10_000) * 10_000
   if (a < 10_000_000) return Math.round(a / 50_000) * 50_000
   return Math.round(a / 100_000) * 100_000
@@ -15,19 +17,34 @@ function ageFactor(age: number): number {
   return Math.max(0.12, 0.74 - (age - 30) * 0.12)
 }
 
-/** Marktwert in Euro. Starke, junge Spieler mit Potenzial sind teurer. */
+/** Im Profibereich steigen Gehälter und Ablösen noch einmal deutlich stärker */
+export function proFactor(strength: number): number {
+  return 1 + Math.max(0, strength - 55) / 9
+}
+
+/**
+ * Marktwert in Euro. Starke, junge Spieler mit Potenzial sind teurer.
+ * Skala: Bundesliga-Star (85+) ~70 Mio. €, Regionalliga (~52) ~200 Tsd. €,
+ * Kreisliga (~28) wenige Tausend Euro.
+ */
 export function marketValue(strength: number, age: number, potential = strength): number {
   const upside = age < 24 ? Math.max(0, potential - strength) * 0.35 : 0
   const s = strength + upside
-  const base = 40_000 * Math.exp((s - 40) / 8.5)
-  return Math.max(10_000, roundMoney(base * ageFactor(age)))
+  const base = 40_000 * Math.exp((s - 40) / 7.5) * proFactor(s)
+  return Math.max(500, roundMoney(base * ageFactor(age)))
 }
 
-/** Gehalt in Euro pro Saison. */
+/** Gehalt in Euro pro Saison (bei Amateuren eher Aufwandsentschädigung). */
 export function salaryFor(strength: number, age: number): number {
-  const base = 20_000 * Math.exp((strength - 40) / 12)
+  const base = 20_000 * Math.exp((strength - 40) / 11) * proFactor(strength)
   const veteran = age >= 30 ? 1.1 : 1
-  return Math.max(20_000, Math.round((base * veteran) / 5_000) * 5_000)
+  return roundSalary(base * veteran)
+}
+
+/** Gehälter: unter 20.000 € auf 500 € genau, darüber auf 5.000 € */
+export function roundSalary(raw: number): number {
+  const step = raw < 20_000 ? 500 : 5_000
+  return Math.max(1_000, Math.round(raw / step) * step)
 }
 
 /** Formatierung "1,25 Mio. €" bzw. "450 Tsd. €" */
@@ -37,6 +54,6 @@ export function formatMoney(amount: number): string {
   if (a >= 1_000_000) {
     return `${sign}${(a / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio. €`
   }
-  if (a >= 1_000) return `${sign}${Math.round(a / 1_000).toLocaleString('de-DE')} Tsd. €`
+  if (a >= 10_000) return `${sign}${Math.round(a / 1_000).toLocaleString('de-DE')} Tsd. €`
   return `${sign}${Math.round(a).toLocaleString('de-DE')} €`
 }

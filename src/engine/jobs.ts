@@ -1,0 +1,90 @@
+// Jobangebote: nach einer erfolgreichen Saison von besseren Vereinen,
+// nach einer Entlassung von schwächeren.
+import type { GameState, JobOffer, Team } from '../types'
+import { leagueById, teamById } from './query'
+import type { Rng } from './rng'
+import { LOWEST_LEVEL, senior, teamRating } from './world'
+
+export type JobReason = 'erfolg' | 'entlassen'
+
+/** Liga, in der ein Verein nächste Saison spielt (nach Auf- und Abstieg) */
+function nextLeagueId(state: GameState, team: Team): string {
+  return state.transition?.moves[team.id] ?? team.leagueId
+}
+
+function levelOf(state: GameState, leagueId: string): number | null {
+  const l = leagueById(state, leagueId)
+  return l && l.kind === 'liga' ? l.level : null
+}
+
+/** Anzahl der Angebote je nach Saisonverlauf */
+export function offerCount(state: GameState, reason: JobReason, rng: Rng): number {
+  if (reason === 'entlassen') return rng.int(2, 3)
+  const s = state.history[state.history.length - 1]
+  if (!s) return 0
+  if (s.move === 'auf' || s.place === 1) return rng.int(1, 3)
+  if (s.objectiveMet && s.place <= 3) return rng.int(1, 2)
+  if (s.objectiveMet) return rng.chance(0.4) ? 1 : 0
+  return 0
+}
+
+/** Erzeugt Jobangebote (verändert nichts) */
+export function generateJobOffers(state: GameState, reason: JobReason, rng: Rng): JobOffer[] {
+  const user = teamById(state, state.userTeamId)
+  const userLevel = levelOf(state, nextLeagueId(state, user)) ?? levelOf(state, user.leagueId) ?? LOWEST_LEVEL
+  const userRating = teamRating(state, user.id)
+  const n = offerCount(state, reason, rng)
+  if (n === 0) return []
+  const seniorIds = new Set(senior(state).map((l) => l.id))
+  const candidates = state.teams.filter((t) => {
+    if (t.id === user.id || t.youthOf) return false
+    const lid = nextLeagueId(state, t)
+    if (!seniorIds.has(lid)) return false
+    const level = levelOf(state, lid)!
+    const rating = teamRating(state, t.id)
+    if (reason === 'erfolg') return (level === userLevel - 1 && !t.reserve) || (level === userLevel && rating > userRating + 2)
+    return level >= userLevel && level <= Math.min(LOWEST_LEVEL, userLevel + 2) && rating < userRating + 3
+  })
+  const offers: JobOffer[] = []
+  let pool = candidates
+  while (offers.length < n && pool.length > 0) {
+    const team = rng.weighted(pool, (t) => 1 / (1 + Math.abs(teamRating(state, t.id) - userRating)))
+    pool = pool.filter((t) => t.id !== team.id)
+    const league = leagueById(state, nextLeagueId(state, team))!
+    offers.push({
+      teamId: team.id,
+      text:
+        reason === 'erfolg'
+          ? `${team.name} (${league.name}) möchte dich als neuen Trainer verpflichten.`
+          : `${team.name} (${league.name}) sucht einen Trainer und bietet dir den Posten an.`,
+    })
+  }
+  return offers
+}
+
+/**
+ * Jobangebot annehmen: Der neue Verein gilt ab der nächsten Saison.
+ * Nur nach Saisonende und nur für vorliegende Angebote.
+ */
+export function acceptJob(prev: GameState, teamId: string): GameState {
+  if (!prev.seasonEnded || !prev.jobOffers.some((o) => o.teamId === teamId)) return prev
+  const state = structuredClone(prev)
+  const team = teamById(state, teamId)
+  const league = leagueById(state, nextLeagueId(state, team))
+  state.userTeamId = teamId
+  state.gameOver = false
+  state.jobOffers = []
+  state.boardConfidence = 55
+  state.ledger = []
+  state.offers = []
+  state.negotiations = []
+  state.scouting = {}
+  state.news.push({
+    id: `n${state.nextId++}`,
+    season: state.season.number,
+    matchday: state.season.played,
+    kind: 'vorstand',
+    text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}.`,
+  })
+  return state
+}

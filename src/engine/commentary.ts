@@ -7,7 +7,8 @@ export interface TickerContext {
   home: string
   away: string
   stadium: string
-  matchday: number
+  /** z. B. "Spieltag 5" oder "DFB-Pokal, 1. Runde" */
+  round: string
   /** Anzeigename eines Spielers */
   name: (id: string | undefined) => string
 }
@@ -49,7 +50,7 @@ export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: numb
       heim: ctx.home,
       gast: ctx.away,
       stadion: ctx.stadium,
-      spieltag: String(ctx.matchday),
+      runde: ctx.round,
     }
     let text = fill(choose(e.type, COMMENTARY[e.type]), values)
     if (e.type === 'goal' && e.assistId) text += ' ' + fill(choose('assist', ASSIST_SUFFIX), values)

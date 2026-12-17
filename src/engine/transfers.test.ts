@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState } from '../types'
 import { book, payroll, seasonFinances } from './finance'
-import { createLeagueSetup, startCareer } from './game'
-import { MATCHDAYS, playMatchday, squadOf, teamById } from './season'
+import { seasonRounds, winterBreak } from './query'
+import { playMatchday, squadOf, teamById } from './season'
+import { makeCareer } from './testkit'
 import {
   acceptCounter,
   askingPrice,
@@ -18,9 +19,8 @@ import {
 } from './transfers'
 
 function newGame(seed = 1): GameState {
-  const setup = createLeagueSetup(seed)
   // reicher Verein, damit Käufe möglich sind
-  const g = startCareer(setup, setup.league.teams[0].id, 'Test')
+  const g = makeCareer(seed)
   const user = teamById(g, g.userTeamId)
   user.balance = 50_000_000
   user.salaryBudget = 40_000_000
@@ -31,7 +31,7 @@ function newGame(seed = 1): GameState {
 function target(g: GameState) {
   for (const t of g.teams) {
     if (t.id === g.userTeamId) continue
-    const p = squadOf(g, t.id).find((x) => !t.lineup.includes(x.id))
+    const p = squadOf(g, t.id).find((x) => !t.lineup.includes(x.id) && x.marketValue >= 2_000)
     if (p) return { p, asking: askingPrice(g, p)! }
   }
   throw new Error('kein Spieler')
@@ -50,23 +50,46 @@ describe('Finanzen', () => {
   it('über eine ganze Saison bleiben alle Konten im Plus', () => {
     let g = newGame(3)
     for (const t of g.teams) t.balance = 0
-    for (let md = 0; md < MATCHDAYS; md++) {
+    for (let md = 0; md < seasonRounds(g); md++) {
       g = playMatchday(g)
       for (const t of g.teams) expect(t.balance).toBeGreaterThanOrEqual(0)
     }
   })
 
-  it('bucht Zuschauer, Fernsehgeld, Prämien und Gehälter', () => {
+  it('bucht Zuschauer, Sponsoring, Prämien und Gehälter', () => {
     let g = newGame(4)
     for (let i = 0; i < 4; i++) g = playMatchday(g)
     const sum = seasonFinances(g)
     const kinds = [...sum.income, ...sum.expenses].map((e) => e.kind)
     expect(kinds).toContain('zuschauer')
-    expect(kinds).toContain('tv')
+    expect(kinds).toContain('sponsor')
     expect(kinds).toContain('gehalt')
     expect(sum.totalIncome).toBeGreaterThan(0)
     expect(sum.totalExpenses).toBeLessThan(0)
   })
+
+  it('Profiligen bekommen Fernsehgeld, Beträge skalieren mit der Klasse', () => {
+    let pro = makeCareer(4, 3)
+    pro = playMatchday(playMatchday(pro))
+    const proSum = seasonFinances(pro)
+    expect(proSum.income.map((e) => e.kind)).toContain('tv')
+    let amateur = makeCareer(4, 10)
+    amateur = playMatchday(playMatchday(amateur))
+    expect(seasonFinances(amateur).totalIncome * 20).toBeLessThan(proSum.totalIncome)
+  })
+
+  it('Einnahmen und Gehälter halten sich über eine Saison ungefähr die Waage', () => {
+    let g = makeCareer(21, 8, 6)
+    while (!g.seasonEnded) {
+      g = structuredClone(g)
+      g.boardConfidence = 60
+      g = playMatchday(g)
+    }
+    const sum = seasonFinances(g)
+    const budget = teamById(g, g.userTeamId).salaryBudget
+    expect(sum.totalIncome + sum.totalExpenses).toBeGreaterThan(-0.3 * budget)
+    expect(sum.totalIncome + sum.totalExpenses).toBeLessThan(0.5 * budget)
+  }, 20_000)
 })
 
 describe('Transferfenster', () => {
@@ -75,7 +98,7 @@ describe('Transferfenster', () => {
     expect(transferWindow(g).open).toBe(true)
     g = playMatchday(g)
     expect(transferWindow(g).open).toBe(false)
-    while (g.season.played < 9) g = playMatchday(g)
+    while (g.season.played < winterBreak(g)) g = playMatchday(g)
     expect(transferWindow(g).open).toBe(true)
     g = playMatchday(g)
     expect(transferWindow(g).open).toBe(false)
@@ -173,7 +196,9 @@ describe('Verkaufen', () => {
     const before = teamById(g, g.userTeamId).balance
     const r = respondToOffer(g, o.id, true)
     expect(r.outcome).toBe('angenommen')
-    expect(r.state.players[o.playerId].teamId).toBe(o.fromTeamId)
+    // Käufer aus anderen Ligen: der Spieler verschwindet aus dem Spielstand
+    expect(r.state.players[o.playerId]?.teamId ?? o.fromTeamId).toBe(o.fromTeamId)
+    expect(squadOf(r.state, g.userTeamId).some((p) => p.id === o.playerId)).toBe(false)
     expect(teamById(r.state, g.userTeamId).balance).toBe(before + o.amount)
     expect(teamById(r.state, g.userTeamId).lineup).not.toContain(o.playerId)
   })

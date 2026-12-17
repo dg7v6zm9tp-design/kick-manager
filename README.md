@@ -1,9 +1,12 @@
 # Kick Manager
 
-Fußballmanager im Browser mit fiktiven Vereinen: Verein wählen, Aufstellung und
-Taktik festlegen, am Transfermarkt handeln und jedes Spiel im Live-Ticker mit
-2D-Draufsicht verfolgen. Läuft komplett im Browser, Spielstände liegen im
-localStorage (3 Speicherplätze, Export/Import als JSON). Als PWA installierbar.
+Fußballmanager im Browser mit dem bayerischen Ligensystem von der A-Klasse bis
+zur Bundesliga: Verein wählen, Aufstellung und Taktik festlegen, am
+Transfermarkt handeln, jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen
+und sich über Aufstiege und Jobangebote nach oben arbeiten. Vereinsnamen und
+-farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden.
+Läuft komplett im Browser, Spielstände liegen im localStorage
+(3 Speicherplätze, Export/Import als JSON). Als PWA installierbar.
 
 ## Befehle
 
@@ -17,8 +20,10 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 
 ## Aufbau
 
-- `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Liga-Generator,
-  Match-Engine, Saisonablauf, Transfers, Finanzen, Saisonwechsel, Speicherformat
+- `src/data/germany.ts` – Ligen, Vereine und Bezirke (Stand 2025/26)
+- `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
+  Match-Engine, Schnellsimulation, Saisonablauf, Auf-/Abstieg, Jobangebote,
+  Transfers, Finanzen, Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)
 - `pwa/sw-template.js` – Vorlage für den Service Worker; `vite.config.ts`
