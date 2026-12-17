@@ -1,0 +1,213 @@
+// Positionen, effektive Stärke und automatische Aufstellung.
+import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import type { Formation, Player, Position, PositionGroup } from '../types'
+
+export function positionGroup(pos: Position): PositionGroup {
+  switch (pos) {
+    case 'TW':
+      return 'Tor'
+    case 'IV':
+    case 'AV':
+      return 'Abwehr'
+    case 'ZM':
+    case 'OM':
+      return 'Mittelfeld'
+    default:
+      return 'Sturm'
+  }
+}
+
+const RELATED: Partial<Record<Position, Partial<Record<Position, number>>>> = {
+  IV: { AV: 0.88, ZM: 0.8 },
+  AV: { IV: 0.88, FL: 0.84, ZM: 0.78 },
+  ZM: { OM: 0.9, IV: 0.8, AV: 0.78 },
+  OM: { ZM: 0.9, FL: 0.86, ST: 0.84 },
+  FL: { OM: 0.86, ST: 0.86, AV: 0.8 },
+  ST: { FL: 0.86, OM: 0.82 },
+}
+
+/**
+ * Faktor für einen Spieler (natürliche Position) auf einem Slot.
+ * 1 = passt, < 1 = Stärkeabzug für falsche Position.
+ */
+export function positionFit(playerPos: Position, slotPos: Position): number {
+  if (playerPos === slotPos) return 1
+  if (playerPos === 'TW' || slotPos === 'TW') return 0.35
+  return RELATED[playerPos]?.[slotPos] ?? 0.68
+}
+
+/** Formfaktor: Form 5–6 neutral, Form 1 ≈ −7 %, Form 10 ≈ +7 % */
+export function formFactor(form: number): number {
+  return 1 + (form - 5.5) * 0.016
+}
+
+export function effectiveStrength(player: Player, slotPos: Position): number {
+  return player.strength * positionFit(player.position, slotPos) * formFactor(player.form)
+}
+
+export function isAvailable(player: Player): boolean {
+  return player.injuredMatches === 0 && player.suspendedMatches === 0
+}
+
+/**
+ * Beste Elf für eine Formation: gierige Zuordnung der stärksten Paare
+ * (Spieler, Slot), danach Tausch-Verbesserungen.
+ */
+export function autoLineup(players: Player[], formation: Formation): (string | null)[] {
+  const slots = FORMATIONS[formation]
+  const pool = players.filter(isAvailable)
+  const lineup: (Player | null)[] = slots.map(() => null)
+  const used = new Set<string>()
+
+  for (let round = 0; round < slots.length; round++) {
+    let best: { si: number; p: Player; v: number } | null = null
+    for (let si = 0; si < slots.length; si++) {
+      if (lineup[si]) continue
+      for (const p of pool) {
+        if (used.has(p.id)) continue
+        const v = effectiveStrength(p, slots[si].pos)
+        if (!best || v > best.v) best = { si, p, v }
+      }
+    }
+    if (!best) break
+    lineup[best.si] = best.p
+    used.add(best.p.id)
+  }
+
+  // Verbesserung: Slots tauschen oder Bankspieler einwechseln
+  const value = (p: Player | null, si: number) => (p ? effectiveStrength(p, slots[si].pos) : 0)
+  let improved = true
+  let guard = 0
+  while (improved && guard++ < 50) {
+    improved = false
+    for (let a = 0; a < slots.length; a++) {
+      for (let b = a + 1; b < slots.length; b++) {
+        const before = value(lineup[a], a) + value(lineup[b], b)
+        const after = value(lineup[b], a) + value(lineup[a], b)
+        if (after > before + 0.01) {
+          ;[lineup[a], lineup[b]] = [lineup[b], lineup[a]]
+          improved = true
+        }
+      }
+      for (const p of pool) {
+        if (used.has(p.id)) continue
+        if (value(p, a) > value(lineup[a], a) + 0.01) {
+          if (lineup[a]) used.delete(lineup[a]!.id)
+          lineup[a] = p
+          used.add(p.id)
+          improved = true
+        }
+      }
+    }
+  }
+  return lineup.map((p) => (p ? p.id : null))
+}
+
+/** Summe der effektiven Stärken einer Aufstellung */
+export function lineupRating(lineup: (string | null)[], formation: Formation, players: Record<string, Player>): number {
+  const slots = FORMATIONS[formation]
+  let sum = 0
+  lineup.forEach((id, i) => {
+    const p = id ? players[id] : undefined
+    if (p && slots[i]) sum += effectiveStrength(p, slots[i].pos)
+  })
+  return sum
+}
+
+/** Formation, mit der der Kader die höchste Gesamtstärke erreicht */
+export function bestFormation(players: Player[]): Formation {
+  const byId: Record<string, Player> = Object.fromEntries(players.map((p) => [p.id, p]))
+  let best: Formation = '4-4-2'
+  let bestValue = -1
+  for (const f of FORMATION_LIST) {
+    const v = lineupRating(autoLineup(players, f), f, byId)
+    if (v > bestValue) {
+      bestValue = v
+      best = f
+    }
+  }
+  return best
+}
+
+/**
+ * Bereinigt eine Aufstellung: fremde, verletzte und gesperrte Spieler raus,
+ * leere Slots mit den besten verfügbaren Spielern füllen.
+ */
+export function repairLineup(
+  lineup: (string | null)[],
+  formation: Formation,
+  squad: Player[],
+): (string | null)[] {
+  const slots = FORMATIONS[formation]
+  const valid = new Map(squad.filter(isAvailable).map((p) => [p.id, p]))
+  const out: (string | null)[] = slots.map((_, i) => {
+    const id = lineup[i] ?? null
+    return id && valid.has(id) ? id : null
+  })
+  // doppelte entfernen
+  const seen = new Set<string>()
+  for (let i = 0; i < out.length; i++) {
+    const id = out[i]
+    if (id && seen.has(id)) out[i] = null
+    else if (id) seen.add(id)
+  }
+  for (let i = 0; i < out.length; i++) {
+    if (out[i]) continue
+    let best: Player | null = null
+    let bv = -1
+    for (const p of valid.values()) {
+      if (seen.has(p.id)) continue
+      const v = effectiveStrength(p, slots[i].pos)
+      if (v > bv) {
+        bv = v
+        best = p
+      }
+    }
+    if (best) {
+      out[i] = best.id
+      seen.add(best.id)
+    }
+  }
+  return out
+}
+
+/** Überträgt eine Aufstellung auf eine neue Formation (passende Positionen zuerst). */
+export function remapLineup(
+  lineup: (string | null)[],
+  from: Formation,
+  to: Formation,
+  squad: Player[],
+): (string | null)[] {
+  const fromSlots = FORMATIONS[from]
+  const toSlots = FORMATIONS[to]
+  const pool = lineup
+    .map((id, i) => ({ id, pos: fromSlots[i]?.pos }))
+    .filter((x): x is { id: string; pos: Position } => !!x.id && !!x.pos)
+  const out: (string | null)[] = toSlots.map(() => null)
+  // gleiche Slot-Position zuerst
+  toSlots.forEach((s, i) => {
+    const idx = pool.findIndex((x) => x.pos === s.pos)
+    if (idx >= 0) {
+      out[i] = pool[idx].id
+      pool.splice(idx, 1)
+    }
+  })
+  // Rest nach Passung
+  toSlots.forEach((s, i) => {
+    if (out[i] || pool.length === 0) return
+    const byId = new Map(squad.map((p) => [p.id, p]))
+    let bestIdx = 0
+    let bv = -1
+    pool.forEach((x, k) => {
+      const p = byId.get(x.id)
+      const v = p ? effectiveStrength(p, s.pos) : 0
+      if (v > bv) {
+        bv = v
+        bestIdx = k
+      }
+    })
+    out[i] = pool[bestIdx].id
+    pool.splice(bestIdx, 1)
+  })
+  return repairLineup(out, to, squad)
+}
