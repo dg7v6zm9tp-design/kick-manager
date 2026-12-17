@@ -79,6 +79,7 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.offers = []
   state.negotiations = []
   state.scouting = {}
+  state.youthScout = 0
   state.news.push({
     id: `n${state.nextId++}`,
     season: state.season.number,

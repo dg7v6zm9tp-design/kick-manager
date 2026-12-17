@@ -7,6 +7,7 @@ import { createRng } from './rng'
 import { leagueTable } from './table'
 import { finishSeason, makeCareer } from './testkit'
 import { leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_BAYERN, POOL_EXTERN, senior } from './world'
+import { YOUTH_LEAGUE_ID, youthIdOf } from './youth'
 
 /** Ergebnisse der eigenen Liga so setzen, dass der eigene Verein alles gewinnt bzw. verliert */
 function rig(state: GameState, win: boolean): GameState {
@@ -89,7 +90,7 @@ describe('Auf- und Abstieg', () => {
         expect(teamById(next, id).leagueId).toBe(l.id)
       }
     }
-    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_BAYERN]).toContain(t.leagueId)
+    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_BAYERN, YOUTH_LEAGUE_ID]).toContain(t.leagueId)
     for (const [id, to] of Object.entries(end.transition!.moves)) {
       if (to === OUT) expect(next.teams.some((t) => t.id === id)).toBe(false)
       else expect(teamById(next, id).leagueId).toBe(to)
@@ -109,7 +110,7 @@ describe('Auf- und Abstieg', () => {
     expect(kept.length).toBeGreaterThan(12)
     for (const id of league.teamIds) expect(squadOf(next, id).length).toBeGreaterThanOrEqual(18)
     // die alte Liga wird nur noch schnell simuliert
-    expect(Object.values(next.players).every((p) => !p.teamId || league.teamIds.includes(p.teamId))).toBe(true)
+    expect(Object.values(next.players).every((p) => !p.teamId || league.teamIds.includes(p.teamId) || p.teamId === youthIdOf(next.userTeamId))).toBe(true)
     expect(next.news.some((n) => n.text.includes(league.name))).toBe(true)
   })
 

@@ -12,7 +12,9 @@ import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague, winter
 import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueTable, tablePlace } from './table'
+import { deliverScoutReports } from './scouting'
 import { closeWindow, generateIncomingOffers } from './transfers'
+import { advanceYouth } from './youth'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
 // ---------------------------------------------------------------- Abfragen
@@ -350,7 +352,8 @@ export function syncOtherLeagues(state: GameState, rng: Rng): void {
   for (const l of state.leagues) {
     if (l.id === own.id) continue
     const target = own.played >= rounds ? l.matchdays.length : Math.round((own.played * l.matchdays.length) / rounds)
-    advanceLeague(state, l, target, rng)
+    if (l.kind === 'jugend') advanceYouth(state, l, target, rng)
+    else advanceLeague(state, l, target, rng)
   }
 }
 
@@ -368,6 +371,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   league.played++
   state.season.played = league.played
   syncOtherLeagues(state, rng)
+  if (!state.gameOver) deliverScoutReports(state)
   if (league.played === wb && !state.gameOver) {
     state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet.`, 'info'))
     generateIncomingOffers(state, undefined, rng)
@@ -393,7 +397,10 @@ function dismissMidSeason(state: GameState, rng: Rng): void {
 
 /** Saisonabschluss: restliche Ligen, Auf- und Abstieg, Zielprüfung, Jobangebote */
 export function endSeason(state: GameState, rng: Rng): void {
-  for (const l of state.leagues) advanceLeague(state, l, l.matchdays.length, rng)
+  for (const l of state.leagues) {
+    if (l.kind === 'jugend') advanceYouth(state, l, l.matchdays.length, rng)
+    else advanceLeague(state, l, l.matchdays.length, rng)
+  }
   finishCups(state, rng)
   const transition = computeTransition(state, rng)
   state.transition = transition

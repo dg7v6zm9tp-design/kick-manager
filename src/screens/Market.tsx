@@ -9,6 +9,8 @@ import { payroll } from '../engine/finance'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { askingPrice, MAX_SQUAD, signingFee, transferWindow } from '../engine/transfers'
 import { formatMoney } from '../engine/value'
+import { isYouthPlayer } from '../engine/youth'
+import { potentialText, potentialView } from '../engine/scouting'
 import { useGame } from '../store/game'
 import type { Position } from '../types'
 
@@ -36,7 +38,7 @@ export function Market() {
 
   const rows = useMemo(() => {
     return Object.values(game.players)
-      .filter((p) => p.teamId !== game.userTeamId)
+      .filter((p) => p.teamId !== game.userTeamId && !isYouthPlayer(game, p))
       .filter((p) => !freeOnly || p.teamId === null)
       .filter((p) => pos === 'Alle' || p.position === pos)
       .filter((p) => p.strength >= minStrength)
@@ -113,7 +115,7 @@ export function Market() {
                 const team = p.teamId ? teamById(game, p.teamId) : null
                 return (
                   <li key={p.id}>
-                    <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
+                    <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_4rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
                       <PosBadge pos={p.position} />
                       <span className="min-w-0">
                         <span className="flex items-center gap-2">
@@ -122,11 +124,16 @@ export function Market() {
                         </span>
                         <span className="flex items-center gap-1.5 text-xs text-mut num">
                           {team ? <Crest team={team} size={14} /> : null}
-                          <span className="truncate">{team ? team.shortName : 'vereinslos'}</span>· {p.age} J. ·{' '}
-                          {price === null ? 'unverkäuflich' : p.teamId === null ? `Handgeld ${formatMoney(price)}` : formatMoney(price)}
+                          <span className="truncate">{team ? team.shortName : 'vereinslos'}</span>
+                          <span className="shrink-0">
+                            · {p.age} J. · {price === null ? 'unverkäuflich' : p.teamId === null ? `Handgeld ${formatMoney(price)}` : formatMoney(price)}
+                          </span>
                         </span>
                       </span>
-                      <span className="text-right font-display text-2xl font-bold num">{p.strength}</span>
+                      <span className="text-right num">
+                        <span className="block font-display text-2xl font-bold leading-none">{p.strength}</span>
+                        <span className="block text-[11px] text-mut">Pot. {potentialText(potentialView(game, p))}</span>
+                      </span>
                     </button>
                   </li>
                 )

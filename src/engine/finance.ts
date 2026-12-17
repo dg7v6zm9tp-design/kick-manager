@@ -16,6 +16,8 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   'ablöse-aus': 'Ablösesummen',
   handgeld: 'Handgelder',
   pokal: 'Pokalprämien',
+  jugend: 'Jugendscouting',
+  scouting: 'Scout-Berichte',
 }
 
 export function payroll(state: Pick<GameState, 'players'>, teamId: string): number {

@@ -12,9 +12,10 @@ import { SeasonEnd } from './screens/SeasonEnd'
 import { Squad } from './screens/Squad'
 import { StartScreen } from './screens/StartScreen'
 import { Tactics } from './screens/Tactics'
+import { Youth } from './screens/Youth'
 import { SCREENS, useGame, type Screen } from './store/game'
 
-const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend']
 
 function readHash(): Screen | null {
   const h = location.hash.replace('#', '') as Screen
@@ -75,6 +76,7 @@ export default function App() {
           {effective === 'markt' && <Market />}
           {effective === 'finanzen' && <Finance />}
           {effective === 'menue' && <Menu />}
+          {effective === 'jugend' && <Youth />}
         </Layout>
       )}
     </div>

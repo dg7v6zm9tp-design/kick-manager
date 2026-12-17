@@ -2,18 +2,20 @@ import { useMemo, useState } from 'react'
 import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
-import { Card, Title } from '../components/ui'
+import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { positionGroup } from '../engine/lineup'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
+import { youthSquad, youthTeam } from '../engine/youth'
 import { useGame } from '../store/game'
 import type { Player, PositionGroup } from '../types'
 
-type SortKey = 'position' | 'strength' | 'form' | 'age' | 'marketValue'
+type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'age' | 'marketValue'
 const SORTS: { id: SortKey; label: string }[] = [
   { id: 'position', label: 'Position' },
   { id: 'strength', label: 'Stärke' },
+  { id: 'potential', label: 'Potenzial' },
   { id: 'form', label: 'Form' },
   { id: 'age', label: 'Alter' },
   { id: 'marketValue', label: 'Marktwert' },
@@ -36,6 +38,9 @@ export function sortPlayers(list: Player[], key: SortKey): Player[] {
 
 export function Squad() {
   const game = useGame((s) => s.game)!
+  const go = useGame((s) => s.go)
+  const youth = youthTeam(game)
+  const youthCount = youthSquad(game).length
   const [sort, setSort] = useState<SortKey>('position')
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Alle')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -77,6 +82,13 @@ export function Squad() {
         </label>
       </Card>
 
+      {youth && (
+        <Button variant="ghost" onClick={() => go('jugend')} className="justify-between">
+          <span>U19 · {youthCount} Talente</span>
+          <span aria-hidden>→</span>
+        </Button>
+      )}
+
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter nach Mannschaftsteil">
         {FILTERS.map((f) => (
           <button
@@ -114,14 +126,17 @@ export function Squad() {
                     <StatusTag p={p} />
                   </span>
                   <span className="flex items-center gap-2 text-xs text-mut sm:hidden num">
-                    {p.age} J. · {formatMoney(p.marketValue)} · <FormMeter form={p.form} />
+                    {p.age} J. · Pot. {p.potential} · {formatMoney(p.marketValue)} · <FormMeter form={p.form} />
                   </span>
                 </span>
                 <span className="text-center font-display text-2xl font-bold num">{p.strength}</span>
                 <span className="hidden justify-center sm:flex">
                   <FormMeter form={p.form} />
                 </span>
-                <span className="hidden text-center num sm:block">{p.age}</span>
+                <span className="hidden text-center num sm:block">
+                  {p.age}
+                  <span className="block text-[11px] text-mut">Pot. {p.potential}</span>
+                </span>
                 <span className="hidden text-right text-sm num sm:block">{formatMoney(p.marketValue)}</span>
               </button>
             </li>

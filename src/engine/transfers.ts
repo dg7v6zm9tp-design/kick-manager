@@ -47,6 +47,8 @@ function mood(state: GameState, p: Player): number {
 export function askingPrice(state: GameState, p: Player): number | null {
   if (p.teamId === null) return 0
   if (p.teamId === state.userTeamId) return null
+  // Jugendspieler sind nicht zu haben
+  if (state.teams.find((t) => t.id === p.teamId)?.youthOf) return null
   if (squadOf(state, p.teamId).length <= MIN_SQUAD) return null
   const importance = isKeyPlayer(state, p) ? 1.35 : 1.05
   const contract = [0.75, 0.88, 1, 1.1, 1.16][Math.min(4, p.contractYears)]

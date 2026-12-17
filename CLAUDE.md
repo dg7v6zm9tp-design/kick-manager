@@ -48,10 +48,18 @@ Transfers, Live-Ticker.
   (64 Teams), Toto-Pokal (32, Bayern), Bezirkspokal (64, Landesliga bis
   A-Klasse). Bezirkssieger spielt Toto-Pokal, Toto-Sieger DFB-Pokal.
   Zweite Mannschaften sind nicht startberechtigt.
+- Eigene U19 (15–18 Jahre, 18 Spieler) spielt parallel in einer Jugendliga
+  mit 10 Teams (U19 von Vereinen der eigenen Liga), Schnellsimulation mit
+  Torschützen. Hochziehen = Profivertrag über 3 Saisons; wer 19 wird und nicht
+  hochgezogen ist, verlässt den Verein. Jährlich 4–6 neue Talente, Jugendscouting
+  (Region/Bayern/Deutschland) verbessert Stärke und Potenzial.
+- Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
+  nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
+  gleichzeitig) verrät den genauen Wert.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST
-- Spielerwerte: Stärke 1–100, Alter 17–36, Form 1–10,
+- Spielerwerte: Stärke 1–100, Alter 17–36 (U19 ab 15), Form 1–10, Potenzial,
   Marktwert in Euro, Vertragslaufzeit in Saisons
 - Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2
 - Spielstil: defensiv / ausgewogen / offensiv; Pressing: niedrig / mittel / hoch

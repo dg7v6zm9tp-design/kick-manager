@@ -79,7 +79,6 @@ export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: BezirkId = 'ob
   return startCareer(setup, teams[pick].id, 'Test')
 }
 
-/** Spielt die Saison zu Ende; der Vorstand bleibt für Tests geduldig */
 /** Fällige eigene Pokalspiele abarbeiten (je ein Schritt) */
 export function skipCups(g: GameState): GameState {
   let s = g
@@ -92,6 +91,7 @@ export function playRound(g: GameState, finished: Parameters<typeof playMatchday
   return playMatchday(skipCups(g), finished)
 }
 
+/** Spielt die Saison zu Ende; der Vorstand bleibt für Tests geduldig */
 export function finishSeason(g: GameState): GameState {
   let s = g
   while (!s.seasonEnded) {

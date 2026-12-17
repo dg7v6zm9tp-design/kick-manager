@@ -3,7 +3,8 @@
 Fußballmanager im Browser mit dem bayerischen Ligensystem von der A-Klasse bis
 zur Bundesliga: Verein wählen, Aufstellung und Taktik festlegen, am
 Transfermarkt handeln, jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen,
-im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern
+im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern,
+Talente aus der eigenen U19 hochziehen, fremde Spieler scouten
 und sich über Aufstiege und Jobangebote nach oben arbeiten. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden.
 Läuft komplett im Browser, Spielstände liegen im localStorage
@@ -24,7 +25,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/germany.ts` – Ligen, Vereine und Bezirke (Stand 2025/26)
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Auf-/Abstieg, Jobangebote,
-  Transfers, Finanzen, Saisonwechsel, Speicherformat
+  U19 und Jugendliga, Scouting, Transfers, Finanzen, Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)
 - `pwa/sw-template.js` – Vorlage für den Service Worker; `vite.config.ts`

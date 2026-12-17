@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { PosBadge } from '../components/PlayerBits'
@@ -7,6 +8,8 @@ import { leagueById, leagueOf } from '../engine/query'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { describeCupResult } from '../engine/cup'
+import { MAX_SQUAD } from '../engine/transfers'
+import { leavingYouth } from '../engine/youth'
 import { bezirkById } from '../engine/world'
 import { useGame } from '../store/game'
 import type { GameState, PlayoffResult } from '../types'
@@ -109,6 +112,8 @@ export function SeasonEnd() {
         </Card>
       ) : null}
 
+      {!game.gameOver && !switched && <YouthLeaving game={game} />}
+
       {!game.gameOver && (
         <Button onClick={newSeason} className="min-h-12 text-lg">
           {switched ? `Mit ${teamById(game, game.userTeamId).shortName} in die neue Saison` : 'Neue Saison starten'}
@@ -138,6 +143,39 @@ export function SeasonEnd() {
         </Button>
       )}
     </div>
+  )
+}
+
+/** U19-Spieler, die zu alt werden: jetzt hochziehen oder sie gehen */
+function YouthLeaving({ game }: { game: GameState }) {
+  const promote = useGame((s) => s.promote)
+  const [msg, setMsg] = useState<string | null>(null)
+  const leaving = leavingYouth(game)
+  if (leaving.length === 0 && !msg) return null
+  const full = squadOf(game, game.userTeamId).length >= MAX_SQUAD
+  return (
+    <Card className="grid gap-3">
+      <Title>U19: Letzte Chance</Title>
+      <p className="text-sm text-mut">Diese Spieler sind zu alt für die U19. Wer nicht in den Kader rückt, verlässt den Verein.</p>
+      <ul className="grid gap-2">
+        {leaving.map((p) => (
+          <li key={p.id} className="flex items-center gap-2 rounded-xl bg-panel2 p-3">
+            <PosBadge pos={p.position} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{playerName(p)}</span>
+              <span className="block text-xs text-mut num">
+                {p.age} J. · Stärke {p.strength} · Potenzial {p.potential}
+              </span>
+            </span>
+            <Button disabled={full} onClick={() => setMsg(promote(p.id).message)}>
+              Hochziehen
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {full && <p className="text-sm text-loss">Der Kader ist voll ({MAX_SQUAD} Spieler).</p>}
+      {msg && <p className="text-sm text-win" role="status">{msg}</p>}
+    </Card>
   )
 }
 

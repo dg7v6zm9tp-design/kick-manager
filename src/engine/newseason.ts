@@ -10,6 +10,7 @@ import { applyTransition } from './promotion'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
+import { renewYouthScout, setupYouth } from './youth'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
@@ -159,7 +160,7 @@ export function startNewSeason(prev: GameState): GameState {
   }
 
   // 6. Verträge: 0 = lief mit dieser Saison aus
-  const squadTeams = state.teams.filter((t) => withSquad.has(t.id))
+  const squadTeams = state.teams.filter((t) => withSquad.has(t.id) && !t.youthOf)
   for (const team of squadTeams) {
     const squad = squadOf(state, team.id)
     const median = [...squad].map((p) => p.strength).sort((a, b) => a - b)[Math.floor(squad.length / 2)] ?? 0
@@ -183,8 +184,10 @@ export function startNewSeason(prev: GameState): GameState {
     }
   }
 
-  // 7. Nachwuchs: jeder Verein mit Kader bekommt 1–2 Talente (soweit Platz ist)
+  // 7. Nachwuchs: jeder KI-Verein mit Kader bekommt 1–2 Talente (soweit Platz ist);
+  //    der eigene Verein holt seine Talente selbst aus der U19
   for (const team of squadTeams) {
+    if (team.id === userId) continue
     const n = rng.int(1, 2)
     for (let i = 0; i < n; i++) {
       const squad = squadOf(state, team.id)
@@ -291,6 +294,8 @@ export function startNewSeason(prev: GameState): GameState {
   state.season.objective = objectiveFor(state, userId)
   rememberCupWinners(state)
   createCups(state, rng)
+  const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
+  const scoutNews = renewYouthScout(state)
   state.seasonEnded = false
   state.transition = null
   state.jobOffers = []
@@ -306,6 +311,8 @@ export function startNewSeason(prev: GameState): GameState {
   for (const n of userNews) push(n.text, n.kind)
   const draw = cupDrawNews(state)
   if (draw) push(draw, 'info')
+  for (const text of youthNews) push(text, 'info')
+  if (scoutNews) push(scoutNews, 'vorstand')
 
   state.rngState = rng.getState()
   generateIncomingOffers(state)

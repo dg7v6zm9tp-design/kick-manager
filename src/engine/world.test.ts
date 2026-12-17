@@ -6,6 +6,7 @@ import { userLeague } from './query'
 import { createRng } from './rng'
 import { makeCareer } from './testkit'
 import { createWorld, leagueNames, LEVELS, levelDef, newAmateurTeam, POOL_BAYERN, POOL_EXTERN, senior, teamRating } from './world'
+import { youthIdOf } from './youth'
 
 describe('Ligensystem', () => {
   it('reicht von der Bundesliga bis zur A-Klasse mit den richtigen Größen', () => {
@@ -82,9 +83,10 @@ describe('Detailgrad', () => {
     const g = makeCareer(5, 7)
     const own = new Set(userLeague(g).teamIds)
     for (const id of own) expect(Object.values(g.players).filter((p) => p.teamId === id).length).toBe(22)
-    for (const p of Object.values(g.players)) if (p.teamId) expect(own.has(p.teamId)).toBe(true)
+    // außerhalb der eigenen Liga hat nur die eigene U19 Spieler
+    for (const p of Object.values(g.players)) if (p.teamId) expect(own.has(p.teamId) || p.teamId === youthIdOf(g.userTeamId)).toBe(true)
     // andere Vereine haben eine Stärke ohne Kader
-    const other = g.teams.find((t) => !own.has(t.id))!
+    const other = g.teams.find((t) => !own.has(t.id) && !t.youthOf)!
     expect(teamRating(g, other.id)).toBe(other.rating)
   })
 

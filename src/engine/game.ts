@@ -4,6 +4,7 @@ import type { GameState, League, Team } from '../types'
 import { createIdSource } from './generator'
 import { createRng } from './rng'
 import { createCups, cupDrawNews } from './cup'
+import { setupYouth } from './youth'
 import { objectiveFor } from './season'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
@@ -71,6 +72,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   syncDetail(state, rng, ids)
   state.season.objective = objectiveFor(state, userTeamId)
   createCups(state, rng)
+  setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   state.rngState = rng.getState()
   const user = state.teams.find((t) => t.id === userTeamId)!
   const league = state.leagues.find((l) => l.id === user.leagueId)!

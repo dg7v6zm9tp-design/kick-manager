@@ -8,6 +8,8 @@ import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '..
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
 import { startNewSeason } from '../engine/newseason'
 import { parseSave, SaveError } from '../engine/save'
+import { startScouting } from '../engine/scouting'
+import { promoteYouth, releaseYouth, setYouthScout } from '../engine/youth'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import {
   acceptCounter,
@@ -42,8 +44,9 @@ export type Screen =
   | 'finanzen'
   | 'saisonende'
   | 'menue'
+  | 'jugend'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal'
 
@@ -126,6 +129,11 @@ export interface GameStore {
   answerOffer: (offerId: string, accept: boolean) => TransferFeedback
   offerPlayer: (playerId: string) => TransferFeedback
   extend: (playerId: string, years: number) => TransferFeedback
+  // Nachwuchs und Scouting
+  promote: (playerId: string) => TransferFeedback
+  releaseYouthPlayer: (playerId: string) => TransferFeedback
+  setYouthScouting: (level: number) => TransferFeedback
+  scout: (playerId: string) => TransferFeedback
 }
 
 /** Ändert den eigenen Verein unveränderlich */
@@ -349,6 +357,10 @@ export const useGame = create<GameStore>((set, get) => ({
   answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
+  promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
+  releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
+  setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
+  scout: (playerId) => applyTransfer(set, get, (g) => startScouting(g, playerId)),
 }))
 
 // Automatisch speichern, sobald sich der Spielstand ändert (u. a. nach jedem Spieltag).

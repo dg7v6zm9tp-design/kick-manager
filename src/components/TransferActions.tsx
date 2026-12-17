@@ -15,7 +15,7 @@ import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { Button } from './ui'
 
-function Feedback({ fb }: { fb: TransferFeedback | null }) {
+export function Feedback({ fb }: { fb: TransferFeedback | null }) {
   if (!fb) return null
   const color = fb.outcome === 'angenommen' ? 'bg-win/15 text-win' : fb.outcome === 'gegenangebot' ? 'bg-draw/15 text-draw' : 'bg-loss/15 text-loss'
   return (

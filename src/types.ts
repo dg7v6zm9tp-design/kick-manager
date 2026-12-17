@@ -24,7 +24,7 @@ export interface Player {
   strength: number
   /** Höchststärke, die der Spieler erreichen kann */
   potential: number
-  /** Alter 17–36 */
+  /** Alter 15–36 (unter 17 nur in der U19) */
   age: number
   /** Form 1–10 */
   form: number
@@ -102,7 +102,7 @@ export interface Team {
 /** Eine Liga mit Spielplan. Nur die Liga des eigenen Vereins wird mit Spielern simuliert. */
 export interface League {
   id: string
-  /** 1 = Bundesliga … 10 = A-Klasse; 0 = Jugendliga */
+  /** 1 = Bundesliga … 10 = A-Klasse; Jugendliga: Stufe des eigenen Vereins */
   level: number
   name: string
   short: string
@@ -222,6 +222,8 @@ export type LedgerKind =
   | 'ablöse-aus'
   | 'handgeld'
   | 'pokal'
+  | 'jugend'
+  | 'scouting'
 
 export interface LedgerEntry {
   season: number
@@ -347,6 +349,8 @@ export interface ScoutReport {
   /** fertig, sobald so viele Spieltage gespielt sind */
   readyAt: number
   season: number
+  /** Meldung wurde schon verschickt */
+  delivered?: boolean
 }
 
 export interface GameState {

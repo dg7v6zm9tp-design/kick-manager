@@ -70,11 +70,19 @@ export function Sheet({ title, onClose, children }: { title: ReactNode; onClose:
 }
 
 /** Stärke mit Potenzial als Balken */
-export function StrengthBar({ strength, potential }: { strength: number; potential: number }) {
+export function StrengthBar({ strength, potential, range }: { strength: number; potential: number; range?: [number, number] }) {
+  const [lo, hi] = range ?? [potential, potential]
+  const label = range && lo !== hi ? `Stärke ${strength}, Potenzial geschätzt ${lo} bis ${hi}` : `Stärke ${strength}, Potenzial ${potential}`
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-line" aria-label={`Stärke ${strength}, Potenzial ${potential}`}>
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-line" aria-label={label}>
       <div className="relative h-full">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-club/35" style={{ width: `${potential}%` }} />
+        {lo !== hi && (
+          <div
+            className="absolute inset-y-0 rounded-full bg-[repeating-linear-gradient(90deg,var(--club)_0_3px,transparent_3px_6px)] opacity-40"
+            style={{ left: `${lo}%`, width: `${hi - lo}%` }}
+          />
+        )}
+        <div className="absolute inset-y-0 left-0 rounded-full bg-club/35" style={{ width: `${lo}%` }} />
         <div className="absolute inset-y-0 left-0 rounded-full bg-club" style={{ width: `${strength}%` }} />
       </div>
     </div>
