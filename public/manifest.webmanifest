@@ -1,7 +1,7 @@
 {
   "name": "Kick Manager",
   "short_name": "Kick Manager",
-  "description": "Fußballmanager im Browser mit fiktiven Vereinen: Aufstellung, Taktik, Transfers und Live-Ticker.",
+  "description": "Fußballmanager im Browser vom Amateurfußball bis zur Bundesliga: Aufstellung, Taktik, Transfers, Pokal, U19 und Live-Ticker.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
