@@ -2,8 +2,9 @@
 import { create } from 'zustand'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
-import { playMatchday, squadOf } from '../engine/season'
-import type { Formation, GameState, Pressing, PlayStyle, Team } from '../types'
+import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
+import { createMatchdayStates, playMatchday, squadOf } from '../engine/season'
+import type { Formation, GameState, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
 
 export type Screen =
   | 'start'
@@ -21,6 +22,21 @@ export type Screen =
 export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen'
+
+export type Speed = 1 | 2 | 5
+
+/** Laufender Spieltag im Live-Modus */
+export interface LiveState {
+  states: Record<string, MatchState>
+  /** Reihenfolge der Spiele des Spieltags */
+  order: string[]
+  userMatchId: string
+  userSide: Side
+  speed: Speed
+  paused: boolean
+  halftimeShown: boolean
+  done: boolean
+}
 
 export interface GameStore {
   game: GameState | null
@@ -45,6 +61,16 @@ export interface GameStore {
   bestEleven: () => void
   putOnSlot: (slot: number, playerId: string) => void
   swap: (a: number, b: number) => void
+  // Live-Spiel
+  live: LiveState | null
+  startLive: () => void
+  liveTick: () => void
+  setSpeed: (s: Speed) => void
+  setPaused: (p: boolean) => void
+  finishLive: () => void
+  liveSubstitute: (outId: string, inId: string) => boolean
+  liveTactics: (t: Tactics) => void
+  closeLive: () => void
 }
 
 /** Ändert den eigenen Verein unveränderlich */
@@ -95,6 +121,86 @@ export const useGame = create<GameStore>((set, get) => ({
   putOnSlot: (slot, playerId) =>
     get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: assignSlot(t.lineup, slot, playerId) }))),
   swap: (a, b) => get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: swapSlots(t.lineup, a, b) }))),
+
+  live: null,
+  startLive: () => {
+    const game = get().game
+    if (!game || game.seasonEnded || game.gameOver) return
+    if (get().live) return set({ screen: 'spiel' })
+    const repaired = repairUserLineup(game)
+    const { states, userMatchId } = createMatchdayStates(repaired)
+    if (!userMatchId) return
+    const md = repaired.season.matchdays[repaired.season.played]
+    const um = md.find((m) => m.id === userMatchId)!
+    set({
+      game: repaired,
+      screen: 'spiel',
+      live: {
+        states,
+        order: md.map((m) => m.id),
+        userMatchId,
+        userSide: um.homeId === repaired.userTeamId ? 'home' : 'away',
+        speed: 1,
+        paused: false,
+        halftimeShown: false,
+        done: false,
+      },
+    })
+  },
+  liveTick: () => {
+    const live = get().live
+    if (!live || live.paused || live.done) return
+    const states: Record<string, MatchState> = {}
+    for (const [id, st] of Object.entries(live.states)) states[id] = st.finished ? st : stepMinute(st)
+    const user = states[live.userMatchId]
+    const done = Object.values(states).every((st) => st.finished)
+    const halftime = !live.halftimeShown && user.minute >= 45
+    set({ live: { ...live, states, done, paused: done || halftime, halftimeShown: live.halftimeShown || halftime } })
+  },
+  setSpeed: (speed) => {
+    const live = get().live
+    if (live) set({ live: { ...live, speed, paused: live.done } })
+  },
+  setPaused: (paused) => {
+    const live = get().live
+    if (live && !live.done) set({ live: { ...live, paused } })
+  },
+  finishLive: () => {
+    const live = get().live
+    if (!live) return
+    const states: Record<string, MatchState> = {}
+    for (const [id, st] of Object.entries(live.states)) {
+      const copy = structuredClone(st)
+      // Co-Trainer übernimmt die restlichen Wechsel
+      copy.home.autoSubs = true
+      copy.away.autoSubs = true
+      states[id] = runToEnd(copy)
+    }
+    set({ live: { ...live, states, done: true, paused: true, halftimeShown: true } })
+  },
+  liveSubstitute: (outId, inId) => {
+    const live = get().live
+    if (!live) return false
+    const st = structuredClone(live.states[live.userMatchId])
+    const ok = substitute(st, live.userSide, outId, inId)
+    if (ok) set({ live: { ...live, states: { ...live.states, [live.userMatchId]: st } } })
+    return ok
+  },
+  liveTactics: (tactics) => {
+    const live = get().live
+    if (!live) return
+    const st = structuredClone(live.states[live.userMatchId])
+    changeTactics(st, live.userSide, tactics)
+    set({ live: { ...live, states: { ...live.states, [live.userMatchId]: st } } })
+  },
+  closeLive: () => {
+    const { live, game } = get()
+    if (!live || !game) return
+    if (!live.done) get().finishLive()
+    const finished = get().live!.states
+    const next = playMatchday(game, finished)
+    set({ game: next, live: null, screen: next.seasonEnded ? 'saisonende' : 'uebersicht' })
+  },
 }))
 
 /** Aufstellung vor dem Spiel bereinigen (Verletzte/Gesperrte raus) */

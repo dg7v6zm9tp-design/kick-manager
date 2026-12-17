@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pitch } from '../components/Pitch'
 import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
-import { Button, Card, Title } from '../components/ui'
+import { Button, Card, Segmented, Title } from '../components/ui'
 import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import { chooseBench, effectiveStrength, isAvailable, lineupIssues, positionFit } from '../engine/lineup'
 import { profileOf } from '../engine/match'
@@ -12,27 +12,6 @@ import { sortPlayers } from './Squad'
 
 const STYLES: PlayStyle[] = ['defensiv', 'ausgewogen', 'offensiv']
 const PRESSINGS: Pressing[] = ['niedrig', 'mittel', 'hoch']
-
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void }) {
-  return (
-    <div>
-      <div className="mb-1 text-xs text-mut">{label}</div>
-      <div className="flex gap-1 rounded-xl bg-panel2 p-1" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={o}
-            role="radio"
-            aria-checked={value === o}
-            onClick={() => onChange(o)}
-            className={`min-h-10 flex-1 rounded-lg px-1 text-[13px] font-semibold capitalize sm:text-sm ${value === o ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
-          >
-            {o}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 export function Tactics() {
   const game = useGame((s) => s.game)!

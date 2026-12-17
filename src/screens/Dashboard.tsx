@@ -10,6 +10,8 @@ export function Dashboard() {
   const game = useGame((s) => s.game)!
   const go = useGame((s) => s.go)
   const playNextInstant = useGame((s) => s.playNextInstant)
+  const startLive = useGame((s) => s.startLive)
+  const live = useGame((s) => s.live)
   const team = teamById(game, game.userTeamId)
   const table = computeTable(game)
   const place = table.findIndex((r) => r.teamId === team.id) + 1
@@ -116,9 +118,14 @@ export function Dashboard() {
             {game.season.played > 0 ? `Gegner steht auf Platz ${oppPlace}` : 'Erster Spieltag der Saison'}
           </div>
           <div className="mt-4 grid gap-2">
-            <Button variant="light" onClick={playNextInstant} className="min-h-12 text-lg">
-              Spieltag spielen
+            <Button variant="light" onClick={startLive} className="min-h-12 text-lg">
+              {live ? 'Zurück zum Spiel' : 'Spiel live verfolgen'}
             </Button>
+            {!live && (
+              <button onClick={playNextInstant} className="min-h-11 text-sm font-semibold text-white/85 underline-offset-4 hover:underline">
+                Nur Ergebnis – sofort simulieren
+              </button>
+            )}
           </div>
         </div>
       </section>

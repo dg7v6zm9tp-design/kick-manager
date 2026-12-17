@@ -1,0 +1,58 @@
+// Erzeugt abwechslungsreiche Tickertexte aus Match-Ereignissen.
+import { ASSIST_SUFFIX, COMMENTARY } from '../data/commentary'
+import type { MatchEvent, MatchEventType } from '../types'
+import { createRng, hashSeed } from './rng'
+
+export interface TickerContext {
+  home: string
+  away: string
+  stadium: string
+  matchday: number
+  /** Anzeigename eines Spielers */
+  name: (id: string | undefined) => string
+}
+
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '')
+}
+
+/**
+ * Tickertexte für alle Ereignisse. Deterministisch (gleiche Eingabe, gleiche
+ * Texte) und ohne Wiederholung, solange es unbenutzte Varianten gibt.
+ */
+export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: number | string): string[] {
+  const rng = createRng(typeof seed === 'string' ? hashSeed(seed) : seed)
+  const used = new Map<MatchEventType | 'assist', number[]>()
+
+  const choose = (key: MatchEventType | 'assist', options: string[]): string => {
+    const history = used.get(key) ?? []
+    const fresh = options.map((_, i) => i).filter((i) => !history.includes(i))
+    const pool = fresh.length > 0 ? fresh : options.map((_, i) => i).filter((i) => i !== history[history.length - 1])
+    const i = rng.pick(pool)
+    const next = fresh.length > 0 ? [...history, i] : [i]
+    used.set(key, next)
+    return options[i]
+  }
+
+  return events.map((e) => {
+    const team = e.side === 'home' ? ctx.home : e.side === 'away' ? ctx.away : ''
+    const opponent = e.side === 'home' ? ctx.away : e.side === 'away' ? ctx.home : ''
+    const values: Record<string, string> = {
+      spieler: ctx.name(e.playerId),
+      team,
+      gegner: opponent,
+      vorlage: ctx.name(e.assistId),
+      torwart: e.type === 'save' && e.assistId ? ctx.name(e.assistId) : 'der Torwart',
+      rein: ctx.name(e.inId),
+      raus: ctx.name(e.playerId),
+      stand: `${e.score[0]}:${e.score[1]}`,
+      heim: ctx.home,
+      gast: ctx.away,
+      stadion: ctx.stadium,
+      spieltag: String(ctx.matchday),
+    }
+    let text = fill(choose(e.type, COMMENTARY[e.type]), values)
+    if (e.type === 'goal' && e.assistId) text += ' ' + fill(choose('assist', ASSIST_SUFFIX), values)
+    return text
+  })
+}

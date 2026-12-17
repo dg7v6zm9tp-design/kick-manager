@@ -5,6 +5,7 @@ import { Card, Title } from './components/ui'
 import { ClubSelect } from './screens/ClubSelect'
 import { Dashboard } from './screens/Dashboard'
 import { League } from './screens/League'
+import { LiveMatch } from './screens/LiveMatch'
 import { SeasonEnd } from './screens/SeasonEnd'
 import { Squad } from './screens/Squad'
 import { StartScreen } from './screens/StartScreen'
@@ -22,6 +23,7 @@ export default function App() {
   const screen = useGame((s) => s.screen)
   const game = useGame((s) => s.game)
   const setup = useGame((s) => s.setup)
+  const live = useGame((s) => s.live)
   const go = useGame((s) => s.go)
 
   // Bildschirm <-> URL-Hash, damit "Zurück" auf dem Handy funktioniert
@@ -54,19 +56,21 @@ export default function App() {
   let effective: Screen = screen
   if (NEEDS_GAME.includes(screen) && !game) effective = 'start'
   if (screen === 'auswahl' && !setup) effective = game ? 'uebersicht' : 'start'
+  if (effective === 'spiel' && !live) effective = 'uebersicht'
 
   return (
     <div style={style} className="min-h-full">
       {effective === 'start' && <StartScreen />}
       {effective === 'auswahl' && <ClubSelect />}
-      {NEEDS_GAME.includes(effective) && (
+      {effective === 'spiel' && <LiveMatch />}
+      {NEEDS_GAME.includes(effective) && effective !== 'spiel' && (
         <Layout>
           {effective === 'uebersicht' && <Dashboard />}
           {effective === 'liga' && <League />}
           {effective === 'saisonende' && <SeasonEnd />}
           {effective === 'kader' && <Squad />}
           {effective === 'taktik' && <Tactics />}
-          {['spiel', 'markt', 'finanzen', 'menue'].includes(effective) && (
+          {['markt', 'finanzen', 'menue'].includes(effective) && (
             <Card>
               <Title>Kommt bald</Title>
               <p className="text-mut">Dieser Bereich folgt in einer der nächsten Etappen.</p>
