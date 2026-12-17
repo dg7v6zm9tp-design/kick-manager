@@ -1,42 +1,75 @@
-import { useMemo } from 'react'
-import { Crest } from './components/Crest'
-import { createIdSource, generateLeague } from './engine/generator'
-import { createRng } from './engine/rng'
-import { formatMoney } from './engine/value'
+import { useEffect, type CSSProperties } from 'react'
+import { accentOf, inkOn } from './components/color'
+import { Layout } from './components/Layout'
+import { Card, Title } from './components/ui'
+import { ClubSelect } from './screens/ClubSelect'
+import { Dashboard } from './screens/Dashboard'
+import { League } from './screens/League'
+import { SeasonEnd } from './screens/SeasonEnd'
+import { StartScreen } from './screens/StartScreen'
+import { SCREENS, useGame, type Screen } from './store/game'
+
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue']
+
+function readHash(): Screen | null {
+  const h = location.hash.replace('#', '') as Screen
+  return SCREENS.includes(h) ? h : null
+}
 
 export default function App() {
-  const league = useMemo(() => generateLeague(createRng(2026), createIdSource()), [])
-  const rows = league.teams
-    .map((t) => {
-      const squad = Object.values(league.players).filter((p) => p.teamId === t.id)
-      const xi = t.lineup.map((id) => league.players[id!])
-      const strength = Math.round(xi.reduce((s, p) => s + p.strength, 0) / xi.length)
-      const value = squad.reduce((s, p) => s + p.marketValue, 0)
-      return { t, strength, value, size: squad.length }
-    })
-    .sort((a, b) => b.strength - a.strength)
+  const screen = useGame((s) => s.screen)
+  const game = useGame((s) => s.game)
+  const setup = useGame((s) => s.setup)
+  const go = useGame((s) => s.go)
+
+  // Bildschirm <-> URL-Hash, damit "Zurück" auf dem Handy funktioniert
+  useEffect(() => {
+    const initial = readHash()
+    if (initial) go(initial)
+    const onHash = () => {
+      const h = readHash()
+      if (h && h !== useGame.getState().screen) go(h)
+    }
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [go])
+
+  useEffect(() => {
+    if (location.hash.replace('#', '') !== screen) {
+      try {
+        history.pushState(null, '', `#${screen}`)
+      } catch {
+        location.hash = screen
+      }
+    }
+    window.scrollTo(0, 0)
+  }, [screen])
+
+  const team = game?.teams.find((t) => t.id === game.userTeamId)
+  const accent = team ? accentOf(team) : '#e7c63f'
+  const style = { '--club': accent, '--club-ink': inkOn(accent) } as CSSProperties
+
+  let effective: Screen = screen
+  if (NEEDS_GAME.includes(screen) && !game) effective = 'start'
+  if (screen === 'auswahl' && !setup) effective = game ? 'uebersicht' : 'start'
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="font-display text-5xl font-bold tracking-tight">Kick Manager</h1>
-      <p className="mt-2 text-mut">Generierte Liga (Seed 2026) – zur Prüfung aller Teams.</p>
-      <ul className="mt-6 divide-y divide-line rounded-2xl bg-panel">
-        {rows.map(({ t, strength, value, size }) => (
-          <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-            <Crest team={t} size={40} />
-            <div className="flex-1">
-              <div className="font-semibold">{t.name}</div>
-              <div className="text-sm text-mut">
-                {t.tactics.formation} · {size} Spieler · {t.stadium.name}
-              </div>
-            </div>
-            <div className="text-right num">
-              <div className="font-display text-2xl font-bold">{strength}</div>
-              <div className="text-xs text-mut">{formatMoney(value)}</div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <div style={style} className="min-h-full">
+      {effective === 'start' && <StartScreen />}
+      {effective === 'auswahl' && <ClubSelect />}
+      {NEEDS_GAME.includes(effective) && (
+        <Layout>
+          {effective === 'uebersicht' && <Dashboard />}
+          {effective === 'liga' && <League />}
+          {effective === 'saisonende' && <SeasonEnd />}
+          {['kader', 'taktik', 'spiel', 'markt', 'finanzen', 'menue'].includes(effective) && (
+            <Card>
+              <Title>Kommt bald</Title>
+              <p className="text-mut">Dieser Bereich folgt in einer der nächsten Etappen.</p>
+            </Card>
+          )}
+        </Layout>
+      )}
+    </div>
   )
 }

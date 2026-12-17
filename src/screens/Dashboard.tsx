@@ -1,0 +1,127 @@
+import { Crest } from '../components/Crest'
+import { LeagueTable } from '../components/LeagueTable'
+import { MatchLine } from '../components/MatchLine'
+import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
+import { computeTable, nextMatchFor, outcomeFor, playedMatchesOf, teamById } from '../engine/season'
+import { formatMoney } from '../engine/value'
+import { useGame } from '../store/game'
+
+export function Dashboard() {
+  const game = useGame((s) => s.game)!
+  const go = useGame((s) => s.go)
+  const playNextInstant = useGame((s) => s.playNextInstant)
+  const team = teamById(game, game.userTeamId)
+  const table = computeTable(game)
+  const place = table.findIndex((r) => r.teamId === team.id) + 1
+  const row = table[place - 1]
+  const next = nextMatchFor(game, team.id)
+  const last = playedMatchesOf(game, team.id).slice(-5).reverse()
+  const guide = last.map((m) => outcomeFor(m, team.id)!).reverse()
+
+  // Tabellenausschnitt um den eigenen Platz
+  const start = Math.max(0, Math.min(place - 3, table.length - 5))
+  const slice = table.slice(start, start + 5)
+
+  return (
+    <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-4">
+        {next ? (
+          <NextMatch />
+        ) : (
+          <Card>
+            <Title>Saison beendet</Title>
+            <p className="mt-1 text-mut">Alle 18 Spieltage sind gespielt.</p>
+            <Button className="mt-3" onClick={() => go('saisonende')}>
+              Zum Saisonabschluss
+            </Button>
+          </Card>
+        )}
+
+        <Card className="grid grid-cols-3 gap-3">
+          <Stat label="Tabellenplatz" value={row.played > 0 ? `${place}.` : '–'} sub={`${row.points} Punkte`} />
+          <Stat label="Saisonziel" value={`${game.season.objective.targetPlace}.`} sub={game.season.objective.label} />
+          <Stat label="Kontostand" value={<span className="text-2xl">{formatMoney(team.balance)}</span>} sub={`Vorstand ${game.boardConfidence} %`} />
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between gap-2">
+            <Title>Letzte Spiele</Title>
+            {guide.length > 0 && <FormGuide guide={guide} />}
+          </div>
+          {last.length === 0 ? (
+            <p className="mt-2 text-mut">Noch kein Spiel absolviert.</p>
+          ) : (
+            <div className="mt-2 grid gap-1">
+              {last.map((m) => (
+                <MatchLine key={m.id} game={game} match={m} />
+              ))}
+            </div>
+          )}
+        </Card>
+
+      </div>
+
+      <div className="grid content-start gap-4">
+        <Card>
+          <div className="flex items-center justify-between">
+            <Title>Tabelle</Title>
+            <button className="min-h-11 px-2 text-sm font-semibold text-club" onClick={() => go('liga')}>
+              Alle
+            </button>
+          </div>
+          <LeagueTable game={game} rows={slice} compact />
+        </Card>
+        <Card>
+          <Title>Nachrichten</Title>
+          <ul className="mt-2 grid gap-2 text-sm">
+            {game.news
+              .slice(-6)
+              .reverse()
+              .map((n) => (
+                <li key={n.id} className="rounded-xl bg-panel2 px-3 py-2">
+                  <div className="text-xs text-mut">{n.matchday === 0 ? 'Saisonstart' : `Spieltag ${n.matchday}`}</div>
+                  {n.text}
+                </li>
+              ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  )
+
+  function NextMatch() {
+    const m = next!
+    const home = teamById(game, m.homeId)
+    const away = teamById(game, m.awayId)
+    const opp = m.homeId === team.id ? away : home
+    const oppPlace = table.findIndex((r) => r.teamId === opp.id) + 1
+    return (
+      <section className="overflow-hidden rounded-2xl bg-grass-dark">
+        <div className="bg-[repeating-linear-gradient(90deg,rgba(255,255,255,.05)_0_40px,transparent_40px_80px)] p-4">
+          <div className="text-sm font-semibold text-white/80">
+            Spieltag {m.matchday} · {m.homeId === team.id ? 'Heimspiel' : 'Auswärtsspiel'} · {home.stadium.name}
+          </div>
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-white">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Crest team={home} size={64} />
+              <span className="font-display text-xl font-bold leading-tight">{home.name}</span>
+            </div>
+            <span className="font-display text-3xl font-bold text-white/70">vs</span>
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Crest team={away} size={64} />
+              <span className="font-display text-xl font-bold leading-tight">{away.name}</span>
+            </div>
+          </div>
+          <div className="mt-3 text-center text-sm text-white/80">
+            {game.season.played > 0 ? `Gegner steht auf Platz ${oppPlace}` : 'Erster Spieltag der Saison'}
+          </div>
+          <div className="mt-4 grid gap-2">
+            <Button variant="light" onClick={playNextInstant} className="min-h-12 text-lg">
+              Spieltag spielen
+            </Button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+}
