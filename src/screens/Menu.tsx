@@ -60,7 +60,7 @@ export function Menu() {
           {!game.gameOver && (
             <>
               <Button variant="ghost" onClick={() => go('verein')}>
-                Stadion &amp; Sponsor
+                Stadion, Sponsor &amp; Trainerstab
               </Button>
               <Button variant="ghost" onClick={() => go('finanzen')}>
                 Finanzen

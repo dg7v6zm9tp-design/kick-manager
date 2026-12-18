@@ -13,6 +13,7 @@ import { startScouting } from '../engine/scouting'
 import { promoteYouth, releaseYouth, setYouthScout } from '../engine/youth'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
+import { setStaff } from '../engine/staff'
 import {
   acceptContractCounter,
   acceptCounter,
@@ -24,7 +25,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, Tactics, Team, TrainingFocus } from '../types'
+import type { Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -145,6 +146,7 @@ export interface GameStore {
   offerContract: (playerId: string, salary: number, years: number) => TransferFeedback
   takeContractCounter: (playerId: string) => TransferFeedback
   answerPress: (questionId: string, answer: number) => string
+  hireStaff: (role: StaffRole, level: number) => TransferFeedback
   // Nachwuchs und Scouting
   promote: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
@@ -389,6 +391,7 @@ export const useGame = create<GameStore>((set, get) => ({
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
   offerContract: (playerId, salary, years) => applyTransfer(set, get, (g) => offerContract(g, playerId, salary, years)),
   takeContractCounter: (playerId) => applyTransfer(set, get, (g) => acceptContractCounter(g, playerId)),
+  hireStaff: (role, level) => applyTransfer(set, get, (g) => setStaff(g, role, level)),
   answerPress: (questionId, answer) => {
     const game = get().game
     if (!game) return ''

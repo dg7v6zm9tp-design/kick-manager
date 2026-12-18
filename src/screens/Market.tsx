@@ -3,6 +3,7 @@ import { Crest } from '../components/Crest'
 import { PosBadge, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { BuyActions } from '../components/TransferActions'
+import { TransferTicker } from '../components/TransferTicker'
 import { Button, Card, Empty, Stat, Tabs } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { payroll } from '../engine/finance'
@@ -21,7 +22,7 @@ export function Market() {
   const game = useGame((s) => s.game)!
   const go = useGame((s) => s.go)
   const answerOffer = useGame((s) => s.answerOffer)
-  const [tab, setTab] = useState<'suche' | 'angebote'>('suche')
+  const [tab, setTab] = useState<'suche' | 'angebote' | 'ticker'>('suche')
   const [pos, setPos] = useState<Position | 'Alle'>('Alle')
   const [maxPrice, setMaxPrice] = useState(0)
   const [minStrength, setMinStrength] = useState(0)
@@ -66,11 +67,13 @@ export function Market() {
       </Card>
 
       <Tabs
+        fit
         value={tab}
         onChange={setTab}
         options={[
-          { id: 'suche', label: 'Spielersuche' },
+          { id: 'suche', label: 'Suche' },
           { id: 'angebote', label: `Angebote${openOffers.length ? ` (${openOffers.length})` : ''}` },
+          { id: 'ticker', label: 'Ticker' },
         ]}
       />
 
@@ -200,6 +203,8 @@ export function Market() {
           )}
         </Card>
       )}
+
+      {tab === 'ticker' && <TransferTicker game={game} />}
 
       {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={<BuyActions game={game} player={open} />} />}
     </div>

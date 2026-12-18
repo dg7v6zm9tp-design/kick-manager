@@ -291,6 +291,7 @@ export type LedgerKind =
   | 'scouting'
   | 'stadion'
   | 'strafe'
+  | 'personal'
 
 export interface LedgerEntry {
   season: number
@@ -549,6 +550,46 @@ export interface ContractTalk {
   closed?: boolean
 }
 
+export type StaffRole = 'co' | 'torwart' | 'physio' | 'scout'
+
+/** Mitarbeiter im Trainerstab (Stufe 1–3) */
+export interface StaffMember {
+  name: string
+  level: number
+}
+
+/** Eintrag im Transferticker */
+export interface TransferRecord {
+  id: string
+  season: number
+  /** gespielte Spieltage der eigenen Liga beim Wechsel (0 = Sommerpause) */
+  matchday: number
+  player: string
+  position: Position
+  age: number
+  strength: number
+  /** null = vereinslos */
+  fromId: string | null
+  toId: string
+  fee: number
+  /** Topwechsel aus anderen Ligen (Spieler ohne Datensatz) */
+  flavor?: boolean
+}
+
+/** Gerücht vor einem Transferfenster */
+export interface TransferRumor {
+  id: string
+  season: number
+  matchday: number
+  /** Spieler mit Datensatz (fehlt bei Topwechsel-Gerüchten) */
+  playerId?: string
+  player: string
+  position: Position
+  fromId: string
+  toId: string
+  status: 'offen' | 'wahr' | 'geplatzt'
+}
+
 export interface GameState {
   version: number
   /** Start-Seed der Karriere */
@@ -609,4 +650,10 @@ export interface GameState {
   promises: PressPromise[]
   /** Vertragsgespräche der laufenden Saison */
   contractTalks: ContractTalk[]
+  /** Trainerstab des eigenen Vereins */
+  staff: Partial<Record<StaffRole, StaffMember>>
+  /** Transferticker (laufende und letzte Saison) */
+  transferLog: TransferRecord[]
+  /** Gerüchte vor den Transferfenstern */
+  rumors: TransferRumor[]
 }

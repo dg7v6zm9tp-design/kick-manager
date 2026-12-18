@@ -20,6 +20,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   scouting: 'Scout-Berichte',
   stadion: 'Stadionausbau',
   strafe: 'Strafen',
+  personal: 'Mitarbeiter',
 }
 
 export function payroll(state: Pick<GameState, 'players'>, teamId: string): number {

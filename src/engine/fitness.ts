@@ -5,6 +5,7 @@
 import type { GameState, Player } from '../types'
 import type { MatchState } from './match'
 import { squadOf, teamById, userLeague } from './query'
+import { physioRecovery, staffLevel } from './staff'
 import { TRAINING } from './training'
 
 /** Ab hier gilt ein Spieler als müde */
@@ -37,7 +38,7 @@ export function recoverPlayer(p: Player, share: number): void {
 /** Erholung aller Spieler der eigenen Liga; der eigene Verein mit dem Faktor seines Trainings */
 export function recoverLeague(state: GameState, share: number): void {
   const ids = new Set(userLeague(state).teamIds)
-  const own = state.gameOver ? share : share * TRAINING[state.training].recovery
+  const own = state.gameOver ? share : share * TRAINING[state.training].recovery * physioRecovery(staffLevel(state, 'physio'))
   for (const p of Object.values(state.players)) {
     if (p.teamId === null || !ids.has(p.teamId)) continue
     recoverPlayer(p, p.teamId === state.userTeamId ? own : share)

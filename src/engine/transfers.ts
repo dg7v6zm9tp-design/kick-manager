@@ -1,5 +1,5 @@
 // Transfermarkt: Kaufen, Verkaufen, Gegenangebote, KI-Angebote, Transferfenster.
-import type { ContractTalk, GameState, IncomingOffer, Player } from '../types'
+import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } from '../types'
 import { aiLineup } from './ai'
 import { book, payroll } from './finance'
 import { autoLineup, repairLineup } from './lineup'
@@ -96,6 +96,32 @@ export function isDetailed(state: GameState, teamId: string): boolean {
   return userLeague(state).teamIds.includes(teamId)
 }
 
+/** Eintrag im Transferticker (verändert state) */
+export function recordTransfer(
+  state: GameState,
+  p: Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength'>,
+  fromId: string | null,
+  toId: string,
+  fee: number,
+  flavor = false,
+): TransferRecord {
+  const rec: TransferRecord = {
+    id: `tr${state.nextId++}`,
+    season: state.season.number,
+    matchday: state.season.played,
+    player: playerName(p),
+    position: p.position,
+    age: p.age,
+    strength: p.strength,
+    fromId,
+    toId,
+    fee,
+    ...(flavor ? { flavor: true } : {}),
+  }
+  ;(state.transferLog ??= []).push(rec)
+  return rec
+}
+
 /**
  * Wechselt einen Spieler den Verein (verändert state). Wechselt er zu einem
  * Verein einer anderen Liga, verschwindet er aus dem Spielstand.
@@ -103,6 +129,7 @@ export function isDetailed(state: GameState, teamId: string): boolean {
 export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number): void {
   const p = state.players[playerId]
   const fromId = p.teamId
+  if (toTeamId) recordTransfer(state, p, fromId, toTeamId, fee)
   if (toTeamId && !isDetailed(state, toTeamId)) {
     if (fee > 0) {
       book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
@@ -249,10 +276,16 @@ export function generateIncomingOffers(state: GameState, count?: number, externa
   const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0)
   const created: IncomingOffer[] = []
   for (let i = 0; i < n && squad.length > 0; i++) {
-    const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1) * (x.wantsOut ? 4 : 1))
+    const rumored = (id: string) => state.rumors?.some((r) => r.status === 'offen' && r.playerId === id && r.fromId === state.userTeamId)
+    const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1) * (x.wantsOut ? 4 : 1) * (rumored(x.id) ? 4 : 1))
     if (state.offers.some((o) => o.playerId === p.id && o.status === 'offen')) continue
-    const buyer = findBuyer(state, p, rng)
+    // Ein Gerücht wird wahr, wenn sich der genannte Verein das leisten kann
+    const rumor = state.rumors?.find((r) => r.status === 'offen' && r.playerId === p.id && r.fromId === state.userTeamId)
+    const amount = roundMoney(p.marketValue * (0.9 + rng.random() * 0.4))
+    const rumorBuyer = rumor ? state.teams.find((t) => t.id === rumor.toId && t.balance >= amount) : undefined
+    const buyer = rumorBuyer ? { teamId: rumorBuyer.id, amount } : findBuyer(state, p, rng)
     if (!buyer) continue
+    if (rumor) rumor.status = rumorBuyer ? 'wahr' : 'geplatzt'
     const offer: IncomingOffer = {
       id: `o${state.nextId++}`,
       playerId: p.id,

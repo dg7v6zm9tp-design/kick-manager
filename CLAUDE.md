@@ -105,6 +105,19 @@ Transfers, Live-Ticker.
   Berater fordert 5–13 % mehr (fest je Spieler und Saison). Angebot ab der
   Mindestforderung angenommen, ab 92 % Gegenforderung, sonst Absage; nach drei
   gescheiterten Angeboten Abbruch bis Saisonende. Erfolg hebt die Moral.
+- Trainerstab (src/engine/staff.ts): Co-Trainer, Torwarttrainer, Physiotherapeut,
+  Chefscout in den Stufen Solide/Erfahren/Spitzenkraft; ohne Mitarbeiter gilt der
+  Grundwert. Jahresgehalt 1,2/2,8/5 % des Gehaltsbudgets, je Ligaspieltag gebucht.
+  Je Stufe: Co-Trainer +0,6 % Stärke und 25 % mehr Trainingswirkung; Torwarttrainer
+  +2,5 % Torwartstärke und Entwicklung der Torhüter; Physio −10 % Verletzungen,
+  −15 % Ausfallzeit, +8 % Erholung; Chefscout +1 Scout, ab Stufe 2 Bericht nach
+  einem Spieltag, Schätzspanne −2. Bei einem Jobwechsel bleibt der Stab beim Verein.
+- Transferticker (src/engine/market.ts): Jeder Wechsel wird festgehalten. In der
+  Sommer- und Winterpause wechseln Spieler zwischen den KI-Vereinen der eigenen Liga
+  und in höhere Klassen; Topwechsel der zwei höchsten anderen Klassen nur im Ticker
+  (erfundene Spieler, keine Buchungen). Zwei Spieltage vor den Fenstern entstehen
+  Gerüchte, 60 % davon werden wahr; Gerüchte über eigene Spieler führen eher zu
+  Angeboten des genannten Vereins. Gespeichert werden laufende und letzte Saison.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

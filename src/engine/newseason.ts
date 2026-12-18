@@ -14,6 +14,7 @@ import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, resetSeasonStats } from './stats'
 import { renewYouthScout, setupYouth } from './youth'
+import { aiMarket, trimTicker } from './market'
 import { settleMorale } from './morale'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
@@ -336,6 +337,10 @@ export function startNewSeason(prev: GameState): GameState {
   if (scoutNews) push(scoutNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
+
+  // Sommerfenster der KI-Vereine; der Ticker behält die letzte Saison
+  trimTicker(state)
+  aiMarket(state, rng)
 
   unlockAchievements(state)
   state.rngState = rng.getState()

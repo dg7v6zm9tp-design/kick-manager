@@ -39,7 +39,18 @@ export function FormGuide({ guide }: { guide: ('S' | 'U' | 'N')[] }) {
   )
 }
 
-export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+export function Tabs<T extends string>({
+  value,
+  options,
+  onChange,
+  fit = false,
+}: {
+  value: T
+  options: { id: T; label: string }[]
+  onChange: (v: T) => void
+  /** Breite nach Inhalt statt gleich breiter Tabs (einzeilig) */
+  fit?: boolean
+}) {
   return (
     <div className="flex gap-1 rounded-xl bg-panel p-1" role="tablist">
       {options.map((o) => (
@@ -48,7 +59,7 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition ${value === o.id ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
+          className={`min-h-10 rounded-lg px-3 text-sm font-semibold transition ${fit ? 'flex-auto whitespace-nowrap px-2' : 'flex-1'} ${value === o.id ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
         >
           {o.label}
         </button>

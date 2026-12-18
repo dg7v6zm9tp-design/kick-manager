@@ -84,6 +84,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.negotiations = []
   state.contractTalks = []
   state.promises = []
+  // Der Trainerstab bleibt beim alten Verein
+  state.staff = {}
   state.press = null
   state.scouting = {}
   state.youthScout = 0

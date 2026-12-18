@@ -64,6 +64,8 @@ export interface SideMods {
   cohesion?: number
   /** Standards: Trefferquote bei Elfmetern und Freistößen */
   setPieces?: number
+  /** Torwartstärke (Torwarttrainer) */
+  keeper?: number
 }
 
 export interface MatchSide {
@@ -249,7 +251,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
     att: (r.att / NORM.att) * f.att * s.att * k,
     mid: (r.mid / NORM.mid) * f.mid * s.mid * pr.mid * ins.mid * k,
     def: (r.def / NORM.def) * f.def * s.def * pr.def * k,
-    gk: r.gk * k,
+    gk: r.gk * k * (side.mods?.keeper ?? 1),
   }
 }
 

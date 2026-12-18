@@ -19,6 +19,8 @@ import { applyMatchFitness, recoverLeague, refreshAll, WEEK_RECOVERY } from './f
 import { addGrade, matchGrades, minutesPlayed } from './grades'
 import { applyMatchMorale, settleMorale, type MoraleMatch } from './morale'
 import { resolvePromises, schedulePress, type PromiseMatch } from './press'
+import { aiMarket, closeRumors, rumorsDue, spreadRumors } from './market'
+import { coCohesion, keeperBoost, keeperNews, keeperTraining, payStaff, physioDuration, physioInjury, staffLevel } from './staff'
 import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
@@ -158,6 +160,10 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
   if (teamId === state.userTeamId && !state.gameOver) {
     const lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     const mods = trainingMods(state.training)
+    // Trainerstab: Co-Trainer, Torwarttrainer, Physiotherapeut
+    mods.cohesion = (mods.cohesion ?? 1) * coCohesion(staffLevel(state, 'co'))
+    mods.keeper = (mods.keeper ?? 1) * keeperBoost(staffLevel(state, 'torwart'))
+    mods.injury = (mods.injury ?? 1) * physioInjury(staffLevel(state, 'physio'))
     // Volles Haus trägt die Mannschaft
     if (isHome && fullHouse(state, teamId, opponentId)) mods.cohesion = (mods.cohesion ?? 1) * FULL_HOUSE_BONUS
     return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods, ...(team.roles ? { roles: team.roles } : {}) }
@@ -355,6 +361,9 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
   if (managing) {
     const text = trainingNews(applyTraining(state, rng), youthIdOf(state.userTeamId))
     if (text) state.news.push(newsItem(state, text, 'info'))
+    const keepers = keeperNews(keeperTraining(state, rng))
+    if (keepers) state.news.push(newsItem(state, keepers, 'info'))
+    payStaff(state)
   }
   recoverLeague(state, WEEK_RECOVERY)
 
@@ -389,7 +398,8 @@ export function applyCards(state: GameState, events: MatchEvent[], rng: Rng): vo
       p.suspendedMatches += games
       if (own) state.news.push(newsItem(state, `${playerName(p)} wurde nach der Roten Karte für ${games} Spiele gesperrt.`, 'sperre'))
     } else if (e.type === 'injury') {
-      const games = rng.weighted([1, 2, 3, 4, 6, 9], (g) => (g <= 2 ? 4 : g <= 4 ? 2 : 1))
+      const raw = rng.weighted([1, 2, 3, 4, 6, 9], (g) => (g <= 2 ? 4 : g <= 4 ? 2 : 1))
+      const games = own ? physioDuration(raw, staffLevel(state, 'physio')) : raw
       p.injuredMatches = Math.max(p.injuredMatches, games)
       if (own) {
         state.news.push(newsItem(state, `${playerName(p)} hat sich verletzt und fällt ${games === 1 ? 'ein Spiel' : `${games} Spiele`} aus.`, 'verletzung'))
@@ -424,7 +434,10 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   playUserMatchday(state, md, finished, rng)
   const wb = winterBreak(state)
   // Transferfenster schließt mit dem Anpfiff dieses Spieltags
-  if (league.played === 0 || league.played === wb) closeWindow(state)
+  if (league.played === 0 || league.played === wb) {
+    closeWindow(state)
+    closeRumors(state)
+  }
   league.played++
   state.season.played = league.played
   if (!state.gameOver) {
@@ -443,6 +456,9 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
     state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet. Die Spieler sind wieder frisch.`, 'info'))
     generateIncomingOffers(state, undefined, rng)
   }
+  // Winterfenster der KI-Vereine
+  if (league.played === wb) aiMarket(state, rng)
+  if (rumorsDue(state)) spreadRumors(state, rng)
   if (league.played >= league.matchdays.length) {
     endSeason(state, rng)
     return

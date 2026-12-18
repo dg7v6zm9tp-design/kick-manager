@@ -4,9 +4,10 @@ import { Button, Card, Title } from '../components/ui'
 import { buildBlocker, buildOffers, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
 import { CONSTRUCTION_LOSS, FULL_HOUSE, FULL_HOUSE_BONUS, gatePrice, TICKET_LEVELS } from '../engine/finance'
 import { teamById, userLeague } from '../engine/query'
+import { STAFF, STAFF_LEVELS, STAFF_ROLES, staffBlocker, staffLevel, staffPayroll, staffSalary } from '../engine/staff'
 import { formatMoney, formatPrice } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
-import type { GameState, SponsorDeal } from '../types'
+import type { GameState, SponsorDeal, StaffRole } from '../types'
 
 const num = (x: number) => Math.round(x).toLocaleString('de-DE')
 const pct = (x: number) => `${Math.round(x * 100)} %`
@@ -23,6 +24,7 @@ export function Club() {
       </div>
       <div className="grid content-start gap-4">
         <SponsorCard game={game} />
+        <StaffCard game={game} />
         <Button variant="ghost" onClick={() => go('finanzen')}>
           Zu den Finanzen
         </Button>
@@ -218,5 +220,64 @@ function SponsorCard({ game }: { game: GameState }) {
         ))}
       <Feedback fb={fb} />
     </Card>
+  )
+}
+
+/** Trainerstab: je Rolle Stufe 0–3 mit Gehalt und Wirkung */
+function StaffCard({ game }: { game: GameState }) {
+  const total = staffPayroll(game)
+  return (
+    <Card className="grid gap-3">
+      <div>
+        <Title>Trainerstab</Title>
+        <p className="mt-1 text-sm text-mut">
+          Mitarbeiter kosten ein Jahresgehalt (Anteil am Gehaltsbudget), abgebucht an jedem Ligaspieltag. Bei einem Jobwechsel bleiben sie beim Verein.
+        </p>
+        <p className="mt-1 text-sm num">
+          Gehälter gesamt: <b>{formatMoney(total)}</b> pro Saison
+        </p>
+      </div>
+      {STAFF_ROLES.map((r) => (
+        <StaffRow key={r} game={game} role={r} />
+      ))}
+    </Card>
+  )
+}
+
+function StaffRow({ game, role }: { game: GameState; role: StaffRole }) {
+  const hire = useGame((s) => s.hireStaff)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const def = STAFF[role]
+  const level = staffLevel(game, role)
+  const member = game.staff[role]
+  return (
+    <div className="grid gap-2 rounded-xl bg-panel2 p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="font-semibold">{def.label}</span>
+        <span className="text-sm text-mut">{member ? `${member.name} · ${STAFF_LEVELS[level]}` : 'nicht besetzt'}</span>
+      </div>
+      <p className="text-xs text-mut">{level > 0 ? def.effects[level - 1] : def.text}</p>
+      <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label={def.label}>
+        {STAFF_LEVELS.map((label, i) => {
+          const active = i === level
+          const blocker = active ? null : staffBlocker(game, role, i)
+          return (
+            <button
+              key={label}
+              role="radio"
+              aria-checked={active}
+              disabled={!!blocker}
+              title={blocker ?? (i > 0 ? def.effects[i - 1] : undefined)}
+              onClick={() => !active && setFb(hire(role, i))}
+              className={`grid min-h-11 content-center rounded-lg px-1 text-center text-xs font-semibold disabled:opacity-40 ${active ? 'bg-club text-club-ink' : 'bg-panel hover:bg-line'}`}
+            >
+              <span>{label}</span>
+              <span className={`text-[11px] font-normal num ${active ? '' : 'text-mut'}`}>{i === 0 ? '–' : formatMoney(staffSalary(game, i))}</span>
+            </button>
+          )
+        })}
+      </div>
+      <Feedback fb={fb} />
+    </div>
   )
 }

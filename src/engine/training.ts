@@ -5,6 +5,7 @@ import type { GameState, Player, TrainingFocus } from '../types'
 import type { SideMods } from './match'
 import { playerName, squadOf } from './query'
 import type { Rng } from './rng'
+import { coTraining, staffLevel } from './staff'
 import { marketValue } from './value'
 import { youthSquad } from './youth'
 
@@ -36,7 +37,7 @@ export interface TrainingDef {
   recovery: number
 }
 
-const NEUTRAL: Required<SideMods> = { injury: 1, drain: 1, cohesion: 1, setPieces: 1 }
+const NEUTRAL: Required<SideMods> = { injury: 1, drain: 1, cohesion: 1, setPieces: 1, keeper: 1 }
 
 export const TRAINING: Record<TrainingFocus, TrainingDef> = {
   ausgewogen: {
@@ -58,7 +59,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     text: 'Läufe, Kraft und Ausdauer.',
     pros: ['40 % weniger Verletzungen', 'Verletzte sind schneller fit', 'Mehr Kraft in der Schlussphase', 'Schnellere Erholung zwischen den Spielen'],
     cons: ['Schwere Beine: Die Form sinkt leicht'],
-    mods: { injury: 0.6, drain: 0.8, cohesion: 1, setPieces: 1 },
+    mods: { injury: 0.6, drain: 0.8, cohesion: 1, setPieces: 1, keeper: 1 },
     form: -0.06,
     veteranForm: 0,
     growth: 0,
@@ -71,7 +72,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     text: 'Laufwege, Pressing und Standards.',
     pros: ['Eingespielte Abläufe: Die Mannschaft spielt 2 % stärker', 'Einstudierte Standards: mehr Tore nach Freistößen und Elfmetern'],
     cons: ['Weniger Ausdauer: Die Spieler werden im Spiel schneller müde'],
-    mods: { injury: 1, drain: 1.15, cohesion: 1.02, setPieces: 1.2 },
+    mods: { injury: 1, drain: 1.15, cohesion: 1.02, setPieces: 1.2, keeper: 1 },
     form: 0,
     veteranForm: 0,
     growth: 0,
@@ -84,7 +85,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     text: 'Intensive Einheiten unter Wettkampfbedingungen.',
     pros: ['Die Form steigt'],
     cons: ['30 % mehr Verletzungen', 'Weniger Erholung zwischen den Spielen'],
-    mods: { injury: 1.3, drain: 1, cohesion: 1, setPieces: 1 },
+    mods: { injury: 1.3, drain: 1, cohesion: 1, setPieces: 1, keeper: 1 },
     form: 0.12,
     veteranForm: 0,
     growth: 0,
@@ -138,14 +139,15 @@ export function formChance(focus: TrainingFocus, p: Player): number {
 export function applyTraining(state: GameState, rng: Rng): Player[] {
   const focus = state.training
   const def = TRAINING[focus]
+  const boost = coTraining(staffLevel(state, 'co'))
   const improved: Player[] = []
   for (const p of squadOf(state, state.userTeamId)) {
-    const f = formChance(focus, p)
+    const f = formChance(focus, p) * boost
     if (f !== 0 && rng.chance(Math.abs(f))) p.form = Math.max(1, Math.min(10, p.form + Math.sign(f)))
     if (def.healing > 0 && p.injuredMatches > 0 && rng.chance(def.healing)) p.injuredMatches--
   }
   for (const p of [...squadOf(state, state.userTeamId), ...youthSquad(state)]) {
-    const g = growthChance(focus, p)
+    const g = growthChance(focus, p) * boost
     if (g > 0 && rng.chance(g)) {
       p.strength++
       p.marketValue = marketValue(p.strength, p.age, p.potential)
