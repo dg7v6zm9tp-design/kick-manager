@@ -18,7 +18,8 @@ fremde Spieler scouten und mit eigenen vergleichen, Geld zwischen Konto und Geha
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
-desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste). Statistiken über
+desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste). Eine Saisonvorschau der Experten
+(Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,

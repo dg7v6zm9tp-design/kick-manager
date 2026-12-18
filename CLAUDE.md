@@ -143,6 +143,15 @@ Transfers, Live-Ticker.
 - Entwicklungskurve: zum Saisonwechsel werden Stärke und Marktwert jedes Spielers
   festgehalten (Player.growth, vor Entwicklung und Alterung); die Spielerkarte zeigt
   Stärke oder Marktwert als Linie (nie zwei Achsen) mit dem aktuellen Stand und eine Tabelle.
+- Saisonvorschau (src/engine/preview.ts, src/components/PreviewCard.tsx): zum Karriere- und
+  Saisonstart (nach dem Sommerfenster) gespeichert (GameState.preview) und als Meldung verkündet.
+  Getippte Reihenfolge der eigenen Liga = Mannschaftsstärke + Zufall (Normalverteilung, σ 1,5,
+  eigener Seed je Saison und Liga, ohne den Spielzufall zu verbrauchen). Drei Favoriten,
+  Abstiegskandidaten = feste Abstiegsplätze (2–4), Geheimtipp = größte Luft nach oben (Ø Potenzial
+  der 14 größten Talente minus Ø Stärke der besten 14) unter den Plätzen hinter den Favoriten mit
+  Abstand zur Abstiegszone. Abgleich ab dem 1. Spieltag (Tabelle → Saisonvorschau, mit ganzer
+  Prognose), kompakt im Dashboard bis Spieltag 3, Rückblick am Saisonende. Ältere Spielstände ohne
+  Prognose bekommen sie nachträglich nach aktueller Stärke (ohne Rückblick).
 - Saisonverlauf (src/engine/trends.ts, Diagramm src/components/TrendChart.tsx): Tabellenplatz,
   Kontostand, Zuschauer und Fanstimmung je Ligaspieltag der laufenden Saison (Statistik → Saison,
   Kontostand auch in den Finanzen). Platz aus dem Spielplan, Kontostand rückwärts aus den

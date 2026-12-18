@@ -757,6 +757,20 @@ export interface GameState {
   legends?: Record<string, Legend[]>
   /** Fans des eigenen Vereins (fehlt = Ausgangsstimmung) */
   fans?: FanState
+  /** Saisonvorschau der eigenen Liga, zum Saisonstart erstellt */
+  preview?: SeasonPreview
+}
+
+/** Prognose der Experten zum Saisonstart */
+export interface SeasonPreview {
+  season: number
+  leagueId: string
+  /** getippte Reihenfolge, Favorit zuerst */
+  order: string[]
+  /** Anzahl der Abstiegskandidaten am Ende von order */
+  danger: number
+  /** Geheimtipp aus dem Mittelfeld der Prognose */
+  tip: string | null
 }
 
 /** Stimmung der Fans des eigenen Vereins */

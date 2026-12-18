@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
+import { PreviewCard } from '../components/PreviewCard'
 import { Card, Empty, Tabs } from '../components/ui'
 import { leagueTable, playerName, topScorers, userLeague, winterBreak } from '../engine/season'
 import { senior } from '../engine/world'
@@ -63,6 +64,7 @@ export function League() {
           <LeagueTable game={game} rows={leagueTable(game, league)} level={league.level} />
         </Card>
       )}
+      {tab === 'tabelle' && isOwn && <PreviewCard game={game} />}
       {tab === 'spielplan' && <Fixtures key={league.id} game={game} league={league} isOwn={isOwn} />}
       {tab === 'torschuetzen' &&
         (isOwn ? (

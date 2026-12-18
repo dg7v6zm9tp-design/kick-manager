@@ -16,6 +16,7 @@ import { unlockAchievements } from './achievements'
 import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
 import { updateLegends } from './museum'
 import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } from './fans'
+import { makePreview, previewNews } from './preview'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -387,6 +388,10 @@ export function startNewSeason(prev: GameState): GameState {
   // Sommerfenster der KI-Vereine; der Ticker behält die letzte Saison
   trimTicker(state)
   aiMarket(state, rng)
+
+  // Saisonvorschau nach dem Sommerfenster
+  state.preview = makePreview(state)
+  push(previewNews(state, state.preview), 'info')
 
   unlockAchievements(state)
   state.rngState = rng.getState()

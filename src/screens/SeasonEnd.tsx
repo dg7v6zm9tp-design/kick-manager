@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { PlayerAvatar } from '../components/Face'
+import { PreviewReviewCard } from '../components/PreviewCard'
 import { ContractActions } from '../components/TransferActions'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { leagueById, leagueOf } from '../engine/query'
@@ -96,6 +97,8 @@ export function SeasonEnd() {
       <JobOffers game={game} switched={switched} onTake={takeJob} />
 
       <SeasonHonours game={game} summary={summary} />
+
+      <PreviewReviewCard game={game} />
 
       {expiring.length > 0 || (!game.gameOver && !switched) ? (
         <Card className="grid gap-3">

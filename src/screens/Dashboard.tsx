@@ -5,6 +5,7 @@ import { LeagueTable } from '../components/LeagueTable'
 import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
 import { PressCard } from '../components/PressCard'
+import { PreviewCard } from '../components/PreviewCard'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { EURO_DATES, nextEuroMatch } from '../engine/euro'
@@ -21,6 +22,7 @@ import { useGame } from '../store/game'
 export function Dashboard() {
   const game = useGame((s) => s.game)!
   const go = useGame((s) => s.go)
+  const setLigaTab = useGame((s) => s.setLigaTab)
   const playNextInstant = useGame((s) => s.playNextInstant)
   const startLive = useGame((s) => s.startLive)
   const live = useGame((s) => s.live)
@@ -148,6 +150,16 @@ export function Dashboard() {
       </div>
 
       <div className="grid content-start gap-4">
+        {game.season.played <= 3 && !game.seasonEnded && !game.gameOver && (
+          <PreviewCard
+            game={game}
+            compact
+            onMore={() => {
+              setLigaTab('tabelle')
+              go('liga')
+            }}
+          />
+        )}
         <Card>
           <div className="flex items-center justify-between">
             <Title>Tabelle</Title>
