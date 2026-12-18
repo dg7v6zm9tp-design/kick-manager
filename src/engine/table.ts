@@ -2,6 +2,9 @@
 import type { GameState, League, Objective, TableRow } from '../types'
 import { leagueOf, userLeague } from './query'
 
+/** Saisonziel in der untersten Klasse (dort gibt es keinen Abstieg) */
+export const LAST_PLACE_GOAL = 'Nicht Tabellenletzter werden'
+
 /** Erwartete Punkte pro Spiel je Saisonziel */
 export function expectedPoints(objective: Objective, size: number): number {
   const f = objective.targetPlace / size

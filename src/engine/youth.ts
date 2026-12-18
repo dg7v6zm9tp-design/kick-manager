@@ -3,6 +3,7 @@
 // wer 19 wird, muss hochgezogen werden oder verlässt den Verein. Das
 // Jugendscouting verbessert die Qualität der Neuzugänge.
 import type { GameState, League, MatchEvent, Player, Position, Team } from '../types'
+import { unlockAchievements } from './achievements'
 import { book } from './finance'
 import { generatePlayer, type IdSource } from './generator'
 import { squadOf, teamById, userLeague } from './query'
@@ -304,10 +305,13 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   p.shirt = nextShirt(state, state.userTeamId, p.position)
   p.contractYears = 3
   p.salary = youthContractSalary(p)
-  // U19-Statistik zählt nicht für die Liga
+  // U19-Statistik zählt nicht für die Liga, bleibt aber in den Karrieredaten
+  if (p.stats.apps > 0) (p.career ??= []).push([state.season.number, own.id, p.stats.apps, p.stats.goals, p.stats.assists])
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
   const text = `${p.firstName} ${p.lastName} rückt aus der U19 in den Kader auf (Vertrag über 3 Saisons).`
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
+  state.stats.promotedYouth++
+  unlockAchievements(state)
   return { state, outcome: 'angenommen', message: text }
 }
 

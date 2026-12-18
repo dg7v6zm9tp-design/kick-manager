@@ -8,6 +8,7 @@ import {
   book,
   expectedAttendance,
   FULL_HOUSE,
+  SOLD_OUT,
   sponsorBase,
   ticketFactor,
   ticketPrice,
@@ -154,7 +155,7 @@ export function homeCrowdStats(state: GameState): { games: number; average: numb
   if (games.length === 0) return { games: 0, average: 0, occupancy: 0, soldOut: 0 }
   const total = games.reduce((s, m) => s + (m.result!.attendance ?? 0), 0)
   const average = total / games.length
-  const soldOut = games.filter((m) => (m.result!.attendance ?? 0) >= team.stadium.capacity * 0.98).length
+  const soldOut = games.filter((m) => (m.result!.attendance ?? 0) >= team.stadium.capacity * SOLD_OUT).length
   return { games: games.length, average, occupancy: Math.min(1, average / team.stadium.capacity), soldOut }
 }
 

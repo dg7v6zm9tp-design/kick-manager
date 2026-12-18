@@ -54,7 +54,7 @@ describe('Jobangebote', () => {
     expect(taken.userTeamId).toBe(offer.teamId)
     expect(taken.gameOver).toBe(false)
     expect(taken.jobOffers).toEqual([])
-    expect(taken.news.at(-1)!.text).toContain('Neuer Job')
+    expect(taken.news.slice(-2).map((n) => n.text).join(' ')).toContain('Neuer Job')
     const next = startNewSeason(taken)
     expect(next.userTeamId).toBe(offer.teamId)
     expect(userLeague(next).teamIds).toContain(offer.teamId)

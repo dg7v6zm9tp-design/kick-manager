@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ACHIEVEMENTS } from '../engine/achievements'
 import { userLeague } from '../engine/query'
 import { Crest } from '../components/Crest'
 import { formatSavedAt, SaveSlots } from '../components/SaveSlots'
@@ -26,6 +27,7 @@ export function Menu() {
   const team = teamById(game, game.userTeamId)
   const c = game.boardConfidence
   const canStore = storageAvailable()
+  const unlocked = ACHIEVEMENTS.filter((a) => game.achievements[a.id]).length
 
   return (
     <div className="grid gap-4">
@@ -51,16 +53,21 @@ export function Menu() {
             {confidenceLabel(c)} Saisonziel: {game.season.objective.label}.
           </p>
         </div>
-        {!game.gameOver && (
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="ghost" onClick={() => go('verein')}>
-              Stadion &amp; Sponsor
-            </Button>
-            <Button variant="ghost" onClick={() => go('finanzen')}>
-              Finanzen
-            </Button>
-          </div>
-        )}
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" className="col-span-2" onClick={() => go('statistik')}>
+            Statistik &amp; Erfolge · {unlocked}/{ACHIEVEMENTS.length}
+          </Button>
+          {!game.gameOver && (
+            <>
+              <Button variant="ghost" onClick={() => go('verein')}>
+                Stadion &amp; Sponsor
+              </Button>
+              <Button variant="ghost" onClick={() => go('finanzen')}>
+                Finanzen
+              </Button>
+            </>
+          )}
+        </div>
         <p className={`rounded-xl px-3 py-2 text-sm ${saveError ? 'bg-loss/15 text-loss' : 'bg-panel2 text-mut'}`} role="status">
           {saveError
             ? saveError
@@ -89,25 +96,6 @@ export function Menu() {
         <Title>Importieren</Title>
         <ImportSave />
       </Card>
-
-      {game.history.length > 0 && (
-        <Card>
-          <Title>Karriere</Title>
-          <ul className="mt-2 grid gap-1 text-sm">
-            {game.history.map((h) => (
-              <li key={h.season} className="flex items-center justify-between gap-2 border-t border-line py-2 first:border-0">
-                <span className="num">Saison {h.label}</span>
-                <span className="flex items-center gap-2">
-                  <span className="font-semibold num">Platz {h.place}</span>
-                  <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${h.objectiveMet ? 'bg-win/20 text-win' : 'bg-loss/20 text-loss'}`}>
-                    {h.objectiveMet ? 'Ziel erreicht' : 'Ziel verfehlt'}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       <Card className="grid gap-2">
         {confirmNew ? (

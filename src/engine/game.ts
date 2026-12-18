@@ -8,6 +8,7 @@ import { createCups, cupDrawNews } from './cup'
 import { NORMAL_TICKET } from './finance'
 import { setupYouth } from './youth'
 import { objectiveFor } from './season'
+import { emptyStats } from './stats'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
 
@@ -73,11 +74,16 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     sponsor: null,
     sponsorOffers: [],
     cupWinners: {},
+    stats: emptyStats(10),
+    potm: [],
+    allTime: {},
+    achievements: {},
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)
   syncDetail(state, rng, ids)
   state.season.objective = objectiveFor(state, userTeamId)
+  state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level
   createCups(state, rng)
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   openSponsorTalks(state, rng)

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { POSITION_LABEL } from '../data/formations'
 import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/scouting'
 import { playerName } from '../engine/season'
+import { careerRows } from '../engine/stats'
 import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
@@ -73,6 +74,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
           <Item label="Gelb">{p.stats.yellow}</Item>
           <Item label="Rot">{p.stats.red}</Item>
         </div>
+        <Career game={game} player={p} />
         {actions}
       </div>
     </Sheet>
@@ -100,6 +102,51 @@ function ScoutBox({ game, player, pendingAt }: { game: GameState; player: Player
       </Button>
       {blocker && !fb && <p className="text-xs text-mut">{blocker}</p>}
       <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Saisons mit Einsätzen, die laufende eingeschlossen */
+function Career({ game, player }: { game: GameState; player: Player }) {
+  const rows = careerRows(game, player)
+  if (rows.length === 0 || (rows.length === 1 && rows[0].current)) return null
+  const sum = rows.reduce((t, r) => ({ apps: t.apps + r.apps, goals: t.goals + r.goals, assists: t.assists + r.assists }), { apps: 0, goals: 0, assists: 0 })
+  return (
+    <div>
+      <div className="mb-1 text-xs text-mut">Karriere</div>
+      <table className="w-full table-fixed border-collapse text-sm num">
+        <thead>
+          <tr className="text-left text-xs text-mut">
+            <th className="w-[4.5rem] py-1 font-medium">Saison</th>
+            <th className="py-1 font-medium">Verein</th>
+            <th className="w-9 py-1 text-right font-medium">Sp</th>
+            <th className="w-9 py-1 text-right font-medium">T</th>
+            <th className="w-9 py-1 text-right font-medium">V</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-t border-line">
+              <td className="whitespace-nowrap py-1.5 pr-2">{r.season}</td>
+              <td className="truncate py-1.5 pr-2">
+                {r.team}
+                {r.current && <span className="text-mut"> (läuft)</span>}
+              </td>
+              <td className="py-1.5 text-right">{r.apps}</td>
+              <td className="py-1.5 text-right">{r.goals}</td>
+              <td className="py-1.5 text-right">{r.assists}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-line font-semibold">
+            <td className="py-1.5" colSpan={2}>
+              Gesamt
+            </td>
+            <td className="py-1.5 text-right">{sum.apps}</td>
+            <td className="py-1.5 text-right">{sum.goals}</td>
+            <td className="py-1.5 text-right">{sum.assists}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   )
 }

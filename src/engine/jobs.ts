@@ -6,6 +6,7 @@ import type { Rng } from './rng'
 import { LOWEST_LEVEL, senior, teamRating } from './world'
 import { settleBuildOnLeave } from './club'
 import { NORMAL_TICKET } from './finance'
+import { unlockAchievements } from './achievements'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -86,6 +87,9 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.ticket = NORMAL_TICKET
   state.sponsor = null
   state.sponsorOffers = []
+  // Serien gelten nur beim selben Verein
+  state.stats.winStreak = 0
+  state.stats.unbeaten = 0
   state.news.push({
     id: `n${state.nextId++}`,
     season: state.season.number,
@@ -93,5 +97,6 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
     kind: 'vorstand',
     text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}.`,
   })
+  unlockAchievements(state)
   return state
 }

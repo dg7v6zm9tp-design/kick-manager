@@ -12,7 +12,10 @@ import { MAX_SQUAD } from '../engine/transfers'
 import { leavingYouth } from '../engine/youth'
 import { bezirkById } from '../engine/world'
 import { useGame } from '../store/game'
-import type { GameState, PlayoffResult } from '../types'
+import type { GameState, PlayoffResult, SeasonSummary } from '../types'
+import { IconTable } from '../components/Icons'
+import { ACHIEVEMENTS } from '../engine/achievements'
+import { XiPitch } from './Stats'
 
 export function SeasonEnd() {
   const game = useGame((s) => s.game)!
@@ -83,6 +86,8 @@ export function SeasonEnd() {
 
       <JobOffers game={game} switched={switched} onTake={takeJob} />
 
+      <SeasonHonours game={game} summary={summary} />
+
       {expiring.length > 0 || (!game.gameOver && !switched) ? (
         <Card className="grid gap-3">
           <Title>Auslaufende Verträge</Title>
@@ -143,6 +148,46 @@ export function SeasonEnd() {
         </Button>
       )}
     </div>
+  )
+}
+
+/** Elf der Saison und in dieser Saison freigeschaltete Erfolge */
+function SeasonHonours({ game, summary }: { game: GameState; summary: SeasonSummary }) {
+  const xi = summary.teamOfSeason ?? []
+  const fresh = ACHIEVEMENTS.filter((a) => game.achievements[a.id]?.season === summary.label)
+  const own = xi.filter((x) => x.teamId === summary.teamId).length
+  return (
+    <>
+      {fresh.length > 0 && (
+        <Card className="grid gap-2">
+          <Title>Neue Erfolge</Title>
+          <ul className="grid gap-2">
+            {fresh.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 rounded-xl bg-club/15 p-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-club text-club-ink">
+                  <IconTable className="size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{a.title}</span>
+                  <span className="block text-sm text-mut">{a.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {xi.length > 0 && (
+        <Card className="grid gap-3">
+          <div>
+            <Title>Elf der Saison</Title>
+            <p className="text-sm text-mut">
+              {own === 0 ? 'Kein Spieler deines Vereins hat es in die beste Elf geschafft.' : own === 1 ? 'Ein Spieler deines Vereins steht in der besten Elf.' : `${own} Spieler deines Vereins stehen in der besten Elf.`}
+            </p>
+          </div>
+          <XiPitch game={game} xi={xi} />
+        </Card>
+      )}
+    </>
   )
 }
 

@@ -6,7 +6,9 @@ Transfermarkt handeln, den Trainingsschwerpunkt setzen, jedes Spiel im Live-Tick
 im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern,
 Talente aus der eigenen U19 hochziehen, fremde Spieler scouten, das Stadion
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen
-und sich über Aufstiege und Jobangebote nach oben arbeiten. Vereinsnamen und
+und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
+alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
+Spieltags, Karrieredaten) und 26 Erfolge halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden.
 Läuft komplett im Browser, Spielstände liegen im localStorage
 (3 Speicherplätze, Export/Import als JSON). Als PWA installierbar.
@@ -26,7 +28,8 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/germany.ts` – Ligen, Vereine und Bezirke (Stand 2025/26)
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Auf-/Abstieg, Jobangebote,
-  U19 und Jugendliga, Scouting, Training, Stadion und Sponsor, Transfers, Finanzen, Saisonwechsel, Speicherformat
+  U19 und Jugendliga, Scouting, Training, Stadion und Sponsor, Statistik und Erfolge, Transfers, Finanzen,
+  Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)
 - `pwa/sw-template.js` – Vorlage für den Service Worker; `vite.config.ts`

@@ -11,6 +11,8 @@ import { applyTransition } from './promotion'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
+import { unlockAchievements } from './achievements'
+import { closeCareerSeason, resetSeasonStats } from './stats'
 import { renewYouthScout, setupYouth } from './youth'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
@@ -157,7 +159,8 @@ export function startNewSeason(prev: GameState): GameState {
     team.balance = roundMoney(team.salaryBudget * (0.3 + rng.random() * 0.5))
   }
 
-  // 5. Entwicklung und Karriereende
+  // 5. Karrieredaten sichern, dann Entwicklung und Karriereende
+  closeCareerSeason(state)
   for (const p of Object.values(state.players)) {
     developPlayer(p, rng)
     if (rng.chance(retirementChance(p.age, p.teamId !== null))) {
@@ -305,6 +308,8 @@ export function startNewSeason(prev: GameState): GameState {
   const scoutNews = renewYouthScout(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
   openSponsorTalks(state, rng)
+  state.potm = []
+  resetSeasonStats(state.stats)
   state.seasonEnded = false
   state.transition = null
   state.jobOffers = []
@@ -325,6 +330,7 @@ export function startNewSeason(prev: GameState): GameState {
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
 
+  unlockAchievements(state)
   state.rngState = rng.getState()
   generateIncomingOffers(state)
   return state

@@ -2,6 +2,7 @@
 import type { GameState, TeamColors } from '../types'
 import { SAVE_VERSION } from './game'
 import { NORMAL_TICKET, TICKET_LEVELS } from './finance'
+import { emptyStats } from './stats'
 import { isTrainingFocus } from './training'
 
 export const SAVE_APP = 'kick-manager'
@@ -90,8 +91,17 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     sponsor: null,
     sponsorOffers: [],
     cupWinners: {},
+    potm: [],
+    allTime: {},
+    achievements: {},
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
+  // Bilanz: fehlende Zähler ergänzen; Startklasse aus der ersten Saison
+  const history = Array.isArray(s.history) ? (s.history as { level?: number }[]) : []
+  const userTeam = Array.isArray(s.teams) ? (s.teams as { id: string; leagueId: string }[]).find((t) => t.id === s.userTeamId) : undefined
+  const ownLevel = Array.isArray(s.leagues) ? (s.leagues as { id: string; level: number }[]).find((l) => l.id === userTeam?.leagueId)?.level : undefined
+  const startLevel = history[0]?.level ?? ownLevel ?? 10
+  s.stats = { ...emptyStats(startLevel), ...(isObject(s.stats) ? s.stats : {}) }
   s.version = SAVE_VERSION
   return s as unknown as GameState
 }
@@ -123,6 +133,8 @@ export function validateState(s: GameState): void {
   if (!isTrainingFocus(s.training)) fail('Trainingsschwerpunkt')
   if (!Number.isInteger(s.ticket) || !TICKET_LEVELS[s.ticket]) fail('Preisstufe')
   if (!Array.isArray(s.sponsorOffers)) fail('Sponsorenangebote')
+  if (!isObject(s.stats) || typeof s.stats.matches !== 'number') fail('Statistik')
+  if (!Array.isArray(s.potm) || !isObject(s.allTime) || !isObject(s.achievements)) fail('Statistik')
   const teamIds = new Set(s.teams.map((t) => t.id))
   if (s.stadiumBuild && !teamIds.has(s.stadiumBuild.teamId)) fail('Stadionausbau')
   if (!Array.isArray(s.cups)) fail('Pokale fehlen')

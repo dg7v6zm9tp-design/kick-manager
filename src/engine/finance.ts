@@ -85,6 +85,8 @@ export function usableCapacity(state: Pick<GameState, 'stadiumBuild'>, team: Tea
 
 /** Ab dieser Auslastung trägt das volle Haus die Mannschaft */
 export const FULL_HOUSE = 0.9
+/** Ab dieser Auslastung gilt ein Spiel als ausverkauft */
+export const SOLD_OUT = 0.98
 /** Mannschaftsstärke vor vollem Haus */
 export const FULL_HOUSE_BONUS = 1.02
 

@@ -4,6 +4,7 @@ import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { computeTable, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
+import { potmLine } from '../engine/stats'
 import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
@@ -23,6 +24,7 @@ export function Dashboard() {
   const cupTie = nextCupTie(game)
   const last = playedMatchesOf(game, team.id).slice(-5).reverse()
   const guide = last.map((m) => outcomeFor(m, team.id)!).reverse()
+  const potm = game.potm.at(-1)
 
   // Tabellenausschnitt um den eigenen Platz
   const start = Math.max(0, Math.min(place - 3, table.length - 5))
@@ -92,6 +94,7 @@ export function Dashboard() {
           )}
         </Card>
 
+        {potm && <PotmCard />}
       </div>
 
       <div className="grid content-start gap-4">
@@ -111,8 +114,11 @@ export function Dashboard() {
               .slice(-6)
               .reverse()
               .map((n) => (
-                <li key={n.id} className="rounded-xl bg-panel2 px-3 py-2">
-                  <div className="text-xs text-mut">{n.matchday === 0 ? 'Saisonstart' : `Spieltag ${n.matchday}`}</div>
+                <li key={n.id} className={`rounded-xl px-3 py-2 ${n.kind === 'erfolg' ? 'bg-club/15' : 'bg-panel2'}`}>
+                  <div className={`text-xs ${n.kind === 'erfolg' ? 'font-semibold text-club' : 'text-mut'}`}>
+                    {n.matchday === 0 ? 'Saisonstart' : `Spieltag ${n.matchday}`}
+                    {n.kind === 'erfolg' ? ' · Erfolg' : ''}
+                  </div>
                   {n.text}
                 </li>
               ))}
@@ -121,6 +127,31 @@ export function Dashboard() {
       </div>
     </div>
   )
+
+  function PotmCard() {
+    const e = potm!
+    const club = game.teams.find((t) => t.id === e.teamId)
+    const own = e.teamId === team.id
+    return (
+      <Card className="grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <Title>Spieler des Spieltags</Title>
+          <button className="min-h-11 shrink-0 px-2 text-sm font-semibold text-club" onClick={() => go('statistik')}>
+            Statistik
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          {club && <Crest team={club} size={36} />}
+          <div className="min-w-0">
+            <div className={`truncate font-semibold ${own ? 'text-club' : ''}`}>{e.name}</div>
+            <div className="truncate text-sm text-mut">
+              {e.matchday}. Spieltag · {club?.shortName} · {potmLine(e)}
+            </div>
+          </div>
+        </div>
+      </Card>
+    )
+  }
 
   function NextMatch() {
     const f = next!

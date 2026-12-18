@@ -49,7 +49,7 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         <div className="mx-auto grid max-w-5xl grid-cols-5">
           {NAV.map(({ id, label, Icon }) => {
-            const active = screen === id || (id === 'markt' && (screen === 'finanzen' || screen === 'verein')) || (id === 'kader' && screen === 'jugend')
+            const active = screen === id || (id === 'markt' && (screen === 'finanzen' || screen === 'verein')) || (id === 'kader' && screen === 'jugend') || (id === 'liga' && screen === 'statistik')
             return (
               <button
                 key={id}

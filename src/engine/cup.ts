@@ -11,6 +11,7 @@ import { leagueById, squadOf, teamById, userLeague } from './query'
 import { penaltyShootout, quickScore } from './quicksim'
 import { createRng, type Rng } from './rng'
 import { applyCards, attendanceFor, buildMatchSide, matchSeed, nextMatchFor, newsItem, updateForm } from './season'
+import { recordUserMatch } from './stats'
 import { bezirkById, POOL_BAYERN, POOL_EXTERN, teamRating } from './world'
 
 export const CUP_ORDER: CupKind[] = ['dfb', 'toto', 'bezirk']
@@ -402,6 +403,21 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
   }
 
   if (state.gameOver) return
+  const atHome = tie.homeId === userId
+  recordUserMatch(state, {
+    own: atHome ? res.homeGoals : res.awayGoals,
+    opp: atHome ? res.awayGoals : res.homeGoals,
+    opponentId: opp.id,
+    comp: cup.name,
+    league: false,
+    home: atHome && !tie.neutral,
+    side: atHome ? 'home' : 'away',
+    events: res.events,
+    attendance: atHome && !tie.neutral ? attendance : undefined,
+    penalties: res.penalties ? (atHome ? res.penalties : [res.penalties[1], res.penalties[0]]) : undefined,
+    giantKill: won && cupLevel(state, opp) <= cupLevel(state, user) - 3,
+    cupWin: won && ri === n - 1,
+  })
   const lower = cupLevel(state, opp) > cupLevel(state, user)
   if (won) state.boardConfidence = Math.min(100, state.boardConfidence + 2)
   else if (lower) state.boardConfidence = Math.max(0, state.boardConfidence - 4)

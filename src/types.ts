@@ -46,7 +46,12 @@ export interface Player {
   /** Gelbe Karten seit der letzten Gelbsperre */
   yellowCount: number
   stats: PlayerSeasonStats
+  /** abgeschlossene Saisons mit Einsätzen */
+  career?: CareerLine[]
 }
+
+/** Karriere-Zeile eines Spielers: [Saison-Nummer, Vereins-ID, Einsätze, Tore, Vorlagen] */
+export type CareerLine = [number, string, number, number, number]
 
 export interface Tactics {
   formation: Formation
@@ -300,7 +305,7 @@ export interface NewsItem {
   season: number
   matchday: number
   text: string
-  kind: 'info' | 'transfer' | 'vorstand' | 'verletzung' | 'sperre'
+  kind: 'info' | 'transfer' | 'vorstand' | 'verletzung' | 'sperre' | 'erfolg'
 }
 
 export interface SeasonSummary {
@@ -326,6 +331,87 @@ export interface SeasonSummary {
   dismissed?: boolean
   /** Entlassung während der Saison nach so vielen Spieltagen */
   dismissedAt?: number
+  /** beste Elf der eigenen Liga */
+  teamOfSeason?: XiEntry[]
+  /** bester Torschütze des eigenen Vereins */
+  ownTopScorer?: { name: string; goals: number } | null
+}
+
+/** Spieler in der Elf der Saison */
+export interface XiEntry {
+  playerId: string
+  name: string
+  teamId: string
+  position: Position
+  apps: number
+  goals: number
+  assists: number
+}
+
+/** Spieler des Spieltags in der eigenen Liga */
+export interface PotmEntry {
+  matchday: number
+  playerId: string
+  name: string
+  teamId: string
+  position: Position
+  goals: number
+  assists: number
+}
+
+/** Besonderes Spiel des eigenen Vereins (Namen statt IDs, weil Vereine verschwinden können) */
+export interface MatchRecord {
+  season: string
+  team: string
+  opponent: string
+  /** eigene Tore, Gegentore */
+  score: [number, number]
+  /** Wettbewerb, z. B. "Bayernliga Süd" oder "DFB-Pokal" */
+  comp: string
+  attendance?: number
+}
+
+/** Bilanz und Rekorde der Trainerkarriere */
+export interface ManagerStats {
+  /** Spielklasse beim Karrierestart */
+  startLevel: number
+  /** Pflichtspiele (Liga und Pokal; Elfmeterschießen zählt als Unentschieden) */
+  matches: number
+  wins: number
+  draws: number
+  losses: number
+  goalsFor: number
+  goalsAgainst: number
+  /** laufende Serien in der Liga */
+  winStreak: number
+  unbeaten: number
+  bestWinStreak: number
+  bestUnbeaten: number
+  /** Ligaspiele ohne Gegentor in der laufenden Saison */
+  cleanSheets: number
+  /** ausverkaufte Liga-Heimspiele in der laufenden Saison */
+  soldOut: number
+  /** eigene Spieler des Spieltags in der laufenden Saison */
+  ownPotm: number
+  biggestWin: MatchRecord | null
+  biggestLoss: MatchRecord | null
+  recordCrowd: MatchRecord | null
+  /** Siege nach mindestens zwei Toren Rückstand */
+  comebacks: number
+  shootoutWins: number
+  /** Pokalsiege gegen Vereine, die mindestens drei Klassen höher spielen */
+  giantKills: number
+  promotedYouth: number
+  cupWins: number
+}
+
+/** Ewige Tabelle: [Name, Saisons, Siege, Unentschieden, Niederlagen, Tore, Gegentore, Meisterschaften] */
+export type AllTimeRow = [string, number, number, number, number, number, number, number]
+
+/** Freigeschalteter Erfolg */
+export interface Unlock {
+  season: string
+  matchday: number
 }
 
 export interface CupTie {
@@ -435,4 +521,12 @@ export interface GameState {
   sponsorOffers: SponsorDeal[]
   /** Pokalsieger der Vorsaison: Toto-Sieger spielt im DFB-Pokal, Bezirkssieger im Toto-Pokal */
   cupWinners: Partial<Record<CupKind, string>>
+  /** Bilanz und Rekorde des Trainers */
+  stats: ManagerStats
+  /** Spieler des Spieltags der laufenden Saison */
+  potm: PotmEntry[]
+  /** Ewige Tabellen: Liga-ID → Team-ID → Zeile */
+  allTime: Record<string, Record<string, AllTimeRow>>
+  /** Erfolg-ID → Zeitpunkt der Freischaltung */
+  achievements: Record<string, Unlock>
 }

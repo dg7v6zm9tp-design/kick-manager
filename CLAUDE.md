@@ -68,6 +68,14 @@ Transfers, Live-Ticker.
 - Hauptsponsor: vor jeder Saison drei Angebote (Festbetrag, Siegprämie, Zielprämie),
   bei erwarteter Siegquote gleich viel wert; ohne Wahl gilt ab dem 1. Spieltag der Festbetrag.
   Sponsorennamen sind erfunden.
+- Statistik: Bilanz des Trainers über Liga und Pokal (Elfmeterschießen zählt als
+  Unentschieden), Ligaserien, Rekordspiele, Spieler des Spieltags (Tore, Vorlagen,
+  Ergebnis, Zu-null), Elf der Saison (4-3-3, mindestens 40 % der Spiele),
+  ewige Tabellen aller Ligen seit Spielbeginn, Karrieredaten je Spieler
+  (Saison, Verein, Einsätze, Tore, Vorlagen; U19 eingeschlossen).
+- Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
+  beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
+  Titel und Aufstiege zählen nur in Saisons ohne Entlassung.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

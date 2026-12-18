@@ -4,7 +4,8 @@ import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, SeasonS
 import { aiLineup, aiTactics, squadStrength } from './ai'
 import { cupResultText, finishCups, playDueCups } from './cup'
 import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
-import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, ticketFactor, usableCapacity } from './finance'
+import { unlockAchievements } from './achievements'
+import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, SOLD_OUT, ticketFactor, usableCapacity } from './finance'
 import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
@@ -12,8 +13,9 @@ import { computeTransition } from './promotion'
 import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
-import { expectedPoints, leagueTable, tablePlace } from './table'
+import { expectedPoints, LAST_PLACE_GOAL, leagueTable, tablePlace } from './table'
 import { deliverScoutReports } from './scouting'
+import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
@@ -106,7 +108,7 @@ export function objectiveFor(state: Pick<GameState, 'players' | 'teams' | 'leagu
   if (rank <= top) return { targetPlace: top, label: `Oben mitspielen (Platz 1 bis ${top})`, kind: 'platz' }
   if (rank <= half) return { targetPlace: half, label: 'Obere Tabellenhälfte', kind: 'platz' }
   if (rank <= mid && mid < safe) return { targetPlace: mid, label: 'Sicheres Mittelfeld', kind: 'platz' }
-  if (league.level >= LOWEST_LEVEL) return { targetPlace: safe, label: 'Nicht Tabellenletzter werden', kind: 'platz' }
+  if (league.level >= LOWEST_LEVEL) return { targetPlace: safe, label: LAST_PLACE_GOAL, kind: 'platz' }
   return { targetPlace: safe, label: `Klassenerhalt (Platz ${safe})`, kind: 'klassenerhalt' }
 }
 
@@ -232,6 +234,7 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
   const state = structuredClone(prev)
   const rng = createRng(state.rngState)
   advance(state, finished, rng)
+  unlockAchievements(state)
   state.rngState = rng.getState()
   return state
 }
@@ -252,6 +255,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     if (p.injuredMatches > 0) p.injuredMatches--
   }
   const playedIds = new Set<string>()
+  const games: PlayedMatch[] = []
 
   for (const m of md) {
     const ms = finished[m.id]?.finished ? finished[m.id] : runToEnd(prepared.states[m.id])
@@ -268,7 +272,22 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       attendance: res.attendance,
     }
 
+    games.push({ match: m, played: res.played, events: res.events })
+
     if (isUser && managing) {
+      const atHome = m.homeId === state.userTeamId
+      recordUserMatch(state, {
+        own: atHome ? res.homeGoals : res.awayGoals,
+        opp: atHome ? res.awayGoals : res.homeGoals,
+        opponentId: atHome ? away.id : home.id,
+        comp: league.name,
+        league: true,
+        home: atHome,
+        side: atHome ? 'home' : 'away',
+        events: res.events,
+        attendance: atHome ? res.attendance : undefined,
+        soldOut: atHome && res.attendance >= home.stadium.capacity * SOLD_OUT,
+      })
       const o = outcomeFor(m, state.userTeamId)
       const before = state.boardConfidence
       state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds)
@@ -297,6 +316,13 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       }
     }
     applyCards(state, res.events, rng)
+  }
+
+  // Spieler des Spieltags
+  const best = playerOfMatchday(state, games, md[0]?.matchday ?? league.played + 1)
+  if (best) {
+    state.potm.push(best)
+    if (managing && best.teamId === state.userTeamId) state.stats.ownPotm++
   }
 
   // Spieler ohne Einsatz: Form pendelt langsam zur Mitte
@@ -417,6 +443,7 @@ export function endSeason(state: GameState, rng: Rng): void {
     else advanceLeague(state, l, l.matchdays.length, rng)
   }
   finishCups(state, rng)
+  recordAllTime(state)
   const transition = computeTransition(state, rng)
   state.transition = transition
   const summary = seasonSummary(state, transition)
@@ -487,5 +514,7 @@ export function seasonSummary(state: GameState, transition: Transition | null = 
     move,
     cup: cupResultText(state),
     dismissedAt: state.season.sackedAt,
+    teamOfSeason: teamOfSeason(state),
+    ownTopScorer: ownTopScorer(state),
   }
 }

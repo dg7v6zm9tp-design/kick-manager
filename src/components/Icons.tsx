@@ -79,3 +79,9 @@ export const IconCross = ({ className }: P) => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 )
+export const IconLock = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+)
