@@ -13,8 +13,9 @@ import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueTable, tablePlace } from './table'
 import { deliverScoutReports } from './scouting'
+import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
-import { advanceYouth } from './youth'
+import { advanceYouth, youthIdOf } from './youth'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
 // ---------------------------------------------------------------- Abfragen
@@ -150,7 +151,7 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
   const squad = guests ?? squadOf(state, teamId)
   if (teamId === state.userTeamId && !state.gameOver) {
     const lineup = repairLineup(team.lineup, team.tactics.formation, squad)
-    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad }
+    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods: trainingMods(state.training) }
   }
   const tactics = aiTactics(squad, squadStrength(squad), teamRating(state, opponentId), isHome, rng)
   const { lineup, bench } = aiLineup(squad, tactics)
@@ -305,6 +306,12 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     if (rng.chance(0.15)) p.form = clampForm(p.form + Math.sign(5.5 - p.form))
   }
 
+  // Trainingswoche bis zum nächsten Spieltag
+  if (managing) {
+    const text = trainingNews(applyTraining(state, rng), youthIdOf(state.userTeamId))
+    if (text) state.news.push(newsItem(state, text, 'info'))
+  }
+
   // Aufstellung des eigenen Vereins reparieren (Verletzte/Gesperrte raus)
   const user = teamById(state, state.userTeamId)
   user.lineup = repairLineup(user.lineup, user.tactics.formation, squadOf(state, user.id))
@@ -364,12 +371,15 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   if (!md || state.seasonEnded) return
   // Fällige Pokalrunden zuerst; ein eigenes Pokalspiel ist ein eigener Schritt
   if (playDueCups(state, finished, rng)) return
+  const firstNews = state.news.length
   playUserMatchday(state, md, finished, rng)
   const wb = winterBreak(state)
   // Transferfenster schließt mit dem Anpfiff dieses Spieltags
   if (league.played === 0 || league.played === wb) closeWindow(state)
   league.played++
   state.season.played = league.played
+  // Meldungen aus den Spielen tragen die Nummer dieses Spieltags
+  for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
   if (league.played === wb && !state.gameOver) {

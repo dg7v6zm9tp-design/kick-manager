@@ -65,6 +65,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     jobOffers: [],
     scouting: {},
     youthScout: 0,
+    training: 'ausgewogen',
     cupWinners: {},
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }

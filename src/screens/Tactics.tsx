@@ -6,6 +6,7 @@ import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import { chooseBench, effectiveStrength, isAvailable, lineupIssues, positionFit } from '../engine/lineup'
 import { profileOf } from '../engine/match'
 import { squadOf, teamById } from '../engine/season'
+import { TRAINING, TRAINING_LIST } from '../engine/training'
 import { useGame } from '../store/game'
 import type { Player, PlayStyle, Pressing } from '../types'
 import { sortPlayers } from './Squad'
@@ -89,6 +90,8 @@ export function Tactics() {
           {team.tactics.pressing === 'hoch' && <p className="text-xs text-mut">Hohes Pressing erobert mehr Bälle, kostet aber Kondition.</p>}
         </Card>
 
+        <TrainingCard />
+
         <p className="text-sm text-mut" aria-live="polite">
           {selected !== null
             ? 'Tippe einen anderen Platz zum Tauschen oder einen Spieler aus der Liste.'
@@ -161,5 +164,52 @@ export function Tactics() {
         </Card>
       </div>
     </div>
+  )
+}
+
+/** Wochenschwerpunkt im Training */
+function TrainingCard() {
+  const focus = useGame((s) => s.game!.training)
+  const setTraining = useGame((s) => s.setTraining)
+  const def = TRAINING[focus]
+  return (
+    <Card className="grid gap-3">
+      <div>
+        <Title>Training</Title>
+        <p className="mt-1 text-sm text-mut">Der Schwerpunkt gilt für jede Trainingswoche, bis du ihn änderst.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Trainingsschwerpunkt">
+        {TRAINING_LIST.map((id) => {
+          const d = TRAINING[id]
+          const active = id === focus
+          return (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={active}
+              onClick={() => setTraining(id)}
+              className={`min-h-14 rounded-xl px-3 py-2 text-left ${id === 'ausgewogen' ? 'col-span-2' : ''} ${active ? 'bg-club text-club-ink' : 'bg-panel2 hover:bg-line'}`}
+            >
+              <div className="text-sm font-semibold">{d.label}</div>
+              <div className={`text-xs ${active ? '' : 'text-mut'}`}>{d.text}</div>
+            </button>
+          )
+        })}
+      </div>
+      <ul className="grid gap-1 text-sm" aria-live="polite">
+        {def.pros.map((t) => (
+          <li key={t} className="flex gap-2">
+            <span className="w-3 shrink-0 font-bold text-win">+</span>
+            {t}
+          </li>
+        ))}
+        {def.cons.map((t) => (
+          <li key={t} className="flex gap-2">
+            <span className="w-3 shrink-0 font-bold text-loss">−</span>
+            {t}
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

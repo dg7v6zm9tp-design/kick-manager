@@ -6,6 +6,8 @@ export type Formation = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2'
 export type PlayStyle = 'defensiv' | 'ausgewogen' | 'offensiv'
 export type Pressing = 'niedrig' | 'mittel' | 'hoch'
 export type Side = 'home' | 'away'
+/** Wochenschwerpunkt im Training des eigenen Vereins */
+export type TrainingFocus = 'ausgewogen' | 'kondition' | 'taktik' | 'spielvorbereitung' | 'talente'
 
 export interface PlayerSeasonStats {
   apps: number
@@ -388,6 +390,8 @@ export interface GameState {
   scouting: Record<string, ScoutReport>
   /** Jugendscouting-Stufe 0–3 */
   youthScout: number
+  /** Trainingsschwerpunkt des eigenen Vereins */
+  training: TrainingFocus
   /** Pokalsieger der Vorsaison: Toto-Sieger spielt im DFB-Pokal, Bezirkssieger im Toto-Pokal */
   cupWinners: Partial<Record<CupKind, string>>
 }

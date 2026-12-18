@@ -43,9 +43,21 @@ export interface PlayerSnapshot {
   form: number
 }
 
+/** Einflüsse von außen (Training): Faktoren, 1 = neutral */
+export interface SideMods {
+  /** Verletzungsrisiko */
+  injury?: number
+  /** Kraftverlust */
+  drain?: number
+  /** Mannschaftsstärke */
+  cohesion?: number
+}
+
 export interface MatchSide {
   teamId: string
   tactics: Tactics
+  /** Trainingseinflüsse (nur eigener Verein) */
+  mods?: SideMods
   /** Spieler-IDs je Slot der Formation */
   lineup: (string | null)[]
   /** Auswechselspieler */
@@ -78,6 +90,8 @@ export interface SideState {
   autoSubs: boolean
   /** Tagesform-Faktor */
   dayForm: number
+  /** Trainingseinflüsse */
+  mods?: SideMods
 }
 
 /** Ballposition pro Minute für die 2D-Ansicht */
@@ -195,7 +209,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
   const s = STYLE_MOD[side.tactics.style]
   const pr = PRESSING_MOD[side.tactics.pressing]
   const home = which === 'home' && !state.neutral ? TUNING.homeAdvantage : 1
-  const k = home * side.dayForm
+  const k = home * side.dayForm * (side.mods?.cohesion ?? 1)
   return {
     att: (r.att / NORM.att) * f.att * s.att * k,
     mid: (r.mid / NORM.mid) * f.mid * s.mid * pr.mid * k,
@@ -232,6 +246,7 @@ function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
     condition,
     autoSubs,
     dayForm: Math.max(0.9, Math.min(1.1, rng.normal(1, TUNING.dayFormSd))),
+    ...(side.mods ? { mods: { ...side.mods } } : {}),
   }
 }
 
@@ -432,7 +447,7 @@ function simulateMinute(state: MatchState, rng: Rng) {
   // Kondition
   for (const which of ['home', 'away'] as Side[]) {
     const side = state[which]
-    const drain = TUNING.conditionDrain * PRESSING_MOD[side.tactics.pressing].drain
+    const drain = TUNING.conditionDrain * PRESSING_MOD[side.tactics.pressing].drain * (side.mods?.drain ?? 1)
     for (const op of side.onPitch) {
       side.condition[op.playerId] = Math.max(0, (side.condition[op.playerId] ?? 100) - drain * (0.85 + rng.random() * 0.3))
     }
@@ -509,7 +524,7 @@ function simulateMinute(state: MatchState, rng: Rng) {
         sendOff(state, which, off.playerId)
       }
     }
-    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute) handleInjury(state, which, rng)
+    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute * (side.mods?.injury ?? 1)) handleInjury(state, which, rng)
     aiSubstitutions(state, which, rng)
   }
 }

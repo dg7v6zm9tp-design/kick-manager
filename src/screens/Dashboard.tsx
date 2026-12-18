@@ -4,6 +4,7 @@ import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { computeTable, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
+import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
 
@@ -146,6 +147,9 @@ export function Dashboard() {
             </div>
           </div>
           <div className="mt-3 text-center text-sm text-white/80">{info}</div>
+          <button onClick={() => go('taktik')} className="mx-auto mt-1 block min-h-9 px-2 text-xs font-semibold text-white/75 underline-offset-4 hover:underline">
+            Training: {TRAINING[game.training].label} · ändern
+          </button>
           <div className="mt-4 grid gap-2">
             <Button variant="light" onClick={startLive} className="min-h-12 text-lg">
               {live ? 'Zurück zum Spiel' : 'Spiel live verfolgen'}

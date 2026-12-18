@@ -56,6 +56,9 @@ Transfers, Live-Ticker.
 - Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
   nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
   gleichzeitig) verrät den genauen Wert.
+- Training: Wochenschwerpunkt des eigenen Vereins (Ausgewogen, Kondition, Taktik,
+  Spielvorbereitung, Talentförderung), wirkt nach jedem Ligaspieltag und im Spiel.
+  Außer „Ausgewogen“ hat jeder Schwerpunkt Vor- und Nachteile; KI-Vereine trainieren ausgewogen.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

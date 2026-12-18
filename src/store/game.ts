@@ -20,7 +20,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { Formation, GameState, Player, Pressing, PlayStyle, Side, Tactics, Team } from '../types'
+import type { Formation, GameState, Player, Pressing, PlayStyle, Side, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -109,6 +109,7 @@ export interface GameStore {
   setFormation: (f: Formation) => void
   setStyle: (s: PlayStyle) => void
   setPressing: (p: Pressing) => void
+  setTraining: (focus: TrainingFocus) => void
   bestEleven: () => void
   putOnSlot: (slot: number, playerId: string) => void
   swap: (a: number, b: number) => void
@@ -230,6 +231,7 @@ export const useGame = create<GameStore>((set, get) => ({
     ),
   setStyle: (style) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, style } }))),
   setPressing: (pressing) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, pressing } }))),
+  setTraining: (training) => get().update((g) => ({ ...g, training })),
   bestEleven: () =>
     get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: autoLineup(squadOf(g, t.id), t.tactics.formation) }))),
   putOnSlot: (slot, playerId) =>

@@ -1,6 +1,7 @@
 // Speicherstände: Serialisierung, Prüfung und Migration (ohne Browser-APIs).
 import type { GameState, TeamColors } from '../types'
 import { SAVE_VERSION } from './game'
+import { isTrainingFocus } from './training'
 
 export const SAVE_APP = 'kick-manager'
 
@@ -82,6 +83,7 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     jobOffers: [],
     scouting: {},
     youthScout: 0,
+    training: 'ausgewogen',
     cupWinners: {},
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
@@ -113,6 +115,7 @@ export function validateState(s: GameState): void {
     if (typeof t.balance !== 'number' || t.balance < 0) fail(`Kontostand von ${t.name}`)
   }
   if (user!.lineup.length !== 11) fail('eigene Aufstellung')
+  if (!isTrainingFocus(s.training)) fail('Trainingsschwerpunkt')
   const teamIds = new Set(s.teams.map((t) => t.id))
   if (!Array.isArray(s.cups)) fail('Pokale fehlen')
   for (const c of s.cups) {
