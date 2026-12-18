@@ -94,6 +94,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.ticket = NORMAL_TICKET
   state.sponsor = null
   state.sponsorOffers = []
+  // Die Fans des neuen Vereins kennen den Trainer noch nicht
+  state.fans = undefined
   // Serien gelten nur beim selben Verein
   state.stats.winStreak = 0
   state.stats.unbeaten = 0

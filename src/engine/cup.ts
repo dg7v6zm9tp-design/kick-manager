@@ -10,6 +10,7 @@ import { createMatch, runToEnd, toResult, type FullResult, type MatchState } fro
 import { leagueById, squadOf, teamById, userLeague } from './query'
 import { penaltyShootout, quickScore } from './quicksim'
 import { createRng, type Rng } from './rng'
+import { fansAfterCup } from './fans'
 import { applyCards, attendanceFor, buildMatchSide, matchSeed, nextMatchFor, newsItem, updateForm } from './season'
 import { recordUserMatch } from './stats'
 import { applyMatchFitness, MIDWEEK_RECOVERY, recoverLeague } from './fitness'
@@ -449,6 +450,7 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
   const lower = cupLevel(state, opp) > cupLevel(state, user)
   if (won) state.boardConfidence = Math.min(100, state.boardConfidence + 2)
   else if (lower) state.boardConfidence = Math.max(0, state.boardConfidence - 4)
+  fansAfterCup(state, { comp: cup.name, opponent: opp.shortName, won, final: ri === n - 1, lowerOpponent: lower })
   const result = resultText(res)
   const score = `${home.shortName} – ${away.shortName} ${result}${result.endsWith('.') ? '' : '.'}`
   const text = won

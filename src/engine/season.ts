@@ -27,6 +27,7 @@ import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfS
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
+import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
 // ---------------------------------------------------------------- Abfragen
@@ -235,7 +236,7 @@ export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng
   const place = (league && league.played > 0 && tablePlace(state, home.id)) || size / 2
   // Nachfrage (mit Preis des Gastgebers) schwankt etwas; mehr als das Stadion fasst, kommen nicht
   const demand = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation, price: ticketFactor(state, home.id), capacity: Infinity })
-  const fans = Math.min(usableCapacity(state, home), demand * boost * Math.max(0.5, 1 + rng.normal(0, 0.08)))
+  const fans = Math.min(usableCapacity(state, home), demand * boost * fanCrowdFactor(state, home.id) * Math.max(0.5, 1 + rng.normal(0, 0.08)))
   return fans >= 1000 ? Math.round(fans / 10) * 10 : Math.round(fans)
 }
 
@@ -312,6 +313,12 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       userGame = { minutes, grades, outcome: o!, opponentId: atHome ? away.id : home.id, matchday: league.played + 1 }
       const before = state.boardConfidence
       state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds)
+      fansAfterLeagueMatch(state, {
+        own: atHome ? res.homeGoals : res.awayGoals,
+        opp: atHome ? res.awayGoals : res.homeGoals,
+        opponentId: atHome ? away.id : home.id,
+        home: atHome,
+      })
       if (before >= 30 && state.boardConfidence < 30) {
         state.news.push(newsItem(state, 'Der Vorstand ist unzufrieden mit den Ergebnissen. Es muss sich etwas ändern.', 'vorstand'))
       }

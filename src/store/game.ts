@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { DEFAULT_REGION } from '../data/regions'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
+import { holdFanDay } from '../engine/fans'
 import { createCupMatch, nextFixture } from '../engine/cup'
 import { createEuroMatch, EURO_DATES } from '../engine/euro'
 import { acceptJob } from '../engine/jobs'
@@ -126,6 +127,8 @@ export interface GameStore {
   setTicketLevel: (ticket: number) => void
   buildStadium: (index: number) => TransferFeedback
   pickSponsor: (index: number) => TransferFeedback
+  /** Fantag ausrichten (einmal je Halbserie) */
+  fanDay: () => TransferFeedback
   bestEleven: () => void
   putOnSlot: (slot: number, playerId: string) => void
   swap: (a: number, b: number) => void
@@ -269,6 +272,7 @@ export const useGame = create<GameStore>((set, get) => ({
   setTicketLevel: (ticket) => get().update((g) => setTicket(g, ticket)),
   buildStadium: (index) => applyTransfer(set, get, (g) => startBuild(g, index)),
   pickSponsor: (index) => applyTransfer(set, get, (g) => chooseSponsor(g, index)),
+  fanDay: () => applyTransfer(set, get, holdFanDay),
   bestEleven: () =>
     get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: autoLineup(squadOf(g, t.id), t.tactics.formation) }))),
   putOnSlot: (slot, playerId) =>

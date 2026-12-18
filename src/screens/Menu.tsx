@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FanMeter } from '../components/FanCard'
 import { ACHIEVEMENTS } from '../engine/achievements'
 import { userLeague } from '../engine/query'
 import { Crest } from '../components/Crest'
@@ -53,6 +54,7 @@ export function Menu() {
             {confidenceLabel(c)} Saisonziel: {game.season.objective.label}.
           </p>
         </div>
+        {!game.gameOver && <FanMeter game={game} />}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="ghost" onClick={() => go('statistik')}>
             Statistik &amp; Erfolge · {unlocked}/{ACHIEVEMENTS.length}
@@ -63,7 +65,7 @@ export function Menu() {
           {!game.gameOver && (
             <>
               <Button variant="ghost" onClick={() => go('verein')}>
-                Stadion, Sponsor &amp; Trainerstab
+                Stadion, Fans, Sponsor &amp; Stab
               </Button>
               <Button variant="ghost" onClick={() => go('finanzen')}>
                 Finanzen

@@ -1,6 +1,7 @@
 // Transfermarkt: Kaufen, Verkaufen, Gegenangebote, KI-Angebote, Transferfenster.
 import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } from '../types'
 import { aiLineup } from './ai'
+import { fansOnTransfer } from './fans'
 import { book, payroll, salaryCap } from './finance'
 import { autoLineup, repairLineup } from './lineup'
 import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
@@ -129,6 +130,7 @@ export function recordTransfer(
 export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number): void {
   const p = state.players[playerId]
   const fromId = p.teamId
+  fansOnTransfer(state, p, fromId, toTeamId)
   if (toTeamId) recordTransfer(state, p, fromId, toTeamId, fee)
   if (toTeamId && !isDetailed(state, toTeamId)) {
     if (fee > 0) {

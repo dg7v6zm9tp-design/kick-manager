@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { PlayerAvatar } from '../components/Face'
-import { FitnessBar, FormMeter, GradeText, MoraleText, StatusTag } from '../components/PlayerBits'
+import { FavoriteMark, FitnessBar, FormMeter, GradeText, MoraleText, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
+import { fanFavorite } from '../engine/fans'
 import { averageGrade } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { moraleOf, teamMorale } from '../engine/morale'
@@ -57,6 +58,7 @@ export function Squad() {
   const [sort, setSort] = useState<SortKey>('position')
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Alle')
   const [openId, setOpenId] = useState<string | null>(null)
+  const favoriteId = useMemo(() => fanFavorite(game)?.id, [game])
   const team = teamById(game, game.userTeamId)
   const squad = squadOf(game, team.id)
   const inXI = new Set(team.lineup)
@@ -143,6 +145,7 @@ export function Squad() {
                 <span className="min-w-0">
                   <span className="flex items-center gap-2">
                     <span className="truncate font-semibold">{playerName(p)}</span>
+                    {p.id === favoriteId && <FavoriteMark />}
                     {inXI.has(p.id) && <span className="size-2 shrink-0 rounded-full bg-club" title="in der Startelf" />}
                     <StatusTag p={p} />
                   </span>

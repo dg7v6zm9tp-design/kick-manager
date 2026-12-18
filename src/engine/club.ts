@@ -16,6 +16,7 @@ import {
   usableCapacity,
   winBonus,
 } from './finance'
+import { fanCrowdFactor } from './fans'
 import { leagueOf, teamById, userLeague } from './query'
 import type { Rng } from './rng'
 import { expectedPoints, tablePlace } from './table'
@@ -129,7 +130,7 @@ export function expectedHomeCrowd(state: GameState, ticket = state.ticket): { at
   const size = league.teamIds.length
   const place = league.played > 0 ? tablePlace(state, team.id) : size / 2
   const price = TICKET_LEVELS[ticket]?.factor ?? 1
-  const demand = expectedAttendance(team, league.level, { place, size, price, capacity: Infinity })
+  const demand = expectedAttendance(team, league.level, { place, size, price, capacity: Infinity }) * fanCrowdFactor(state, team.id)
   const capacity = usableCapacity(state, team)
   return { attendance: Math.min(capacity, demand), capacity, demand }
 }
@@ -143,7 +144,7 @@ export function fullHouse(state: GameState, teamId: string, opponentId: string):
   const size = league.teamIds.length
   const place = league.played > 0 ? tablePlace(state, teamId) : size / 2
   const awayRep = state.teams.find((t) => t.id === opponentId)?.reputation
-  const demand = expectedAttendance(team, league.level, { place, size, awayRep, price: ticketFactor(state, teamId), capacity: Infinity })
+  const demand = expectedAttendance(team, league.level, { place, size, awayRep, price: ticketFactor(state, teamId), capacity: Infinity }) * fanCrowdFactor(state, teamId)
   return demand >= usableCapacity(state, team) * FULL_HOUSE
 }
 

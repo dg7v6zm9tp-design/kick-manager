@@ -9,6 +9,7 @@ import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { EURO_DATES, nextEuroMatch } from '../engine/euro'
 import { COUNTRY_NAMES } from '../data/europe'
+import { fanLevel, fansOf } from '../engine/fans'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { playerName } from '../engine/query'
 import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, squadOf, teamById, userLeague } from '../engine/season'
@@ -38,6 +39,7 @@ export function Dashboard() {
   const report = last.find((m) => m.id === reportId)
   const tired = game.gameOver ? [] : tiredStarters(game)
   const leaving = game.gameOver ? [] : squadOf(game, team.id).filter((p) => p.wantsOut)
+  const fans = fansOf(game)
 
   // Tabellenausschnitt um den eigenen Platz
   const start = Math.max(0, Math.min(place - 3, table.length - 5))
@@ -78,6 +80,18 @@ export function Dashboard() {
                 </p>
                 <Button variant="ghost" onClick={() => go('kader')}>
                   Zum Kader
+                </Button>
+              </Card>
+            )}
+            {fans.protest && (
+              <Card className="grid gap-2 bg-loss/10">
+                <Title>Fanprotest</Title>
+                <p className="text-sm">
+                  Die Fans sind {fanLevel(fans.mood).label}: weniger Zuschauer, und der Vorstand verliert jeden Spieltag an Vertrauen. Siege, günstige
+                  Karten oder ein Fantag helfen.
+                </p>
+                <Button variant="ghost" onClick={() => go('verein')}>
+                  Zu den Fans
                 </Button>
               </Card>
             )}

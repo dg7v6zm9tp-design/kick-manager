@@ -14,7 +14,8 @@ mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mi
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
 Talente aus der eigenen U19 hochziehen, die Jugendakademie auf bis zu 50 Plätze ausbauen,
 fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
-ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen
+ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
+(Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler), ein Vereinsmuseum (Titel,
@@ -44,7 +45,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote,
   Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
-  Stadion und Sponsor, Spielergesichter,
+  Stadion und Sponsor, Fans, Spielergesichter,
   Statistik, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage

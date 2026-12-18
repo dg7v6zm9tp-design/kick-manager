@@ -15,6 +15,7 @@ import { runToEnd, type MatchState } from './match'
 import { leagueById, newsItem, teamById } from './query'
 import { penaltyShootout, quickScore } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
+import { fansAfterCup, shiftFans } from './fans'
 import { attendanceFor } from './season'
 import { recordUserMatch } from './stats'
 import { leagueTable } from './table'
@@ -609,6 +610,11 @@ function playUserEuro(state: GameState, comp: EuroComp, i: number, m: CupTie, do
   const ownGoals = atHome ? res.homeGoals : res.awayGoals
   const oppGoals = atHome ? res.awayGoals : res.homeGoals
   if (won || (!fx.knockout && ownGoals > oppGoals)) state.boardConfidence = Math.min(100, state.boardConfidence + (final ? 6 : 2))
+  if (fx.knockout) fansAfterCup(state, { comp: comp.name, opponent: opp.shortName, won, final, lowerOpponent: false, euro: true })
+  else if (ownGoals !== oppGoals) {
+    const win = ownGoals > oppGoals
+    shiftFans(state, win ? 2 : -1, `${comp.name}: ${win ? 'Sieg' : 'Niederlage'} ${atHome ? 'gegen' : 'bei'} ${opp.shortName} (${ownGoals}:${oppGoals})`)
+  }
   const result = legText(res, fx.aggregate)
   const score = `${home.shortName} – ${away.shortName} ${result}${result.endsWith('.') ? '' : '.'}`
   let text = score

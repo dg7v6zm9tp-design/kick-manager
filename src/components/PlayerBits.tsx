@@ -92,6 +92,23 @@ export function StatusTag({ p }: { p: Player }) {
   return null
 }
 
+export function HeartIcon({ className = 'size-3.5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} aria-hidden fill="currentColor">
+      <path d="M8 14.2 6.9 13.2C3 9.7.5 7.4.5 4.6.5 2.4 2.2.7 4.4.7c1.2 0 2.4.6 3.1 1.5h1C9.2 1.3 10.4.7 11.6.7c2.2 0 3.9 1.7 3.9 3.9 0 2.8-2.5 5.1-6.4 8.6L8 14.2Z" />
+    </svg>
+  )
+}
+
+/** Herz neben dem Namen des Publikumslieblings */
+export function FavoriteMark() {
+  return (
+    <span className="inline-flex shrink-0 text-draw" title="Publikumsliebling" aria-label="Publikumsliebling" role="img">
+      <HeartIcon />
+    </span>
+  )
+}
+
 /** Modales Fenster: unten auf dem Handy, mittig auf großen Bildschirmen */
 export function Sheet({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
   useEffect(() => {

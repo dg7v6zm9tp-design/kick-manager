@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FanCard } from '../components/FanCard'
 import { Feedback } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
 import { buildBlocker, buildOffers, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
@@ -21,6 +22,7 @@ export function Club() {
       <div className="grid content-start gap-4">
         <StadiumCard game={game} />
         <TicketCard game={game} />
+        <FanCard game={game} />
       </div>
       <div className="grid content-start gap-4">
         <SponsorCard game={game} />

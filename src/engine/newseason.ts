@@ -15,6 +15,7 @@ import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
 import { updateLegends } from './museum'
+import { FAVORITE_FREE, fanFavorite, fansAfterSeason, shiftFans } from './fans'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { aiMarket, trimTicker } from './market'
@@ -176,6 +177,8 @@ export function startNewSeason(prev: GameState): GameState {
   driftEuroRatings(state, rng)
 
   // 5. Karrieredaten, Entwicklungskurve und Vereinslegenden sichern, dann Entwicklung und Karriereende
+  const favorite = sameClub ? fanFavorite(state) : null
+  let favoriteLeft = false
   closeCareerSeason(state)
   closeGrowthSeason(state)
   updateLegends(state)
@@ -215,6 +218,7 @@ export function startNewSeason(prev: GameState): GameState {
         p.salary = salaryFor(p.strength, p.age)
       } else {
         if (team.id === userId) userNews.push({ text: `Der Vertrag von ${playerName(p)} ist ausgelaufen – er verlässt den Verein.`, kind: 'transfer' })
+        if (p.id === favorite?.id) favoriteLeft = true
         p.teamId = null
         p.shirt = 0
         p.contractYears = 0
@@ -353,6 +357,11 @@ export function startNewSeason(prev: GameState): GameState {
   state.transition = null
   state.jobOffers = []
   state.boardConfidence = sameClub ? clamp(Math.round(state.boardConfidence * 0.6 + 30), 0, 100) : 55
+  // Fans: Saisonbilanz, ablösefreier Abgang des Publikumslieblings, Sommerpause
+  if (sameClub && lastSummary) {
+    if (favoriteLeft && favorite) shiftFans(state, FAVORITE_FREE, `Publikumsliebling ${playerName(favorite)} geht ablösefrei`)
+    fansAfterSeason(state, lastSummary)
+  }
   for (const id of Object.keys(state.scouting)) if (!state.players[id]) delete state.scouting[id]
 
   // 14. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen

@@ -319,6 +319,7 @@ export type LedgerKind =
   | 'europa'
   | 'akademie'
   | 'umbuchung'
+  | 'fans'
 
 export interface LedgerEntry {
   season: number
@@ -728,4 +729,27 @@ export interface GameState {
   euroWinners: Partial<Record<EuroKind, string>>
   /** Vereinsmuseum: Team-ID → Rekordspieler aller Vereine, die du trainiert hast */
   legends?: Record<string, Legend[]>
+  /** Fans des eigenen Vereins (fehlt = Ausgangsstimmung) */
+  fans?: FanState
+}
+
+/** Stimmung der Fans des eigenen Vereins */
+export interface FanState {
+  /** 0–100, Ausgangswert 60 */
+  mood: number
+  /** Fanprotest läuft (beginnt unter 25, endet ab 35) */
+  protest: boolean
+  /** jüngste Gründe für Stimmungswechsel, neueste zuerst */
+  log: FanEntry[]
+  /** noch nicht verbuchter Bruchteil der Wirkung auf das Vorstandsvertrauen */
+  carry?: number
+  /** Halbserie des letzten Fantags, z. B. "3-1" */
+  fanDay?: string
+}
+
+export interface FanEntry {
+  season: number
+  matchday: number
+  delta: number
+  text: string
 }

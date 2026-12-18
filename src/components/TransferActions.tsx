@@ -13,9 +13,11 @@ import {
   talksBroken,
   transferWindow,
 } from '../engine/transfers'
+import { FAVORITE_SALE, fanFavorite } from '../engine/fans'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
+import { FavoriteMark } from './PlayerBits'
 import { Button } from './ui'
 
 export function Feedback({ fb }: { fb: TransferFeedback | null }) {
@@ -108,9 +110,18 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
   const window = transferWindow(game)
   const offer = game.offers.find((o) => o.playerId === player.id && o.status === 'offen')
   if (player.teamId !== game.userTeamId) return <Feedback fb={fb} />
+  const favorite = fanFavorite(game)?.id === player.id
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
       {!window.open && <p className="text-sm text-mut">{window.label}</p>}
+      {favorite && (
+        <p className="flex items-start gap-2 text-sm">
+          <span className="mt-0.5 shrink-0">
+            <FavoriteMark />
+          </span>
+          <span>Er ist der Publikumsliebling. Ein Verkauf kostet {-FAVORITE_SALE} Punkte Fanstimmung und kann einen Protest auslösen.</span>
+        </p>
+      )}
       <ContractActions game={game} player={player} />
       {offer ? (
         <>

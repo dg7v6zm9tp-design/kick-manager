@@ -7,6 +7,7 @@ import type { GameState, League, MatchEvent, Player, Position, Team } from '../t
 import { unlockAchievements } from './achievements'
 import { ACADEMY_LEVELS, academyBuildCost, academyCapacity, academyLevel, MAX_ACADEMY, theAcademy, toAcademy } from './academy'
 import { careerLine } from './stats'
+import { shiftFans } from './fans'
 import { book } from './finance'
 import { generatePlayer, type IdSource } from './generator'
 import { squadOf, teamById, userLeague } from './query'
@@ -341,6 +342,7 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   const text = `${p.firstName} ${p.lastName} rückt aus der U19 in den Kader auf (Vertrag über 3 Saisons).`
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
   state.stats.promotedYouth++
+  shiftFans(state, 1, `Eigengewächs ${p.firstName} ${p.lastName} rückt auf`)
   unlockAchievements(state)
   return { state, outcome: 'angenommen', message: text }
 }

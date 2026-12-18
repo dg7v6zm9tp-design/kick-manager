@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { POSITION_LABEL } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
+import { fanFavorite } from '../engine/fans'
 import { averageGrade } from '../engine/grades'
 import { resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
 import { moraleOf, SQUAD_ROLE_LABEL, squadRoles } from '../engine/morale'
@@ -11,7 +12,7 @@ import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
-import { FitnessBar, FitnessText, FormMeter, GradeText, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
+import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
 import { PlayerFace } from './Face'
 import { GrowthChart } from './GrowthChart'
 import { Feedback } from './TransferActions'
@@ -25,6 +26,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
   const youth = isYouthPlayer(game, p)
   const avg = averageGrade(p.stats)
   const roles = ownRoles(game, p)
+  const favorite = p.teamId === game.userTeamId && !game.gameOver && fanFavorite(game)?.id === p.id
   return (
     <Sheet
       onClose={onClose}
@@ -41,6 +43,11 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   {r}
                 </span>
               ))}
+              {favorite && (
+                <span className="inline-flex items-center gap-1 rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">
+                  <HeartIcon className="size-3" /> Publikumsliebling
+                </span>
+              )}
             </div>
             <h3 className="mt-1 font-display text-3xl font-bold leading-tight">
               {p.shirt > 0 && <span className="text-mut">{p.shirt} </span>}

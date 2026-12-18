@@ -129,6 +129,20 @@ Transfers, Live-Ticker.
   Saisons mit Entlassung), Chronik, Vereinslegenden nach Ligaeinsätzen und Toren. Legenden
   werden zum Saisonwechsel aus den Karrieredaten fortgeschrieben (je Verein die 30 mit den
   meisten Einsätzen und die 15 besten Torschützen) und bleiben nach dem Karriereende erhalten.
+- Fans (src/engine/fans.ts): Stimmung 0–100 nur beim eigenen Verein (fehlt = 60). Ligaspiel:
+  Sieg +3, Niederlage −3, Überraschung nach Stärke bis ±2, ab drei Toren Abstand ±1, bei
+  Heimspielen Preisstufe +1/+0,5/0/−0,6/−1,2; danach 4 % zurück zur Mitte. Pokal: weiter +2,
+  Titel +6 (Europapokal +10), Aus −1, gegen eine tiefere Klasse −4; Europapokal-Ligaphase
+  Sieg +2, Niederlage −1. Saisonwechsel: Meister +8, Aufstieg +10, Abstieg −12, sonst
+  Saisonziel +3/−4, dann 30 % zur Mitte. Transfers: Publikumsliebling verkauft −15 (läuft sein
+  Vertrag aus −8), Leistungsträger (Top 3) −4, Neuzugang stärker als der Beste +4, mindestens
+  so stark wie der Drittbeste +2; Eigengewächs hochgezogen +1. Wirkung: Zuschauernachfrage
+  ×(1 + (Stimmung − 60) × 0,4 %) und Vorstand (Stimmung − 60)/80 je Ligaspieltag (in ganzen
+  Punkten, Rest wird gesammelt). Unter 25 Fanprotest (Zuschauer −8 %, Vorstand −1 je
+  Spieltag), vorbei ab 35. Publikumsliebling wird berechnet, nicht gespeichert: ab 15
+  Ligaeinsätzen für den Verein (Eigengewächs ab 5), Einsätze, Tore, Saisons, Eigengewächs,
+  Notenschnitt. Fantag einmal je Halbserie: 1,5 % des Gehaltsbudgets (mindestens 1.000 €),
+  +8 Stimmung. Beim Jobwechsel beginnen die Fans des neuen Vereins bei 60.
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.
