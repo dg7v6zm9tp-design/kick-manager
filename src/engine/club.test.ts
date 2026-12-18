@@ -172,9 +172,10 @@ describe('Eintrittspreise', () => {
 
   it('Zuschauereinnahmen werden zum eigenen Preis gebucht', () => {
     let g = skipCups({ ...makeCareer(10, 7), ticket: 4 })
-    // bis zum ersten Heimspiel spielen
-    for (let i = 0; i < 4 && !g.ledger.some((e) => e.kind === 'zuschauer'); i++) g = playRound(g)
-    const gate = g.ledger.find((e) => e.kind === 'zuschauer')!
+    // bis zum ersten Heimspiel in der Liga spielen (Pokalspiele zählen nicht)
+    const leagueGate = (e: GameState['ledger'][number]) => e.kind === 'zuschauer' && !/pokal/i.test(e.text)
+    for (let i = 0; i < 4 && !g.ledger.some(leagueGate); i++) g = playRound(g)
+    const gate = g.ledger.find(leagueGate)!
     const match = userLeague(g).matchdays.flat().find((m) => m.homeId === g.userTeamId && m.result)!
     expect(gate.amount).toBe(Math.round(match.result!.attendance! * gatePrice(g, g.userTeamId, userLeague(g).level)))
   })

@@ -63,7 +63,9 @@ describe('Transferticker', () => {
     }
     expect(deals.every((d) => d.toId !== g.userTeamId && d.fromId !== g.userTeamId)).toBe(true)
     const real = deals.filter((d) => !d.flavor && d.fee > 0)
-    for (const d of real) expect(teamById(g, d.toId).balance).toBeLessThan(balances[d.toId] + 1)
+    // Käufer zahlen die Ablöse (Verkäufe im selben Fenster bringen Geld zurück)
+    const sold = (id: string) => real.filter((d) => d.fromId === id).reduce((s, d) => s + d.fee, 0)
+    for (const d of real) expect(teamById(g, d.toId).balance).toBeLessThan(balances[d.toId] + sold(d.toId) + 1)
     // Topwechsel: erfundene Spieler ohne Datensatz und ohne Buchungen
     const flavor = deals.filter((d) => d.flavor)
     expect(flavor.length).toBeGreaterThan(0)

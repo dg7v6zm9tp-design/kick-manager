@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createCupMatch,
+  cupEligible,
   cupEntrants,
   cupLevel,
   cupOf,
@@ -19,6 +20,7 @@ import { startNewSeason } from './newseason'
 import { createRng } from './rng'
 import { playMatchday, teamById, userLeague } from './season'
 import { finishSeason, makeCareer } from './testkit'
+import { teamRating } from './world'
 import type { Cup, GameState } from './../types'
 
 const isPow2 = (n: number) => n > 0 && (n & (n - 1)) === 0
@@ -78,9 +80,13 @@ describe('Teilnehmer', () => {
 
   it('der eigene Verein spielt je nach Klasse DFB-, Toto- oder Bezirkspokal', () => {
     expect(cupOf(makeCareer(1, 1), makeCareer(1, 1).userTeamId)?.kind).toBe('dfb')
-    // der stärkste bayerische Regionalligist bekommt den DFB-Pokal-Platz, ein schwächerer spielt Toto-Pokal
+    // der stärkste Regionalligist des Verbands bekommt den DFB-Pokal-Platz, ein schwächerer spielt Landespokal
     const top4 = makeCareer(1, 4)
-    if (!teamById(top4, top4.userTeamId).reserve) expect(cupOf(top4, top4.userTeamId)?.kind).toBe('dfb')
+    const best = top4.teams
+      .filter((t) => cupLevel(top4, t) === 4 && t.verband === 'by' && cupEligible(t))
+      .sort((a, b) => teamRating(top4, b.id) - teamRating(top4, a.id))[0]
+    expect(cupEntrants(top4).dfb).toContain(best.id)
+    if (!teamById(top4, top4.userTeamId).reserve) expect(cupOf(top4, top4.userTeamId)?.kind).toBe(best.id === top4.userTeamId ? 'dfb' : 'toto')
     const l4 = makeCareer(1, 4, 12)
     const own4 = cupOf(l4, l4.userTeamId)
     // zweite Mannschaften sind nicht startberechtigt
@@ -199,5 +205,31 @@ describe('Pokal im Saisonablauf', () => {
     expect(next.cupWinners).toEqual(winners)
     expect(next.cups.every((c) => c.current === 0 && c.rounds[0].ties.length > 0)).toBe(true)
     if (teamById(next, winners.toto!).reserve === false) expect(allEntrants(next)).toContain(winners.toto)
+  })
+})
+
+describe('Pokale der Landesverbände', () => {
+  it('Westfalen: Westfalenpokal und Kreispokal mit Vereinen des Verbands', () => {
+    const g = makeCareer(3, 8, 0, 'muensterland')
+    const names = g.cups.map((c) => c.name)
+    expect(names).toContain('DFB-Pokal')
+    expect(names).toContain('Westfalenpokal')
+    expect(names).toContain('Kreispokal Münster')
+    const e = cupEntrants(g)
+    for (const id of e.toto) expect(teamById(g, id).verband).toBe('wf')
+    expect(e.toto.length).toBeGreaterThanOrEqual(16)
+  })
+
+  it('kleine Verbände füllen den Landespokal mit der 6. Klasse auf', () => {
+    const g = makeCareer(4, 9, 0, 'saarland')
+    expect(g.cups.map((c) => c.name)).toContain('Saarlandpokal')
+    const e = cupEntrants(g)
+    expect(e.toto.length).toBeGreaterThanOrEqual(16)
+    for (const id of e.toto) expect(teamById(g, id).verband).toBe('sl')
+  })
+
+  it('Bayern behält Toto-Pokal und Bezirkspokal', () => {
+    const g = makeCareer(5, 9, 0, 'schwaben')
+    expect(g.cups.map((c) => c.name)).toEqual(['DFB-Pokal', 'Toto-Pokal', 'Bezirkspokal Schwaben'])
   })
 })

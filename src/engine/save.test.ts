@@ -63,6 +63,29 @@ describe('Speicherstand', () => {
     expect(state.version).toBe(SAVE_VERSION)
   })
 
+  it('hebt Spielstände aus der Bayern-Version auf alle Landesverbände', () => {
+    const g = game()
+    const file = JSON.parse(serializeSave(g))
+    file.version = 2
+    const teams = file.state.teams as Record<string, unknown>[]
+    // alter Stand: Bayern-Kennzeichen statt Verband und Oberliga
+    for (const t of teams) {
+      t.bavarian = t.verband === 'by'
+      if (t.verband === 'by') t.half = t.oberliga === 'by-nord' ? 'Nord' : 'Süd'
+      delete t.verband
+      delete t.oberliga
+    }
+    const pool = teams.find((t) => t.leagueId === 'extern-ol')!
+    pool.leagueId = 'extern-by'
+    const { state } = parseSave(JSON.stringify(file))
+    expect(state.version).toBe(SAVE_VERSION)
+    const byName = (name: string) => state.teams.find((t) => t.name === name)!
+    expect(byName('1. FC Nürnberg')).toMatchObject({ verband: 'by', oberliga: 'by-nord' })
+    expect(byName('Borussia Dortmund')).toMatchObject({ verband: 'wf', oberliga: 'wf' })
+    expect(state.teams.find((t) => t.id === pool.id)!.leagueId).toBe('extern-ol')
+    expect(state.teams.some((t) => 'bavarian' in t || 'half' in t)).toBe(false)
+  })
+
   it('liefert Kurzinfo und Dateinamen', () => {
     const g = game()
     const meta = saveMeta(g, 'x')

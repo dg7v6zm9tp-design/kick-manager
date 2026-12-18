@@ -12,7 +12,7 @@ import { ACADEMY_LEVELS, academyBuildCost, academyLevel, academyUpkeep, MAX_ACAD
 import { formatMoney } from '../engine/value'
 import {
   YOUTH_MAX_AGE,
-  YOUTH_SCOUT_LABELS,
+  youthScoutLabels,
   youthContractSalary,
   youthLeague,
   youthScoutFee,
@@ -249,7 +249,7 @@ function YouthScouting({ game }: { game: GameState }) {
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {YOUTH_SCOUT_LABELS.map((label, level) => {
+        {youthScoutLabels(game).map((label, level) => {
           const fee = youthScoutFee(club, level)
           const active = game.youthScout === level
           return (

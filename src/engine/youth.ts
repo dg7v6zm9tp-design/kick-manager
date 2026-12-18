@@ -13,7 +13,8 @@ import { squadOf, teamById, userLeague } from './query'
 import { quickScore, ratingsOf } from './quicksim'
 import { createRng, type Rng } from './rng'
 import { MAX_SQUAD, nextShirt, type TransferResult } from './transfers'
-import { levelMean } from './world'
+import { levelMean, regionById } from './world'
+import { verbandById } from '../data/verbaende'
 import { roundMoney, salaryFor, marketValue } from './value'
 
 export const YOUTH_LEAGUE_ID = 'jugend'
@@ -24,7 +25,10 @@ export const YOUTH_SQUAD = 18
 export const YOUTH_MAX_AGE = 18
 /** Jahresgebühr des Jugendscoutings in Anteilen des Gehaltsbudgets (Stufe 0–3) */
 export const YOUTH_SCOUT_RATES = [0, 0.01, 0.025, 0.05]
-export const YOUTH_SCOUT_LABELS = ['Kein Scouting', 'Region', 'Bayern', 'Deutschland']
+/** Stufen des Jugendscoutings; die dritte Stufe sucht im eigenen Bundesland */
+export function youthScoutLabels(state: Pick<GameState, 'bezirk'>): string[] {
+  return ['Kein Scouting', 'Region', verbandById(regionById(state.bezirk).verband).land, 'Deutschland']
+}
 
 const POSITIONS: Position[] = ['TW', 'TW', 'IV', 'IV', 'IV', 'AV', 'AV', 'AV', 'ZM', 'ZM', 'ZM', 'OM', 'OM', 'FL', 'FL', 'ST', 'ST', 'ST']
 
@@ -37,13 +41,13 @@ export function youthIdOf(teamId: string): string {
 }
 
 /** Name der Jugendliga je nach Spielklasse des Vereins */
-export function youthLeagueName(level: number): string {
+export function youthLeagueName(level: number, verband = 'by'): string {
   if (level <= 2) return 'A-Junioren-Bundesliga'
   // in der 3. Liga spielen Vereine aus ganz Deutschland
   if (level === 3) return 'A-Junioren-Regionalliga'
-  if (level === 4) return 'A-Junioren-Bayernliga'
+  if (level === 4) return `A-Junioren-${verbandById(verband).youth}`
   if (level <= 6) return 'A-Junioren-Landesliga'
-  if (level <= 8) return 'A-Junioren-Bezirksoberliga'
+  if (level <= 8) return verband === 'by' ? 'A-Junioren-Bezirksoberliga' : 'A-Junioren-Bezirksliga'
   return 'A-Junioren-Kreisliga'
 }
 
@@ -218,7 +222,7 @@ export function setupYouth(state: GameState, rng: Rng, ids: IdSource, schedule: 
   const league: League = {
     id: YOUTH_LEAGUE_ID,
     level,
-    name: youthLeagueName(level),
+    name: youthLeagueName(level, regionById(state.bezirk).verband),
     short: 'U19',
     kind: 'jugend',
     teamIds: [own.id, ...rivals.map((t) => t.id)],
@@ -374,9 +378,9 @@ export function setYouthScout(prev: GameState, level: number): TransferResult {
   const cost = Math.max(0, youthScoutFee(team, level) - youthScoutPaid(prev))
   if (cost > team.balance) return { state: prev, outcome: 'fehler', message: `Dafür fehlt das Geld (${cost.toLocaleString('de-DE')} €).` }
   const state = structuredClone(prev)
-  if (cost > 0) book(state, state.userTeamId, -cost, 'jugend', `Jugendscouting: ${YOUTH_SCOUT_LABELS[level]}`)
+  if (cost > 0) book(state, state.userTeamId, -cost, 'jugend', `Jugendscouting: ${youthScoutLabels(prev)[level]}`)
   state.youthScout = level
-  return { state, outcome: 'angenommen', message: `Jugendscouting: ${YOUTH_SCOUT_LABELS[level]}.` }
+  return { state, outcome: 'angenommen', message: `Jugendscouting: ${youthScoutLabels(prev)[level]}.` }
 }
 
 /** Zu Saisonbeginn: Jahresgebühr der aktuellen Stufe, sonst Rückstufung */
@@ -385,10 +389,10 @@ export function renewYouthScout(state: GameState): string | null {
   const team = teamById(state, state.userTeamId)
   let level = state.youthScout
   while (level > 0 && youthScoutFee(team, level) > team.balance) level--
-  if (level > 0) book(state, team.id, -youthScoutFee(team, level), 'jugend', `Jugendscouting: ${YOUTH_SCOUT_LABELS[level]}`, 0)
+  if (level > 0) book(state, team.id, -youthScoutFee(team, level), 'jugend', `Jugendscouting: ${youthScoutLabels(state)[level]}`, 0)
   const changed = level !== state.youthScout
   state.youthScout = level
-  return changed ? `Das Geld reicht nicht – das Jugendscouting wird auf „${YOUTH_SCOUT_LABELS[level]}“ zurückgestuft.` : null
+  return changed ? `Das Geld reicht nicht – das Jugendscouting wird auf „${youthScoutLabels(state)[level]}“ zurückgestuft.` : null
 }
 
 /**

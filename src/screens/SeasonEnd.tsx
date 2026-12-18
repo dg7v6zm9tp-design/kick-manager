@@ -11,7 +11,7 @@ import { describeCupResult } from '../engine/cup'
 import { describeEuroResult } from '../engine/euro'
 import { MAX_SQUAD } from '../engine/transfers'
 import { leavingYouth } from '../engine/youth'
-import { bezirkById } from '../engine/world'
+import { destinationName } from '../engine/world'
 import { useGame } from '../store/game'
 import type { GameState, PlayoffResult, SeasonSummary } from '../types'
 import { IconTable } from '../components/Icons'
@@ -281,8 +281,7 @@ function Movements({ game, leagueId }: { game: GameState; leagueId: string }) {
   const out = Object.entries(t.moves).filter(([id]) => league.teamIds.includes(id))
   const incoming = Object.entries(t.moves).filter(([, to]) => to === leagueId)
   if (out.length === 0 && incoming.length === 0) return null
-  const otherHalf = bezirkById(game.bezirk).bayernliga === 'Nord' ? 'Süd' : 'Nord'
-  const where = (to: string) => leagueById(game, to)?.name ?? (to === 'extern' ? 'andere Regionalliga' : to === 'extern-by' ? `Bayernliga ${otherHalf}` : 'B-Klasse')
+  const where = (id: string, to: string) => destinationName(game, teamById(game, id), to)
   return (
     <Card className="grid gap-3 sm:grid-cols-2">
       <div>
@@ -296,7 +295,7 @@ function Movements({ game, leagueId }: { game: GameState; leagueId: string }) {
                 <Crest team={team} size={22} />
                 <span className="min-w-0 flex-1 truncate">{team.shortName}</span>
                 <span className={up ? 'text-win' : 'text-loss'}>
-                  {up ? '▲' : '▼'} {where(to)}
+                  {up ? '▲' : '▼'} {where(id, to)}
                 </span>
               </li>
             )

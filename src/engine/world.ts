@@ -1,20 +1,19 @@
-// Ligensystem: Spielklassen von der Bundesliga bis zur A-Klasse, Vereine,
+// Ligensystem: Spielklassen von der Bundesliga bis zur untersten Kreisklasse, Vereine,
 // Detailgrad (nur die eigene Liga hat ausgespielte Kader).
 import {
+  ALL_REAL_CLUBS,
   AMATEUR_COLORS,
-  BAYERNLIGA_NORD,
-  BAYERNLIGA_SUED,
-  BEZIRKE,
   BUNDESLIGA,
   CLUB_FORMS,
+  CLUB_FORMS_NORTH_EAST,
   DRITTE_LIGA,
-  REGIONALLIGA_ANDERE,
-  REGIONALLIGA_BAYERN,
+  OBERLIGA_CLUBS,
+  REGIONALLIGEN,
   ZWEITE_BUNDESLIGA,
-  type Bezirk,
-  type BezirkId,
   type ClubSeed,
 } from '../data/germany'
+import { regionById, REGIONS, type Region } from '../data/regions'
+import { OBERLIGEN, oberligaById, REGIONALLIGA_NAMES, verbandById, type RegionalligaId } from '../data/verbaende'
 import type { GameState, League, Player, Team } from '../types'
 import { squadStrength } from './ai'
 import {
@@ -75,22 +74,35 @@ export function levelDef(level: number): LevelDef {
   return LEVELS[clamp(level, 1, LOWEST_LEVEL) - 1]
 }
 
-export function bezirkById(id: string): Bezirk {
-  return BEZIRKE.find((b) => b.id === id) ?? BEZIRKE[0]
-}
+export { regionById }
 
 export const leagueIdOf = (level: number) => `l${level}`
 /** Vereine anderer Regionalligen (Auf- und Absteiger der 3. Liga) */
 export const POOL_EXTERN = 'extern'
-/** Vereine der anderen Bayernliga-Staffel */
-export const POOL_BAYERN = 'extern-by'
-/** Verein verlässt das Ligensystem (Abstieg in die B-Klasse) */
+/** Vereine der anderen Oberligen derselben Regionalliga */
+export const POOL_OBERLIGA = 'extern-ol'
+/** Verein verlässt das Ligensystem (Abstieg unter die unterste Klasse) */
 export const OUT = 'raus'
 
 /** Feste Zahl an Absteigern je Spielklasse (Bundesliga und 2. Liga: 2 direkt + Relegation) */
 export const FIXED_DOWN: Record<number, number> = { 1: 2, 2: 2, 3: 4, 4: 3, 5: 3, 6: 3, 7: 2, 8: 2, 9: 2, 10: 2 }
 
-export function leagueNames(level: number, bezirk: Bezirk): { name: string; short: string } {
+/** Regionalliga eines Vereins (aus seiner Oberliga) */
+export function regionalligaOf(team: Pick<Team, 'oberliga'>): RegionalligaId | undefined {
+  return team.oberliga ? oberligaById(team.oberliga).rl : undefined
+}
+
+/** Regionalliga und Oberliga der gewählten Region */
+export function homeLeagues(regionId: string): { region: Region; oberliga: string; rl: RegionalligaId } {
+  const region = regionById(regionId)
+  return { region, oberliga: region.oberliga, rl: oberligaById(region.oberliga).rl }
+}
+
+function fill(template: string, region: Region): string {
+  return template.replace('{s}', region.staffel).replace('{r}', region.name).replace('{k}', region.kreis)
+}
+
+export function leagueNames(level: number, region: Region): { name: string; short: string } {
   switch (level) {
     case 1:
       return { name: 'Bundesliga', short: 'Bundesliga' }
@@ -99,20 +111,47 @@ export function leagueNames(level: number, bezirk: Bezirk): { name: string; shor
     case 3:
       return { name: '3. Liga', short: '3. Liga' }
     case 4:
-      return { name: 'Regionalliga Bayern', short: 'Regionalliga' }
-    case 5:
-      return { name: `Bayernliga ${bezirk.bayernliga}`, short: 'Bayernliga' }
-    case 6:
-      return { name: `Landesliga ${bezirk.landesliga}`, short: 'Landesliga' }
-    case 7:
-      return { name: `Bezirksliga ${bezirk.name}`, short: 'Bezirksliga' }
-    case 8:
-      return { name: `Kreisliga ${bezirk.kreis}`, short: 'Kreisliga' }
-    case 9:
-      return { name: `Kreisklasse ${bezirk.kreis}`, short: 'Kreisklasse' }
-    default:
-      return { name: `A-Klasse ${bezirk.kreis}`, short: 'A-Klasse' }
+      return { name: REGIONALLIGA_NAMES[oberligaById(region.oberliga).rl], short: 'Regionalliga' }
+    case 5: {
+      const ol = oberligaById(region.oberliga)
+      return { name: ol.name, short: ol.short }
+    }
+    default: {
+      const [name, short] = verbandById(region.verband).levels[Math.min(level, 10) - 6]
+      return { name: fill(name, region), short }
+    }
   }
+}
+
+/** Name des Landespokals und des Kreis- bzw. Bezirkspokals der Region */
+export function regionCupNames(regionId: string): { land: string; local: string } {
+  const region = regionById(regionId)
+  const verband = verbandById(region.verband)
+  return { land: verband.cup, local: fill(verband.localCup, region) }
+}
+
+/** Liga eines Vereins außerhalb des modellierten Ligensystems (Pools) */
+export function poolLeagueName(team: Pick<Team, 'leagueId' | 'oberliga'>): string | null {
+  if (team.leagueId === POOL_EXTERN) {
+    const rl = regionalligaOf(team)
+    return rl ? REGIONALLIGA_NAMES[rl] : 'Regionalliga (anderer Verband)'
+  }
+  if (team.leagueId === POOL_OBERLIGA) return team.oberliga ? oberligaById(team.oberliga).name : 'Oberliga'
+  return null
+}
+
+/** Ziel eines Auf- oder Abstiegs als Text */
+export function destinationName(state: Pick<GameState, 'leagues' | 'bezirk'>, team: Pick<Team, 'oberliga'>, to: string): string {
+  const league = leagueById(state, to)
+  if (league) return league.name
+  const pool = poolLeagueName({ leagueId: to, oberliga: team.oberliga })
+  if (pool) return pool
+  return belowLowest(state)
+}
+
+/** Klasse unter der untersten modellierten Spielklasse (z. B. B-Klasse) */
+export function belowLowest(state: Pick<GameState, 'bezirk'>): string {
+  return verbandById(regionById(state.bezirk).verband).below
 }
 
 /** Haushalt eines Vereins aus seiner Stärke */
@@ -141,38 +180,55 @@ export function teamFromSeed(seed: ClubSeed, level: number, leagueId: string, rn
     },
     leagueId,
     rating: seed.rating,
-    bavarian: seed.bavarian,
+    verband: seed.verband,
+    oberliga: seed.oberliga,
     reserve: seed.reserve,
-    half: seed.half,
   }
 }
 
-/** Erzeugt Amateurvereine aus echten Ortsnamen eines Bezirks */
-export function amateurSeeds(bezirk: Bezirk, level: number, count: number, used: Set<string>, rng: Rng): ClubSeed[] {
+/** Verbände mit Vereinsformen des Nordens und Ostens (kaum DJK) */
+const NORTH_EAST = new Set(['ns', 'hb', 'hh', 'sh', 'be', 'bb', 'mv', 'sn', 'st', 'th'])
+
+/** Kürzel aus einem Ortsnamen, z. B. „Bad Tölz“ → BTÖ */
+export function placeAbbr(place: string): string {
+  const words = place.replace(/\(.*\)/, '').trim().split(/[\s-]+/).filter(Boolean)
+  const letters = (w: string) => w.replace(/[^A-Za-zÄÖÜäöüß]/g, '')
+  const abbr = words.length > 1 ? letters(words[0]).slice(0, 1) + letters(words[words.length - 1]).slice(0, 2) : letters(words[0] ?? place).slice(0, 3)
+  return abbr.toUpperCase().slice(0, 3)
+}
+
+/** Erzeugt Amateurvereine aus echten Ortsnamen einer Region */
+export function amateurSeeds(region: Region, level: number, count: number, used: Set<string>, rng: Rng): ClubSeed[] {
   const [lo, hi] = levelDef(level).strength
-  const free = rng.shuffle(bezirk.places.filter((p) => !used.has(p)))
+  const forms = NORTH_EAST.has(region.verband) ? CLUB_FORMS_NORTH_EAST : CLUB_FORMS
+  const free = rng.shuffle(region.places.filter((p) => !used.has(p)))
   const out: ClubSeed[] = []
   for (let i = 0; i < count; i++) {
     let place = free[i]
     let suffix = ''
     if (!place) {
-      // Alle Orte vergeben: zweite Mannschaft eines Ortsvereins
-      place = rng.pick(bezirk.places)
-      suffix = ' II'
+      // Alle Orte vergeben: zweite (oder dritte) Mannschaft eines Ortsvereins
+      for (const s of [' II', ' III', ' IV']) {
+        const options = region.places.filter((p) => !used.has(`${p}${s}`))
+        if (options.length === 0) continue
+        place = rng.pick(options)
+        suffix = s
+        break
+      }
     }
-    used.add(place)
-    const form = rng.weighted(CLUB_FORMS, ([, w]) => w)[0]
+    used.add(`${place}${suffix}`)
+    const form = rng.weighted(forms, ([, w]) => w)[0]
     const colors = rng.pick(AMATEUR_COLORS)
     const rating = Math.round(lo + rng.random() * (hi - lo))
     out.push({
       name: `${form} ${place}${suffix}`,
       short: `${place}${suffix}`,
-      abbr: place.replace(/[^A-Za-zÄÖÜäöü]/g, '').slice(0, 3).toUpperCase(),
+      abbr: placeAbbr(place),
       colors,
       rating,
-      bavarian: true,
+      verband: region.verband,
+      oberliga: region.oberliga,
       reserve: false,
-      half: bezirk.bayernliga,
     })
   }
   return out
@@ -183,31 +239,38 @@ export interface World {
   leagues: League[]
 }
 
-/** Alle Ligen von der Bundesliga bis zur A-Klasse des gewählten Bezirks */
-export function createWorld(rng: Rng, ids: IdSource, bezirkId: BezirkId): World {
-  const bezirk = bezirkById(bezirkId)
-  const used = new Set<string>()
+/** Alle Ligen von der Bundesliga bis zur untersten Klasse der gewählten Region */
+export function createWorld(rng: Rng, ids: IdSource, regionId: string): World {
+  const { region, oberliga, rl } = homeLeagues(regionId)
   const real: Record<number, ClubSeed[]> = {
     1: BUNDESLIGA,
     2: ZWEITE_BUNDESLIGA,
     3: DRITTE_LIGA,
-    4: REGIONALLIGA_BAYERN,
-    5: bezirk.bayernliga === 'Nord' ? BAYERNLIGA_NORD : BAYERNLIGA_SUED,
+    4: REGIONALLIGEN[rl],
+    5: OBERLIGA_CLUBS[oberliga],
   }
+  const extern = (Object.keys(REGIONALLIGEN) as RegionalligaId[]).filter((id) => id !== rl).flatMap((id) => REGIONALLIGEN[id])
+  const otherOberligen = OBERLIGEN.filter((o) => o.rl === rl && o.id !== oberliga).flatMap((o) => OBERLIGA_CLUBS[o.id])
   // Orte, die schon durch echte Vereine vertreten sind, nicht doppelt vergeben
-  for (const list of Object.values(real)) for (const c of list) used.add(c.short)
+  const used = new Set<string>()
+  for (const c of [...Object.values(real).flat(), ...extern, ...otherOberligen]) used.add(c.short)
   const teams: Team[] = []
   const leagues: League[] = []
   for (const def of LEVELS) {
     const id = leagueIdOf(def.level)
-    const seeds = real[def.level] ?? amateurSeeds(bezirk, def.level, def.size, used, rng)
+    const seeds = real[def.level] ?? amateurSeeds(region, def.level, def.size, used, rng)
     const leagueTeams = seeds.map((s) => teamFromSeed(s, def.level, id, rng, ids))
     teams.push(...leagueTeams)
-    leagues.push({ id, level: def.level, ...leagueNames(def.level, bezirk), kind: 'liga', teamIds: leagueTeams.map((t) => t.id), matchdays: [], played: 0 })
+    leagues.push({ id, level: def.level, ...leagueNames(def.level, region), kind: 'liga', teamIds: leagueTeams.map((t) => t.id), matchdays: [], played: 0 })
   }
-  for (const s of REGIONALLIGA_ANDERE) teams.push(teamFromSeed(s, 4, POOL_EXTERN, rng, ids))
-  for (const s of bezirk.bayernliga === 'Nord' ? BAYERNLIGA_SUED : BAYERNLIGA_NORD) teams.push(teamFromSeed(s, 5, POOL_BAYERN, rng, ids))
+  for (const s of extern) teams.push(teamFromSeed(s, 4, POOL_EXTERN, rng, ids))
+  for (const s of otherOberligen) teams.push(teamFromSeed(s, 5, POOL_OBERLIGA, rng, ids))
   return { teams, leagues }
+}
+
+/** Echter Verein zu einem Namen (für alte Spielstände) */
+export function realClubByName(name: string): ClubSeed | undefined {
+  return ALL_REAL_CLUBS.find((c) => c.name === name)
 }
 
 /** Neuer Spielplan für jede Liga */
@@ -220,11 +283,18 @@ export function scheduleLeagues(leagues: League[], rng: Rng, ids: IdSource): voi
 
 /** Neuer Amateurverein für eine Spielklasse (Aufsteiger aus Parallelstaffeln) */
 export function newAmateurTeam(state: GameState, level: number, rng: Rng, ids: IdSource): Team {
-  const own = bezirkById(state.bezirk)
-  // Bayernliga: Aufsteiger aus allen Landesligen der eigenen Hälfte
-  const bezirk = level === 5 ? rng.pick(BEZIRKE.filter((b) => b.bayernliga === own.bayernliga)) : level === 4 ? rng.pick(BEZIRKE.filter((b) => b.bayernliga !== own.bayernliga)) : own
+  const { region: own, oberliga, rl } = homeLeagues(state.bezirk)
+  let region = own
+  if (level === 5) {
+    // Oberliga: Aufsteiger aus allen Regionen derselben Oberliga
+    region = rng.pick(REGIONS.filter((r) => r.oberliga === oberliga))
+  } else if (level <= 4) {
+    // Regionalliga: Aufsteiger aus den anderen Oberligen derselben Regionalliga
+    const others = REGIONS.filter((r) => r.oberliga !== oberliga && oberligaById(r.oberliga).rl === rl)
+    region = rng.pick(others.length > 0 ? others : REGIONS.filter((r) => r.oberliga === oberliga))
+  }
   const used = new Set(state.teams.map((t) => t.shortName))
-  const [seed] = amateurSeeds(bezirk, level, 1, used, rng)
+  const [seed] = amateurSeeds(region, level, 1, used, rng)
   return teamFromSeed(seed, level, leagueIdOf(level), rng, ids)
 }
 

@@ -1,5 +1,5 @@
 // Auf- und Abstieg zum Saisonende: direkte Plätze, Relegation (Hin- und
-// Rückspiel), Kaskade bis zur A-Klasse, Nachrücker aus anderen Staffeln.
+// Rückspiel), Kaskade bis zur untersten Klasse, Nachrücker aus anderen Staffeln.
 import type { GameState, PlayoffResult, Team, Transition } from '../types'
 import type { IdSource } from './generator'
 import { teamById } from './query'
@@ -7,15 +7,16 @@ import { penaltyShootout, quickScore } from './quicksim'
 import type { Rng } from './rng'
 import { leagueTable } from './table'
 import {
-  bezirkById,
   FIXED_DOWN,
+  homeLeagues,
   leagueIdOf,
   levelDef,
   LOWEST_LEVEL,
   newAmateurTeam,
   OUT,
-  POOL_BAYERN,
   POOL_EXTERN,
+  POOL_OBERLIGA,
+  regionalligaOf,
   senior,
   teamRating,
 } from './world'
@@ -46,7 +47,8 @@ export function playoff(state: GameState, rng: Rng, upperId: string, lowerId: st
 
 /**
  * Berechnet Auf- und Abstiege aller Ligen. Der eigene Verein steigt aus der
- * untersten Klasse nie ab und verlässt Bayern nur, wenn er kein bayerischer Verein ist.
+ * untersten Klasse nie ab. Absteiger aus der 3. Liga gehen in ihre eigene
+ * Regionalliga, Absteiger aus der Regionalliga in ihre eigene Oberliga.
  */
 export function computeTransition(state: GameState, rng: Rng): Transition {
   const leagues = senior(state)
@@ -54,7 +56,7 @@ export function computeTransition(state: GameState, rng: Rng): Transition {
   const moves: Record<string, string> = {}
   const playoffs: PlayoffResult[] = []
   const user = teamById(state, state.userTeamId)
-  const ourHalf = bezirkById(state.bezirk).bayernliga
+  const home = homeLeagues(state.bezirk)
 
   // 1. Direkte Aufsteiger je Klasse
   const up = new Map<number, string[]>()
@@ -98,8 +100,8 @@ export function computeTransition(state: GameState, rng: Rng): Transition {
     for (const id of down) {
       const team = teamById(state, id)
       if (l.level === LOWEST_LEVEL) moves[id] = OUT
-      else if (l.level === 3 && !team.bavarian) moves[id] = POOL_EXTERN
-      else if (l.level === 4 && team.half && team.half !== ourHalf && id !== user.id) moves[id] = POOL_BAYERN
+      else if (l.level === 3 && regionalligaOf(team) !== home.rl) moves[id] = POOL_EXTERN
+      else if (l.level === 4 && team.oberliga && team.oberliga !== home.oberliga && id !== user.id) moves[id] = POOL_OBERLIGA
       else moves[id] = leagueIdOf(l.level + 1)
     }
   }
@@ -141,13 +143,14 @@ export function applyTransition(state: GameState, rng: Rng, ids: IdSource): void
 
 /** Bringt jede Liga auf ihre Sollgröße (von oben nach unten) */
 export function normalizeLeagues(state: GameState, rng: Rng, ids: IdSource, justMoved = new Set<string>()): void {
+  const home = homeLeagues(state.bezirk)
   for (const l of senior(state)) {
     const size = levelDef(l.level).size
     let members = state.teams.filter((x) => x.leagueId === l.id)
     // zu viele: die Schwächsten (nie der eigene Verein) eine Klasse tiefer
     while (members.length > size) {
       const out = members.filter((x) => x.id !== state.userTeamId).sort((a, b) => a.rating - b.rating)[0]
-      out.leagueId = l.level === LOWEST_LEVEL ? OUT : l.level === 3 && !out.bavarian ? POOL_EXTERN : leagueIdOf(l.level + 1)
+      out.leagueId = overflowTarget(l.level, out, home)
       members = members.filter((x) => x.id !== out.id)
     }
     // zu wenige: Nachrücker
@@ -159,6 +162,14 @@ export function normalizeLeagues(state: GameState, rng: Rng, ids: IdSource, just
     l.teamIds = members.map((x) => x.id)
   }
   state.teams = state.teams.filter((x) => x.leagueId !== OUT)
+}
+
+/** Ziel eines Vereins, der eine überfüllte Liga verlassen muss */
+function overflowTarget(level: number, team: Team, home: { oberliga: string; rl: string }): string {
+  if (level === LOWEST_LEVEL) return OUT
+  if (level === 3 && regionalligaOf(team) !== home.rl) return POOL_EXTERN
+  if (level === 4 && team.oberliga && team.oberliga !== home.oberliga) return POOL_OBERLIGA
+  return leagueIdOf(level + 1)
 }
 
 /** Nachrücker für eine Klasse: aus der Klasse darunter, den Pools oder neu gegründet */
@@ -173,7 +184,7 @@ function newcomer(state: GameState, level: number, rng: Rng, ids: IdSource, just
     if (pool.length > 0) return pick(pool)
   }
   if (level === 4) {
-    const pool = state.teams.filter((x) => x.leagueId === POOL_BAYERN && !justMoved.has(x.id))
+    const pool = state.teams.filter((x) => x.leagueId === POOL_OBERLIGA && !justMoved.has(x.id))
     if (pool.length > 0) return pick(pool)
   }
   const team = newAmateurTeam(state, Math.max(level, 4), rng, ids)

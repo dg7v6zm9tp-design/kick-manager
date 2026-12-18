@@ -1,5 +1,5 @@
-// Neues Spiel: Ligensystem für einen Bezirk erzeugen, Verein wählen, Karriere starten.
-import type { BezirkId } from '../data/germany'
+// Neues Spiel: Ligensystem für eine Region erzeugen, Verein wählen, Karriere starten.
+import { DEFAULT_REGION } from '../data/regions'
 import type { GameState, League, Team } from '../types'
 import { createIdSource } from './generator'
 import { createRng } from './rng'
@@ -13,7 +13,7 @@ import { emptyStats } from './stats'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
 
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 /** Erste Saison: 2025/26 */
 export const START_YEAR = 2025
 
@@ -24,15 +24,15 @@ export function seasonLabel(number: number): string {
 
 export interface LeagueSetup {
   seed: number
-  bezirk: BezirkId
+  bezirk: string
   teams: Team[]
   leagues: League[]
   rngState: number
   nextId: number
 }
 
-/** Erzeugt das Ligensystem eines Bezirks zur Vereinsauswahl. */
-export function createLeagueSetup(seed: number, bezirk: BezirkId = 'oberbayern'): LeagueSetup {
+/** Erzeugt das Ligensystem einer Region zur Vereinsauswahl. */
+export function createLeagueSetup(seed: number, bezirk: string = DEFAULT_REGION): LeagueSetup {
   const rng = createRng(seed)
   const ids = createIdSource()
   const { teams, leagues } = createWorld(rng, ids, bezirk)

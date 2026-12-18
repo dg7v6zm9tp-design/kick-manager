@@ -6,7 +6,7 @@ import { leagueById, squadOf, teamById, userLeague } from './query'
 import { createRng } from './rng'
 import { leagueTable } from './table'
 import { finishSeason, makeCareer } from './testkit'
-import { leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_BAYERN, POOL_EXTERN, senior } from './world'
+import { leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_EXTERN, POOL_OBERLIGA, regionalligaOf, senior } from './world'
 import { YOUTH_LEAGUE_ID, youthIdOf } from './youth'
 import { POOL_EUROPA } from './euro'
 
@@ -41,9 +41,9 @@ describe('Auf- und Abstieg', () => {
         if (last !== end.userTeamId) expect(t.moves[last]).toBe(OUT)
       } else if (l.level === 3) {
         expect([leagueIdOf(4), POOL_EXTERN]).toContain(t.moves[last])
-        expect(t.moves[last]).toBe(teamById(end, last).bavarian ? leagueIdOf(4) : POOL_EXTERN)
+        expect(t.moves[last]).toBe(regionalligaOf(teamById(end, last)) === 'bayern' ? leagueIdOf(4) : POOL_EXTERN)
       } else if (l.level === 4) {
-        expect([leagueIdOf(5), POOL_BAYERN]).toContain(t.moves[last])
+        expect([leagueIdOf(5), POOL_OBERLIGA]).toContain(t.moves[last])
       } else {
         expect(t.moves[last], l.name).toBe(leagueIdOf(l.level + 1))
       }
@@ -91,7 +91,7 @@ describe('Auf- und Abstieg', () => {
         expect(teamById(next, id).leagueId).toBe(l.id)
       }
     }
-    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_BAYERN, POOL_EUROPA, YOUTH_LEAGUE_ID]).toContain(t.leagueId)
+    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_OBERLIGA, POOL_EUROPA, YOUTH_LEAGUE_ID]).toContain(t.leagueId)
     for (const [id, to] of Object.entries(end.transition!.moves)) {
       if (to === OUT) expect(next.teams.some((t) => t.id === id)).toBe(false)
       else expect(teamById(next, id).leagueId).toBe(to)
@@ -130,4 +130,33 @@ describe('Auf- und Abstieg', () => {
     expect(t.userMove).toBeNull()
     expect(Object.values(t.moves).filter((to) => to === OUT).length).toBeGreaterThanOrEqual(2)
   }, 30_000)
+})
+
+describe('Auf- und Abstieg außerhalb Bayerns', () => {
+  let west: GameState
+  beforeAll(() => {
+    west = finishSeason(makeCareer(32, 4, 0, 'ruhrgebiet'))
+  }, 30_000)
+
+  it('Absteiger landen in ihrer eigenen Regionalliga bzw. Oberliga', () => {
+    const t = west.transition!
+    for (const [id, to] of Object.entries(t.moves)) {
+      const team = teamById(west, id)
+      const from = leagueById(west, team.leagueId)!.level
+      if (from === 3 && to !== leagueIdOf(2)) expect(to, team.name).toBe(regionalligaOf(team) === 'west' ? leagueIdOf(4) : POOL_EXTERN)
+      if (from === 4 && to !== leagueIdOf(3) && id !== west.userTeamId) expect(to, team.name).toBe(team.oberliga === 'wf' ? leagueIdOf(5) : POOL_OBERLIGA)
+    }
+  })
+
+  it('die neue Saison füllt alle Ligen aus der eigenen Regionalliga auf', () => {
+    const next = startNewSeason(west)
+    for (const l of senior(next)) expect(l.teamIds, l.name).toHaveLength(levelDef(l.level).size)
+    expect(leagueById(next, leagueIdOf(4))!.name).toBe('Regionalliga West')
+    expect(leagueById(next, leagueIdOf(5))!.name).toBe('Oberliga Westfalen')
+    // Neulinge der Regionalliga kommen aus Westfalen, vom Niederrhein oder vom Mittelrhein
+    for (const id of leagueById(next, leagueIdOf(4))!.teamIds) {
+      const team = teamById(next, id)
+      expect(['wf', 'nr', 'mr'], team.name).toContain(team.oberliga)
+    }
+  })
 })

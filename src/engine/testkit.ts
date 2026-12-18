@@ -1,5 +1,5 @@
 // Hilfen für Tests: synthetische Kader mit fester Stärke, Testkarrieren.
-import type { BezirkId } from '../data/germany'
+import { DEFAULT_REGION } from '../data/regions'
 import type { GameState, Player, Position, Tactics } from '../types'
 import { dueCupTie } from './cup'
 import { dueEuroMatch } from './euro'
@@ -73,7 +73,7 @@ export function testTeams(seed: number, bases = [68, 66, 63, 61, 59, 57, 55, 53,
  * Karriere für Tests: Verein Nr. `pick` (nach Stärke sortiert) einer Spielklasse.
  * Standard ist die Kreisliga (14 Vereine, 26 Spieltage) – schnell durchzuspielen.
  */
-export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: BezirkId = 'oberbayern'): GameState {
+export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: string = DEFAULT_REGION): GameState {
   const setup = createLeagueSetup(seed, bezirk)
   const league = setup.leagues.find((l) => l.level === level)!
   const teams = setup.teams.filter((t) => league.teamIds.includes(t.id)).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name))

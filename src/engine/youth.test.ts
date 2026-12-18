@@ -71,6 +71,7 @@ describe('U19 und Jugendliga', () => {
     expect(youthLeagueName(1)).toBe('A-Junioren-Bundesliga')
     expect(youthLeagueName(3)).toBe('A-Junioren-Regionalliga')
     expect(youthLeagueName(4)).toBe('A-Junioren-Bayernliga')
+    expect(youthLeagueName(4, 'wf')).toBe('A-Junioren-Westfalenliga')
     expect(youthLeagueName(10)).toBe('A-Junioren-Kreisliga')
   })
 

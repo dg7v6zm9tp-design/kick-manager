@@ -1,8 +1,8 @@
-// Pokalwettbewerbe: DFB-Pokal, Toto-Pokal (Bayern) und Bezirkspokal.
-// K.-o.-Runden mit Verlängerung und Elfmeterschießen. Das Spiel des eigenen
-// Vereins läuft über die Match-Engine, alle anderen per Schnellsimulation.
-// Der Toto-Pokal-Sieger spielt in der nächsten Saison im DFB-Pokal, der
-// Bezirkspokal-Sieger im Toto-Pokal.
+// Pokalwettbewerbe: DFB-Pokal, Landespokal des Verbands (in Bayern Toto-Pokal)
+// und Kreis- bzw. Bezirkspokal. K.-o.-Runden mit Verlängerung und
+// Elfmeterschießen. Das Spiel des eigenen Vereins läuft über die Match-Engine,
+// alle anderen per Schnellsimulation. Der Landespokalsieger spielt in der
+// nächsten Saison im DFB-Pokal, der Kreispokalsieger im Landespokal.
 import type { Cup, CupKind, CupRound, CupTie, GameState, Match, MatchResult, Player, Team } from '../types'
 import { book, gatePrice } from './finance'
 import { generateSquad, type IdSource } from './generator'
@@ -14,7 +14,7 @@ import { applyCards, attendanceFor, buildMatchSide, matchSeed, nextMatchFor, new
 import { recordUserMatch } from './stats'
 import { applyMatchFitness, MIDWEEK_RECOVERY, recoverLeague } from './fitness'
 import { matchGrades } from './grades'
-import { bezirkById, POOL_BAYERN, POOL_EXTERN, teamRating } from './world'
+import { poolLeagueName, POOL_EXTERN, POOL_OBERLIGA, regionById, regionCupNames, teamRating } from './world'
 import { namePool } from '../data/europe'
 import { dueEuroMatch, type EuroFixture } from './euro'
 
@@ -39,8 +39,8 @@ export const CUP_PRIZES: Record<CupKind, { rounds: number[]; winner: number }> =
 
 export function cupName(state: Pick<GameState, 'bezirk'>, kind: CupKind): string {
   if (kind === 'dfb') return 'DFB-Pokal'
-  if (kind === 'toto') return 'Toto-Pokal'
-  return `Bezirkspokal ${bezirkById(state.bezirk).name}`
+  const names = regionCupNames(state.bezirk)
+  return kind === 'toto' ? names.land : names.local
 }
 
 /** Rundennamen von der 1. Runde bis zum Finale */
@@ -69,18 +69,16 @@ export function cupPrize(kind: CupKind, i: number, n: number): number {
   return list[Math.max(0, list.length - n + i)]
 }
 
-/** Spielklasse eines Vereins (auch für Vereine außerhalb der bayerischen Ligen) */
+/** Spielklasse eines Vereins (auch für Vereine außerhalb des modellierten Ligensystems) */
 export function cupLevel(state: Pick<GameState, 'leagues'>, team: Team): number {
   if (team.leagueId === POOL_EXTERN) return 4
-  if (team.leagueId === POOL_BAYERN) return 5
+  if (team.leagueId === POOL_OBERLIGA) return 5
   return leagueById(state, team.leagueId)?.level ?? 11
 }
 
-/** Liga eines Vereins als Text, auch für Vereine außerhalb der bayerischen Ligen */
+/** Liga eines Vereins als Text, auch für Vereine außerhalb des modellierten Ligensystems */
 export function leagueNameOf(state: Pick<GameState, 'leagues' | 'bezirk'>, team: Team): string {
-  if (team.leagueId === POOL_EXTERN) return 'Regionalliga (anderer Verband)'
-  if (team.leagueId === POOL_BAYERN) return `Bayernliga ${bezirkById(state.bezirk).bayernliga === 'Nord' ? 'Süd' : 'Nord'}`
-  return leagueById(state, team.leagueId)?.name ?? 'unbekannte Liga'
+  return poolLeagueName(team) ?? leagueById(state, team.leagueId)?.name ?? 'unbekannte Liga'
 }
 
 /** Zweite Mannschaften, Jugendteams und europäische Vereine dürfen nicht teilnehmen */
@@ -91,11 +89,11 @@ export function cupEligible(team: Team): boolean {
 /**
  * Teilnehmer aller drei Pokale. Jeder Verein spielt höchstens einen Pokal:
  * - DFB-Pokal: 1. und 2. Bundesliga, die vier stärksten der 3. Liga, der eigene
- *   Verein ab der 3. Liga, der Toto-Pokal-Sieger, der beste bayerische
- *   Regionalligist, aufgefüllt mit Regionalligisten anderer Verbände
- * - Toto-Pokal: bayerische Vereine der 3. Liga bis Bayernliga und der
- *   Bezirkspokal-Sieger
- * - Bezirkspokal: Vereine von der Landesliga bis zur A-Klasse des Bezirks
+ *   Verein ab der 3. Liga, der Landespokalsieger, der beste Regionalligist des
+ *   eigenen Verbands, aufgefüllt mit Regionalligisten anderer Verbände
+ * - Landespokal: Vereine des Verbands von der 3. Liga bis zur Oberliga (bei
+ *   kleinen Verbänden auch die Spitze der 6. Klasse) und der Kreispokalsieger
+ * - Kreis- bzw. Bezirkspokal: Vereine von der 6. bis zur untersten Klasse
  */
 export function cupEntrants(state: GameState): Record<CupKind, string[]> {
   const teams = state.teams.filter(cupEligible)
@@ -111,13 +109,14 @@ export function cupEntrants(state: GameState): Record<CupKind, string[]> {
     list.push(id)
   }
   const user = teams.find((t) => t.id === state.userTeamId)
+  const verband = regionById(state.bezirk).verband
 
   const dfb: string[] = []
   for (const t of [...at(1), ...at(2)]) add(dfb, t.id)
   if (user && lv(user) <= 3) add(dfb, user.id)
   for (const t of at(3).slice(0, 4)) add(dfb, t.id)
   add(dfb, state.cupWinners.toto)
-  add(dfb, at(4).find((t) => t.bavarian && !taken.has(t.id))?.id)
+  add(dfb, at(4).find((t) => t.verband === verband && !taken.has(t.id))?.id)
   const external = teams.filter((t) => t.leagueId === POOL_EXTERN).sort(byStrength)
   for (const t of [...external, ...at(3), ...at(4)]) {
     if (dfb.length >= CUP_SIZE.dfb) break
@@ -125,9 +124,10 @@ export function cupEntrants(state: GameState): Record<CupKind, string[]> {
   }
 
   const toto: string[] = []
-  if (user && user.bavarian && lv(user) <= 5) add(toto, user.id)
+  if (user && user.verband === verband && lv(user) <= 5) add(toto, user.id)
   add(toto, state.cupWinners.bezirk)
-  for (const t of teams.filter((t) => t.bavarian && lv(t) >= 3 && lv(t) <= 5).sort(byStrength)) {
+  // der eigene Verein spielt aus der 6. Klasse im Kreispokal
+  for (const t of teams.filter((t) => t.verband === verband && lv(t) >= 3 && lv(t) <= 6 && t.id !== user?.id).sort(byStrength)) {
     if (toto.length >= CUP_SIZE.toto) break
     add(toto, t.id)
   }
@@ -159,7 +159,7 @@ export function cupEntrants(state: GameState): Record<CupKind, string[]> {
 
 /**
  * Auslosung einer Runde. Erste Runde im DFB-Pokal mit zwei Töpfen (Profis gegen
- * Amateure), im Bezirkspokal regional nach Spielklasse; danach frei. Der
+ * Amateure), im Kreispokal regional nach Spielklasse; danach frei. Der
  * klassentiefere Verein hat Heimrecht, das DFB-Pokal-Finale ist in Berlin.
  */
 export function drawRound(state: GameState, cup: Cup, roundIndex: number, teamIds: string[], rng: Rng): CupTie[] {
@@ -259,7 +259,7 @@ export function nextFixture(state: GameState): NextFixture | undefined {
   return match ? { kind: 'liga', match } : undefined
 }
 
-/** Abschneiden des eigenen Vereins, z. B. "DFB-Pokal: Achtelfinale" oder "Toto-Pokal: Sieger" */
+/** Abschneiden des eigenen Vereins, z. B. "DFB-Pokal: Achtelfinale" oder "Westfalenpokal: Sieger" */
 export function cupResultText(state: Pick<GameState, 'cups' | 'userTeamId'>, teamId = state.userTeamId): string | undefined {
   const cup = cupOf(state, teamId)
   if (!cup) return undefined

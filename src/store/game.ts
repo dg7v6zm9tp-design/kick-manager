@@ -1,6 +1,6 @@
 // Zustand-Store: hält den Spielstand und die Navigation.
 import { create } from 'zustand'
-import type { BezirkId } from '../data/germany'
+import { DEFAULT_REGION } from '../data/regions'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { createCupMatch, nextFixture } from '../engine/cup'
@@ -97,7 +97,7 @@ export interface GameStore {
   go: (screen: Screen) => void
   setLigaTab: (tab: LigaTab) => void
   /** Neues Ligensystem zur Vereinsauswahl erzeugen */
-  newSetup: (seed?: number, bezirk?: BezirkId) => void
+  newSetup: (seed?: number, bezirk?: string) => void
   /** Karriere mit gewähltem Verein auf einem Speicherplatz starten */
   chooseClub: (teamId: string, managerName: string, slot: SlotId | null) => void
   /** Nach dem Saisonende in die nächste Saison wechseln */
@@ -184,7 +184,7 @@ export const useGame = create<GameStore>((set, get) => ({
   setLigaTab: (ligaTab) => set({ ligaTab }),
   newSetup: (seed, bezirk) => {
     const s = seed ?? Math.floor(Math.random() * 0xffffffff)
-    set({ setup: createLeagueSetup(s, bezirk ?? get().setup?.bezirk ?? 'oberbayern'), screen: 'auswahl' })
+    set({ setup: createLeagueSetup(s, bezirk ?? get().setup?.bezirk ?? DEFAULT_REGION), screen: 'auswahl' })
   },
   chooseClub: (teamId, managerName, slot) => {
     const setup = get().setup

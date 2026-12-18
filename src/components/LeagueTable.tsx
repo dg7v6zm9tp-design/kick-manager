@@ -1,4 +1,4 @@
-import { zoneOf, type Zone } from '../engine/world'
+import { belowLowest, zoneOf, type Zone } from '../engine/world'
 import type { GameState, TableRow } from '../types'
 import { Crest } from './Crest'
 import { FormGuide } from './ui'
@@ -105,7 +105,7 @@ export function LeagueTable({
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pt-2 text-xs text-mut">
           {level > 1 && <ZoneKey color={ZONE_COLOR.auf} label="Aufstieg" />}
           {(level <= 3) && <ZoneKey color={ZONE_COLOR.relegation} label="Relegation" />}
-          <ZoneKey color={ZONE_COLOR.ab} label={level >= 10 ? 'Abstieg in die B-Klasse' : 'Abstieg (mindestens)'} />
+          <ZoneKey color={ZONE_COLOR.ab} label={level >= 10 ? `Abstieg in die ${belowLowest(game)}` : 'Abstieg (mindestens)'} />
         </div>
       )}
     </div>

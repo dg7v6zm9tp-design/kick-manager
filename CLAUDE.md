@@ -1,8 +1,8 @@
 # Kick Manager – Projektregeln
 
 ## Ziel
-Browser-Fußballmanager. Der Spieler übernimmt einen Verein im
-bayerischen Ligensystem (A-Klasse bis Bundesliga) und arbeitet sich
+Browser-Fußballmanager. Der Spieler übernimmt einen Verein im deutschen
+Ligensystem eines Bundeslands (unterste Kreisklasse bis Bundesliga) und arbeitet sich
 über Auf- und Abstiege und Jobangebote hoch: Aufstellung, Taktik,
 Transfers, Live-Ticker.
 
@@ -29,15 +29,24 @@ Transfers, Live-Ticker.
 - Jede Engine-Funktion bekommt Unit-Tests.
 - Vereine und Ligen: echte Namen und Vereinsfarben (Stand 2025/26),
   Wappen selbst gezeichnet – keine echten Logos.
-  Ab der Landesliga abwärts werden Vereine aus echten Ortsnamen des Bezirks erzeugt.
+  Unterhalb der Oberliga werden Vereine aus echten Ortsnamen der gewählten Region erzeugt.
 - Spieler sind immer erfunden – keine echten Spielernamen.
 - Oberfläche auf Deutsch, mobil zuerst (ab 375 px Breite).
 - Nach jeder Etappe: npm run test und npm run build müssen fehlerfrei laufen.
 - Kleine Commits mit aussagekräftiger Nachricht auf Deutsch.
 
 ## Spielregeln
-- Ligen (Stufe 1–10): Bundesliga, 2. Bundesliga, 3. Liga, Regionalliga Bayern,
-  Bayernliga (Nord/Süd), Landesliga, Bezirksliga, Kreisliga, Kreisklasse, A-Klasse
+- Ligen (Stufe 1–10): Bundesliga, 2. Bundesliga, 3. Liga, Regionalliga (Nord, Nordost,
+  West, Südwest, Bayern), Oberliga (14 Staffeln, z. B. Bayernliga Nord/Süd, Oberliga
+  Westfalen, NOFV-Oberliga Nord), darunter fünf Klassen mit den Namen des Landesverbands
+  (src/data/verbaende.ts, z. B. Westfalenliga, Landesliga, Bezirksliga, Kreisliga A/B).
+  Alle 21 Landesverbände, 51 Regionen (src/data/regions.ts; in Bayern die 7 Bezirke).
+  Regionalliga und Oberliga mit echten Vereinen (Stand 2025/26, ohne Gewähr).
+- Jeder Verein hat Landesverband und Oberliga. Absteiger aus der 3. Liga gehen in ihre
+  Regionalliga (andere Regionalligen = Pool 'extern'), Absteiger aus der Regionalliga
+  in ihre Oberliga (andere Oberligen derselben Regionalliga = Pool 'extern-ol').
+  Nachrücker der Regionalliga kommen aus diesem Pool, der Oberliga aus allen Regionen
+  der Oberliga.
 - 14–20 Teams je Liga, Hin- und Rückrunde (Spieltage = 2 × (Teams − 1))
 - Nur die eigene Liga wird mit Spielern im Detail gespielt, alle anderen
   über eine Schnellsimulation mit Teamstärke
@@ -45,8 +54,10 @@ Transfers, Live-Ticker.
   zweite Mannschaften höchstens bis zur 3. Liga
 - Entlassung bei zu wenig Vertrauen; Jobangebote nach Erfolg oder Entlassung
 - Pokale im K.-o.-System mit Verlängerung und Elfmeterschießen: DFB-Pokal
-  (64 Teams), Toto-Pokal (32, Bayern), Bezirkspokal (64, Landesliga bis
-  A-Klasse). Bezirkssieger spielt Toto-Pokal, Toto-Sieger DFB-Pokal.
+  (64 Teams), Landespokal des Verbands (32; in Bayern Toto-Pokal, sonst z. B.
+  Westfalenpokal; Vereine des Verbands von der 3. Liga bis zur Oberliga, bei kleinen
+  Verbänden aufgefüllt mit der 6. Klasse), Kreis- bzw. Bezirkspokal (64, 6. Klasse bis
+  unterste Klasse). Kreispokalsieger spielt Landespokal, Landespokalsieger DFB-Pokal.
   Zweite Mannschaften sind nicht startberechtigt.
 - Europapokal (src/engine/euro.ts): Meisterpokal, Europapokal, Konferenzpokal (eigene
   Namen) mit je 36 Vereinen. Ligaphase mit 8 Spielen (vier Töpfe nach Stärke, je zwei
@@ -64,7 +75,7 @@ Transfers, Live-Ticker.
 - Eigene U19 (15–18 Jahre) spielt parallel in einer Jugendliga
   mit 10 Teams (U19 von Vereinen der eigenen Liga), Schnellsimulation mit
   Torschützen. Hochziehen = Profivertrag über 3 Saisons; wer 19 wird und nicht
-  hochgezogen ist, verlässt den Verein. Jugendscouting (Region/Bayern/Deutschland)
+  hochgezogen ist, verlässt den Verein. Jugendscouting (Region/Bundesland/Deutschland)
   verbessert Stärke und Potenzial der Neuzugänge.
 - Jugendakademie (src/engine/academy.ts): Stufen Jugendabteilung, Nachwuchszentrum,
   Leistungszentrum, Nachwuchsleistungszentrum, Jugendakademie mit 18/25/32/40/50 Plätzen

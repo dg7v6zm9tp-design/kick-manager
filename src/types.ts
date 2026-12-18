@@ -113,16 +113,16 @@ export interface Team {
   /** Erlaubte Gehaltssumme pro Saison */
   salaryBudget: number
   stadium: Stadium
-  /** Liga, in der der Verein spielt ('extern' = außerhalb des modellierten Ligensystems) */
+  /** Liga, in der der Verein spielt ('extern'/'extern-ol' = außerhalb des modellierten Ligensystems) */
   leagueId: string
   /** Stärke der ersten Elf, solange der Verein keinen ausgespielten Kader hat */
   rating: number
-  /** Verein aus Bayern */
-  bavarian: boolean
+  /** Landesverband (Kürzel, z. B. 'by' oder 'wf'); fehlt bei europäischen Vereinen */
+  verband?: string
+  /** Oberliga unterhalb der Regionalliga (bestimmt Regionalliga und Abstiegsziel) */
+  oberliga?: string
   /** Zweite Mannschaft eines Profivereins */
   reserve: boolean
-  /** Bayerische Vereine: Nord- oder Südhälfte */
-  half?: 'Nord' | 'Süd'
   /** Jugendmannschaft (U19) eines Vereins */
   youthOf?: string
   /** Europäischer Verein (nur Europapokal): Länderkürzel */
@@ -167,7 +167,7 @@ export interface SponsorDeal {
 /** Eine Liga mit Spielplan. Nur die Liga des eigenen Vereins wird mit Spielern simuliert. */
 export interface League {
   id: string
-  /** 1 = Bundesliga … 10 = A-Klasse; Jugendliga: Stufe des eigenen Vereins */
+  /** 1 = Bundesliga … 10 = unterste Kreisklasse (in Bayern A-Klasse); Jugendliga: Stufe des eigenen Vereins */
   level: number
   name: string
   short: string
@@ -654,11 +654,11 @@ export interface GameState {
   gameOver: boolean
   /** Saisonabschluss liegt vor und wartet auf "Neue Saison" */
   seasonEnded: boolean
-  /** Bezirk für die Amateurligen */
+  /** Region für die Amateurligen (in Bayern der Bezirk) */
   bezirk: string
   /** alle Ligen inklusive Jugendliga */
   leagues: League[]
-  /** Pokalwettbewerbe der Saison (DFB-Pokal, Toto-Pokal, Bezirkspokal) */
+  /** Pokalwettbewerbe der Saison (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) */
   cups: Cup[]
   transition: Transition | null
   jobOffers: JobOffer[]
@@ -680,7 +680,7 @@ export interface GameState {
   sponsor: SponsorDeal | null
   /** Angebote, solange noch kein Hauptsponsor gewählt ist */
   sponsorOffers: SponsorDeal[]
-  /** Pokalsieger der Vorsaison: Toto-Sieger spielt im DFB-Pokal, Bezirkssieger im Toto-Pokal */
+  /** Pokalsieger der Vorsaison: Landespokalsieger spielt im DFB-Pokal, Kreispokalsieger im Landespokal */
   cupWinners: Partial<Record<CupKind, string>>
   /** Bilanz und Rekorde des Trainers */
   stats: ManagerStats

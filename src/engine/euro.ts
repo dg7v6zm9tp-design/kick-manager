@@ -118,7 +118,6 @@ function euroTeam(seed: EuroClubSeed, id: string, rng: Rng): Team {
     stadium: { name: seed.stadium, capacity: seed.capacity },
     leagueId: POOL_EUROPA,
     rating: seed.rating,
-    bavarian: false,
     reserve: false,
     country: seed.country,
   }

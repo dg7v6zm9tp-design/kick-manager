@@ -1,6 +1,6 @@
 // Finanzen: Einnahmen, Ausgaben, Kontostand. Der Kontostand fällt nie unter 0.
 // Alle Beträge skalieren mit dem Gehaltsbudget, damit das Spiel von der
-// A-Klasse bis zur Bundesliga funktioniert.
+// untersten Kreisklasse bis zur Bundesliga funktioniert.
 import type { GameState, LedgerKind, Team } from '../types'
 import { leagueOf } from './query'
 import { roundMoney } from './value'

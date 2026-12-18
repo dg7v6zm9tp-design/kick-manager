@@ -4,6 +4,7 @@ import { SAVE_VERSION } from './game'
 import { NORMAL_TICKET, TICKET_LEVELS } from './finance'
 import { emptyStats } from './stats'
 import { isTrainingFocus } from './training'
+import { POOL_OBERLIGA, realClubByName } from './world'
 
 export const SAVE_APP = 'kick-manager'
 
@@ -56,7 +57,30 @@ export function serializeSave(state: GameState, savedAt = new Date().toISOString
  * Migrationen: Schlüssel = Version, von der migriert wird.
  * Jede Funktion hebt den Zustand um genau eine Version an.
  */
-const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, unknown>> = {}
+const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 2 → 3: alle Landesverbände statt nur Bayern (Verband und Oberliga je Verein)
+  2: (s) => {
+    const teams = Array.isArray(s.teams) ? (s.teams as Record<string, unknown>[]) : []
+    for (const t of teams) {
+      if (t.leagueId === 'extern-by') t.leagueId = POOL_OBERLIGA
+      if (!t.country && !t.youthOf) {
+        if (t.bavarian) {
+          t.verband = 'by'
+          t.oberliga = t.half === 'Nord' ? 'by-nord' : 'by-sued'
+        } else {
+          const real = realClubByName(String(t.name))
+          if (real) {
+            t.verband = real.verband
+            t.oberliga = real.oberliga
+          }
+        }
+      }
+      delete t.bavarian
+      delete t.half
+    }
+    return s
+  },
+}
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 

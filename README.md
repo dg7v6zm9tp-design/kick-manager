@@ -1,14 +1,15 @@
 # Kick Manager
 
-Fußballmanager im Browser mit dem bayerischen Ligensystem von der A-Klasse bis
-zur Bundesliga: Verein wählen, Aufstellung und Taktik festlegen, am
+Fußballmanager im Browser mit dem deutschen Ligensystem aller 16 Bundesländer
+(21 Landesverbände) von der untersten Kreisklasse bis zur Bundesliga: Bundesland
+und Region wählen, Verein übernehmen, Aufstellung und Taktik festlegen, am
 Transfermarkt handeln, Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
 den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
 Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
 Vertragsverlängerungen aushandeln, einen Trainerstab (Co-Trainer, Torwarttrainer,
 Physio, Chefscout) einstellen, im Transferticker Gerüchte und Wechsel verfolgen,
 jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1–6) lesen,
-im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern,
+im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,
 mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mit
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
 Talente aus der eigenen U19 hochziehen, die Jugendakademie auf bis zu 50 Plätze ausbauen,
@@ -33,7 +34,9 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 
 ## Aufbau
 
-- `src/data/germany.ts` – Ligen, Vereine und Bezirke (Stand 2025/26)
+- `src/data/germany.ts` – Vereine der Bundesliga bis Oberliga (Stand 2025/26, ohne Gewähr)
+- `src/data/verbaende.ts` – Landesverbände, Oberligen, Regionalligen, Ligen- und Pokalnamen
+- `src/data/regions.ts` – Regionen der Amateurligen mit echten Ortsnamen
 - `src/data/europe.ts` – europäische Vereine (Teilnehmer 2025/26) und Namenslisten nach Ländern
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote,

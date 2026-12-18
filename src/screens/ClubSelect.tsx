@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { SlotPicker } from '../components/SaveSlots'
 import { Button, Card } from '../components/ui'
-import { BEZIRKE, type BezirkId } from '../data/germany'
+import { regionById, REGIONS } from '../data/regions'
+import { LANDS, verbandById } from '../data/verbaende'
 import { objectiveFor } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { LOWEST_LEVEL } from '../engine/world'
@@ -38,31 +39,50 @@ export function ClubSelect() {
 
   if (!setup || !league) return null
   const chosen = clubs.find((c) => c.t.id === selected)
-  const bezirk = BEZIRKE.find((b) => b.id === setup.bezirk)!
+  const region = regionById(setup.bezirk)
+  const land = verbandById(region.verband).land
+  const regions = REGIONS.filter((r) => verbandById(r.verband).land === land)
+  const severalVerbaende = new Set(regions.map((r) => r.verband)).size > 1
 
-  const changeBezirk = (id: BezirkId) => {
+  const changeRegion = (id: string) => {
     setSelected(null)
     newSetup(setup.seed, id)
   }
+  const changeLand = (name: string) => changeRegion(REGIONS.find((r) => verbandById(r.verband).land === name)!.id)
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-72 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <h1 className="font-display text-4xl font-bold leading-tight">Wähle deinen Verein</h1>
       <p className="mt-1 text-mut">
-        Von der A-Klasse bis zur Bundesliga: Starte ganz unten und arbeite dich hoch – oder übernimm gleich einen Profiklub.
+        Von der untersten Kreisklasse bis zur Bundesliga, in jedem Bundesland: Starte ganz unten und arbeite dich hoch – oder übernimm gleich einen Profiklub.
       </p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1">
-          <span className="text-xs text-mut">Bezirk (Amateurligen)</span>
+          <span className="text-xs text-mut">Bundesland</span>
           <select
-            value={setup.bezirk}
-            onChange={(e) => changeBezirk(e.target.value as BezirkId)}
+            value={land}
+            onChange={(e) => changeLand(e.target.value)}
             className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base"
           >
-            {BEZIRKE.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            {LANDS.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-mut">{region.verband === 'by' ? 'Bezirk' : 'Region'} (Amateurligen)</span>
+          <select
+            value={region.id}
+            onChange={(e) => changeRegion(e.target.value)}
+            disabled={regions.length < 2}
+            className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base disabled:opacity-70"
+          >
+            {regions.map((r) => (
+              <option key={r.id} value={r.id}>
+                {severalVerbaende ? `${r.name} (${verbandById(r.verband).name})` : r.name}
               </option>
             ))}
           </select>
@@ -87,8 +107,8 @@ export function ClubSelect() {
       </div>
       <p className="mt-2 text-xs text-mut">
         {level >= 6
-          ? `Vereine aus echten Orten in ${bezirk.name}; die Zusammensetzung der Liga ist ausgedacht. Spieler sind erfunden.`
-          : 'Echte Vereine (Stand 2025/26) mit selbst gezeichneten Wappen. Spieler sind erfunden.'}
+          ? `Vereine aus echten Orten der Region ${region.name}; die Zusammensetzung der Liga ist ausgedacht. Spieler sind erfunden.`
+          : 'Echte Vereine (Stand 2025/26, ohne Gewähr) mit selbst gezeichneten Wappen. Spieler sind erfunden.'}
       </p>
 
       <ul className="mt-4 grid gap-2">
