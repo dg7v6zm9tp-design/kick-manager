@@ -17,9 +17,10 @@ import { Club } from './screens/Club'
 import { Grounds } from './screens/Grounds'
 import { Stats } from './screens/Stats'
 import { Museum } from './screens/Museum'
+import { CoachProfile } from './screens/Coach'
 import { SCREENS, useGame, type Screen } from './store/game'
 
-const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende']
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer']
 
 function readHash(): Screen | null {
   const h = location.hash.replace('#', '') as Screen
@@ -85,6 +86,7 @@ export default function App() {
           {effective === 'gelaende' && <Grounds />}
           {effective === 'statistik' && <Stats />}
           {effective === 'museum' && <Museum />}
+          {effective === 'trainer' && <CoachProfile />}
         </Layout>
       )}
     </div>

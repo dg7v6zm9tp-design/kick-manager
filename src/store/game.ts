@@ -58,8 +58,9 @@ export type Screen =
   | 'statistik'
   | 'museum'
   | 'gelaende'
+  | 'trainer'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 

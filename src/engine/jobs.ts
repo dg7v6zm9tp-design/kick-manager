@@ -8,6 +8,7 @@ import { settleBuildOnLeave } from './club'
 import { NORMAL_TICKET } from './finance'
 import { unlockAchievements } from './achievements'
 import { clearForeign } from './morale'
+import { bonusOffers, jobReach, reputation } from './reputation'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -37,22 +38,29 @@ export function generateJobOffers(state: GameState, reason: JobReason, rng: Rng)
   const user = teamById(state, state.userTeamId)
   const userLevel = levelOf(state, nextLeagueId(state, user)) ?? levelOf(state, user.leagueId) ?? LOWEST_LEVEL
   const userRating = teamRating(state, user.id)
-  const n = offerCount(state, reason, rng)
-  if (n === 0) return []
+  const base = offerCount(state, reason, rng)
+  if (base === 0) return []
+  // Ruf: mehr Angebote und Vereine aus bis zu drei Klassen höher
+  const rep = reputation(state).value
+  const n = Math.min(4, base + bonusOffers(rep, userLevel))
+  const reach = jobReach(rep, userLevel)
   const seniorIds = new Set(senior(state).map((l) => l.id))
+  const levels = new Map<string, number>()
   const candidates = state.teams.filter((t) => {
     if (t.id === user.id || t.youthOf) return false
     const lid = nextLeagueId(state, t)
     if (!seniorIds.has(lid)) return false
     const level = levelOf(state, lid)!
+    levels.set(t.id, level)
     const rating = teamRating(state, t.id)
-    if (reason === 'erfolg') return (level === userLevel - 1 && !t.reserve) || (level === userLevel && rating > userRating + 2)
+    if (reason === 'erfolg') return (level < userLevel && level >= userLevel - reach && !t.reserve) || (level === userLevel && rating > userRating + 2)
     return level >= userLevel && level <= Math.min(LOWEST_LEVEL, userLevel + 2) && rating < userRating + 3
   })
   const offers: JobOffer[] = []
   let pool = candidates
   while (offers.length < n && pool.length > 0) {
-    const team = rng.weighted(pool, (t) => 1 / (1 + Math.abs(teamRating(state, t.id) - userRating)))
+    // höhere Klassen sind stärker: der Abstand zählt dort nur halb
+    const team = rng.weighted(pool, (t) => 1 / (1 + Math.abs(teamRating(state, t.id) - userRating) * ((levels.get(t.id) ?? userLevel) < userLevel ? 0.5 : 1)))
     pool = pool.filter((t) => t.id !== team.id)
     const league = leagueById(state, nextLeagueId(state, team))!
     offers.push({

@@ -17,7 +17,8 @@ Trainingsgelände, Jugendakademie (bis zu 50 Plätze) und Fanshop ausbauen,
 fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
-und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
+und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
+desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste). Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
@@ -46,7 +47,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/regions.ts` – Regionen der Amateurligen mit echten Ortsnamen
 - `src/data/europe.ts` – europäische Vereine (Teilnehmer 2025/26) und Namenslisten nach Ländern
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
-  Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote,
+  Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote und Trainerruf,
   Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,

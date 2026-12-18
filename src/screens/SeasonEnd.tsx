@@ -16,6 +16,7 @@ import { useGame } from '../store/game'
 import type { GameState, PlayoffResult, SeasonSummary } from '../types'
 import { IconTable } from '../components/Icons'
 import { ACHIEVEMENTS } from '../engine/achievements'
+import { reputation } from '../engine/reputation'
 import { XiPitch } from './Stats'
 
 export function SeasonEnd() {
@@ -89,6 +90,7 @@ export function SeasonEnd() {
             <span className="font-semibold">{describeEuroResult(summary.euro)}</span>
           </div>
         )}
+        <RepLine game={game} />
       </Card>
 
       <JobOffers game={game} switched={switched} onTake={takeJob} />
@@ -346,5 +348,29 @@ function Playoff({ game, p }: { game: GameState; p: PlayoffResult }) {
       </div>
       <div className="mt-1 font-semibold">{teamById(game, p.winnerId).shortName} spielt in der höheren Klasse.</div>
     </li>
+  )
+}
+
+/** Ruf vor und nach der Saison, mit Weg zum Trainerprofil */
+function RepLine({ game }: { game: GameState }) {
+  const go = useGame((s) => s.go)
+  const now = reputation(game)
+  const before = reputation({ ...game, history: game.history.slice(0, -1) }).value
+  const diff = now.value - before
+  return (
+    <button
+      onClick={() => go('trainer')}
+      className="col-span-2 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-panel2 px-3 py-2 text-left text-sm hover:bg-line sm:col-span-4"
+    >
+      <span>
+        <span className="text-mut">Trainerruf: </span>
+        <span className="font-semibold num">
+          {before} → {now.value}
+        </span>
+        {diff !== 0 && <span className={`ml-1 text-xs num ${diff > 0 ? 'text-win' : 'text-loss'}`}>{diff > 0 ? `+${diff}` : `−${-diff}`}</span>}
+        <span className="text-mut"> · {now.label}</span>
+      </span>
+      <span className="shrink-0 font-semibold text-club">Profil</span>
+    </button>
   )
 }

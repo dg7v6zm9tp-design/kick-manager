@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FanMeter } from '../components/FanCard'
 import { ACHIEVEMENTS } from '../engine/achievements'
 import { userLeague } from '../engine/query'
+import { reputation } from '../engine/reputation'
 import { Crest } from '../components/Crest'
 import { formatSavedAt, SaveSlots } from '../components/SaveSlots'
 import { ExportSave, ImportSave } from '../components/SaveTransfer'
@@ -29,6 +30,7 @@ export function Menu() {
   const c = game.boardConfidence
   const canStore = storageAvailable()
   const unlocked = ACHIEVEMENTS.filter((a) => game.achievements[a.id]).length
+  const rep = reputation(game)
 
   return (
     <div className="grid gap-4">
@@ -56,6 +58,9 @@ export function Menu() {
         </div>
         {!game.gameOver && <FanMeter game={game} />}
         <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" className="col-span-2" onClick={() => go('trainer')}>
+            Trainerprofil · Ruf {rep.value} ({rep.label})
+          </Button>
           <Button variant="ghost" onClick={() => go('statistik')}>
             Statistik &amp; Erfolge · {unlocked}/{ACHIEVEMENTS.length}
           </Button>

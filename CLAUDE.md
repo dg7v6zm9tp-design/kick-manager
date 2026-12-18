@@ -164,6 +164,18 @@ Transfers, Live-Ticker.
   Ligaeinsätzen für den Verein (Eigengewächs ab 5), Einsätze, Tore, Saisons, Eigengewächs,
   Notenschnitt. Fantag einmal je Halbserie: 1,5 % des Gehaltsbudgets (mindestens 1.000 €),
   +8 Stimmung. Beim Jobwechsel beginnen die Fans des neuen Vereins bei 60.
+- Trainerprofil (Menü → Trainerprofil, src/screens/Coach.tsx) und Ruf (src/engine/reputation.ts),
+  nichts davon gespeichert: Ruf 0–100 = Grundruf der aktuellen Klasse (Stufe 1–10:
+  46/38/31/25/20/15/11/7/4/2) plus jede abgeschlossene Saison, gealtert mit 0,85 je Saison zurück.
+  Je Saison mal Klassenfaktor 1 + (10 − Stufe) × 0,12: Meister +6, Aufstieg +5, Abstieg −4,
+  Saisonziel ±2 (ohne Meister/Aufstieg), Pokalsieg +2,5 (DFB-Pokal fest +8), Europapokal
+  Ligaphase +1, K.-o.-Runde +3, Titel +15; Entlassung nur −6. Stufen: Unbekannt, Lokale Größe (12),
+  Regional bekannt (25), Angesehen (40), Renommiert (55), Toptrainer (70), Trainerlegende (85).
+  Jobangebote nach Erfolg: Vereine bis zu zwei bzw. drei Klassen höher, wenn der Ruf den Grundruf
+  dieser Klasse um 3 übertrifft; ab Grundruf der eigenen Klasse + 12 ein Angebot mehr (höchstens 4).
+  Lebenslauf aus den Saisonbilanzen (Stationen, Ligen, Titel, Auf-/Abstiege, Entlassung).
+  Trainerrangliste aller Ligen im Spiel: erfundene Trainer je Verein (Name und Alter fest aus der
+  Vereins-ID, Ruf aus Klasse und Stärke), der eigene Verein mit dir.
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.
