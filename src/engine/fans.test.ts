@@ -97,8 +97,9 @@ describe('Grundlagen', () => {
   it('ohne Verein ändert sich nichts', () => {
     const g = fresh()
     g.gameOver = true
+    const before = structuredClone(g.fans)
     shiftFans(g, -20, 'egal')
-    expect(g.fans).toBeUndefined()
+    expect(g.fans).toEqual(before)
   })
 
   it('Protest beginnt unter 25 und endet erst ab 35', () => {

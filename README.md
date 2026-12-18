@@ -19,7 +19,8 @@ ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei La
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
-Spieltags, Karrieredaten, Entwicklungskurve je Spieler), ein Vereinsmuseum (Titel,
+Spieltags, Karrieredaten, Entwicklungskurve je Spieler, Saisonverlauf von Tabellenplatz,
+Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
 Aufstiege, Chronik, Vereinslegenden) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – jeder mit eigenem
 gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit
@@ -49,7 +50,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
-  Statistik, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
+  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

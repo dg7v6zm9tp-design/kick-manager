@@ -109,6 +109,16 @@ export function fansAfterLeagueMatch(state: GameState, m: { own: number; opp: nu
   f.carry = round1(carry - whole)
   if (whole !== 0) state.boardConfidence = clamp(state.boardConfidence + whole, 0, 100)
   checkProtest(state)
+  recordMood(state, state.season.played + 1)
+}
+
+/** Stimmung für den Verlauf festhalten (ersetzt einen Punkt desselben Spieltags, behält zwei Saisons) */
+export function recordMood(state: GameState, matchday: number): void {
+  if (state.gameOver) return
+  const f = ensure(state)
+  const season = state.season.number
+  const kept = (f.trend ?? []).filter((p) => p.season >= season - 1 && !(p.season === season && p.matchday === matchday))
+  f.trend = [...kept, { season, matchday, mood: f.mood }]
 }
 
 /** Nach einem Pokal- oder Europapokalspiel (bei Hin- und Rückspiel nach dem Weiterkommen) */

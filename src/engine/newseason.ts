@@ -15,7 +15,7 @@ import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
 import { updateLegends } from './museum'
-import { FAVORITE_FREE, fanFavorite, fansAfterSeason, shiftFans } from './fans'
+import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } from './fans'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -364,6 +364,7 @@ export function startNewSeason(prev: GameState): GameState {
     if (favoriteLeft && favorite) shiftFans(state, FAVORITE_FREE, `Publikumsliebling ${playerName(favorite)} geht ablösefrei`)
     fansAfterSeason(state, lastSummary)
   }
+  recordMood(state, 0)
   for (const id of Object.keys(state.scouting)) if (!state.players[id]) delete state.scouting[id]
 
   // 14. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen

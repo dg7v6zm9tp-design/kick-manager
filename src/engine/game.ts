@@ -6,6 +6,7 @@ import { createRng } from './rng'
 import { openSponsorTalks } from './club'
 import { createCups, cupDrawNews } from './cup'
 import { createEuro, firstSeasonEntrants } from './euro'
+import { recordMood } from './fans'
 import { NORMAL_TICKET } from './finance'
 import { setupYouth } from './youth'
 import { objectiveFor } from './season'
@@ -98,6 +99,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   const euroNews = createEuro(state, firstSeasonEntrants(state), rng)
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   openSponsorTalks(state, rng)
+  recordMood(state, 0)
   state.rngState = rng.getState()
   const user = state.teams.find((t) => t.id === userTeamId)!
   const league = state.leagues.find((l) => l.id === user.leagueId)!

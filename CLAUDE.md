@@ -138,6 +138,13 @@ Transfers, Live-Ticker.
 - Entwicklungskurve: zum Saisonwechsel werden Stärke und Marktwert jedes Spielers
   festgehalten (Player.growth, vor Entwicklung und Alterung); die Spielerkarte zeigt
   Stärke oder Marktwert als Linie (nie zwei Achsen) mit dem aktuellen Stand und eine Tabelle.
+- Saisonverlauf (src/engine/trends.ts, Diagramm src/components/TrendChart.tsx): Tabellenplatz,
+  Kontostand, Zuschauer und Fanstimmung je Ligaspieltag der laufenden Saison (Statistik → Saison,
+  Kontostand auch in den Finanzen). Platz aus dem Spielplan, Kontostand rückwärts aus den
+  Buchungen (Stand minus Buchungen späterer Spieltage), Zuschauer aus den Heimspielen; nur die
+  Stimmung wird mitgeschrieben (FanState.trend, Spieltag 0 = Saisonstart, zwei Saisons).
+  Bezugslinien: Saisonziel, Kontostand zum Saisonstart, Stadionplätze, Protestgrenze.
+  Eine Achse, Linie 2 px, Fadenkreuz mit Tooltip, Pfeiltasten, Tabellenansicht.
 - Vereinsmuseum (src/engine/museum.ts) für jeden Verein, den der Spieler trainiert hat:
   Titel (Meisterschaft, Pokal, Europapokal) und Aufstiege aus den Saisonbilanzen (ohne
   Saisons mit Entlassung), Chronik, Vereinslegenden nach Ligaeinsätzen und Toren. Legenden

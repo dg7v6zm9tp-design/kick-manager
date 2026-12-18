@@ -4,6 +4,7 @@ import { FaceCrest } from '../components/Face'
 import { IconLock, IconTable } from '../components/Icons'
 import { Pitch } from '../components/Pitch'
 import { PlayerSheet } from '../components/PlayerSheet'
+import { SeasonTrends } from '../components/TrendChart'
 import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, seasonsAtClub } from '../engine/achievements'
 import { describeCupResult } from '../engine/cup'
@@ -51,6 +52,15 @@ function SeasonTab() {
   const ownPotm = game.potm.filter((e) => e.teamId === game.userTeamId).length
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <Card className="grid content-start gap-3 md:col-span-2">
+        <div>
+          <Title>Saisonverlauf</Title>
+          <p className="text-sm text-mut">
+            {game.season.label} in der {league.name}: Tabellenplatz, Kontostand, Zuschauer und Fanstimmung je Spieltag.
+          </p>
+        </div>
+        <SeasonTrends game={game} />
+      </Card>
       <Card className="grid content-start gap-3">
         <div>
           <Title>Elf der Saison</Title>

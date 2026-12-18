@@ -771,6 +771,14 @@ export interface FanState {
   carry?: number
   /** Halbserie des letzten Fantags, z. B. "3-1" */
   fanDay?: string
+  /** Stimmung nach jedem Ligaspieltag (Spieltag 0 = Saisonstart), laufende und letzte Saison */
+  trend?: FanPoint[]
+}
+
+export interface FanPoint {
+  season: number
+  matchday: number
+  mood: number
 }
 
 export interface FanEntry {
