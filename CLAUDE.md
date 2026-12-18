@@ -68,11 +68,21 @@ Transfers, Live-Ticker.
 - Hauptsponsor: vor jeder Saison drei Angebote (Festbetrag, Siegprämie, Zielprämie),
   bei erwarteter Siegquote gleich viel wert; ohne Wahl gilt ab dem 1. Spieltag der Festbetrag.
   Sponsorennamen sind erfunden.
+- Kondition (src/engine/fitness.ts): Frische 0–100 je Spieler, sinkt im Spiel
+  (Pressing, Spielstil), Erholung bis zum nächsten Ligaspiel 50 % der Lücke, nach
+  einem Pokalspiel nur 30 % (jüngere schneller, Training Kondition ×1,25,
+  Spielvorbereitung ×0,85). Winter- und Sommerpause machen alle frisch. Frische
+  wirkt auf die Stärke (80–100 %) und das Verletzungsrisiko; die KI rotiert über
+  die Aufstellung. Unter 70 % gilt ein Spieler als müde.
+- Noten (src/engine/grades.ts): wie im kicker von 1 bis 6 in halben Schritten, ab
+  30 Minuten Einsatz; Ergebnis, Tore, Vorlagen, Paraden, Gegentore, Zu-null, Karten,
+  Stärke und etwas Zufall; Schnitt 3,5. Ligaspiele zählen für den Saisonschnitt
+  (auch in den Karrieredaten), Pokalnoten nur im Spielbericht.
 - Statistik: Bilanz des Trainers über Liga und Pokal (Elfmeterschießen zählt als
-  Unentschieden), Ligaserien, Rekordspiele, Spieler des Spieltags (Tore, Vorlagen,
-  Ergebnis, Zu-null), Elf der Saison (4-3-3, mindestens 40 % der Spiele),
+  Unentschieden), Ligaserien, Rekordspiele, Spieler des Spieltags (beste Note, bei
+  Gleichstand Tore und Vorlagen), Elf der Saison (4-3-3, Notenschnitt, mindestens 40 % der Spiele),
   ewige Tabellen aller Ligen seit Spielbeginn, Karrieredaten je Spieler
-  (Saison, Verein, Einsätze, Tore, Vorlagen; U19 eingeschlossen).
+  (Saison, Verein, Einsätze, Tore, Vorlagen, Notenschnitt; U19 eingeschlossen).
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.

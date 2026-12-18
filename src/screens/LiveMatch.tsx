@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { IconForward, IconPause, IconPlay } from '../components/Icons'
+import { MatchGrades, sortGradeEntries, type GradeEntry } from '../components/MatchGrades'
 import { MatchStatsView } from '../components/MatchStatsView'
 import { PosBadge } from '../components/PlayerBits'
 import { Button, Segmented, Tabs } from '../components/ui'
 import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import { buildTicker } from '../engine/commentary'
+import { fitnessOf } from '../engine/fitness'
+import { matchGrades, windows } from '../engine/grades'
 import { endMinute, MAX_SUBS, matchStats, type MatchState } from '../engine/match'
 import { teamById } from '../engine/season'
 import { useGame, type Speed } from '../store/game'
@@ -74,6 +77,8 @@ export function LiveMatch() {
             <section className="grid gap-3 rounded-2xl bg-panel p-4">
               <h2 className="font-display text-2xl font-bold">Spielstatistik</h2>
               <MatchStatsView stats={matchStats(st)} home={home} away={away} />
+              <h2 className="mt-1 font-display text-2xl font-bold">Noten</h2>
+              <LiveGrades st={st} game={game} guests={live.guests} home={home} away={away} />
               <Button onClick={closeLive} className="min-h-12 text-lg">
                 Weiter
               </Button>
@@ -84,6 +89,28 @@ export function LiveMatch() {
       </div>
     </div>
   )
+}
+
+/** Noten nach Abpfiff, mit Ein- und Auswechselminute */
+function LiveGrades({ st, game, guests, home, away }: { st: MatchState; game: GameState; guests: Record<string, Player>; home: Team; away: Team }) {
+  const grades = useMemo(() => matchGrades(st), [st])
+  const entries = (which: Side): GradeEntry[] => {
+    const win = windows(st, which)
+    return sortGradeEntries(
+      st[which].played.map((id) => {
+        const p = game.players[id] ?? guests[id]
+        const [from, to] = win[id] ?? [0, st.minute]
+        return {
+          id,
+          name: p ? `${p.firstName[0]}. ${p.lastName}` : 'Unbekannt',
+          position: st.roster[id]?.position ?? p?.position ?? 'ZM',
+          grade: grades[id] ?? null,
+          note: from > 0 ? `ab ${from}.` : to < st.minute ? `bis ${to}.` : undefined,
+        }
+      }),
+    )
+  }
+  return <MatchGrades home={home} away={away} homeEntries={entries('home')} awayEntries={entries('away')} userTeamId={game.userTeamId} />
 }
 
 function Scoreboard({ st, home, away, title }: { st: MatchState; home: Team; away: Team; title?: string }) {
@@ -398,6 +425,7 @@ function PausePanel({ title }: { title: string }) {
               <ul className="grid gap-1">
                 {side.bench.map((id) => {
                   const p = game.players[id]
+                  const fresh = Math.round(side.condition[id] ?? fitnessOf(p))
                   return (
                     <li key={id}>
                       <button
@@ -405,10 +433,13 @@ function PausePanel({ title }: { title: string }) {
                         onClick={() => {
                           if (out && liveSubstitute(out, id)) setOut(null)
                         }}
-                        className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-xl bg-panel2 px-2 py-1.5 text-left hover:bg-line disabled:opacity-50"
+                        className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_auto_2.5rem] items-center gap-2 rounded-xl bg-panel2 px-2 py-1.5 text-left hover:bg-line disabled:opacity-50"
                       >
                         <PosBadge pos={p.position} />
                         <span className="truncate">{p.lastName}</span>
+                        <span className={`text-xs num ${fresh < 70 ? 'text-draw' : 'text-mut'}`} title="Frische">
+                          {fresh} %
+                        </span>
                         <span className="text-right font-display text-lg font-bold num">{p.strength}</span>
                       </button>
                     </li>

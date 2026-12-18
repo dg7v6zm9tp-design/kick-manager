@@ -41,8 +41,14 @@ export function formFactor(form: number): number {
   return 1 + (form - 5.5) * 0.016
 }
 
+/** Kraft (0–100) als Stärkefaktor: frisch 1, völlig erschöpft 0,8 */
+export function fitnessFactor(fitness: number): number {
+  return 0.8 + (0.2 * Math.max(0, Math.min(100, fitness))) / 100
+}
+
+/** Stärke auf einer Position mit Form und Frische vor dem Spiel */
 export function effectiveStrength(player: Player, slotPos: Position): number {
-  return player.strength * positionFit(player.position, slotPos) * formFactor(player.form)
+  return player.strength * positionFit(player.position, slotPos) * formFactor(player.form) * fitnessFactor(player.fitness ?? 100)
 }
 
 export function isAvailable(player: Player): boolean {

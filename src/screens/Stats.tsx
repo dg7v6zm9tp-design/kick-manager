@@ -6,6 +6,7 @@ import { PlayerSheet } from '../components/PlayerSheet'
 import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, seasonsAtClub } from '../engine/achievements'
 import { describeCupResult } from '../engine/cup'
+import { formatGrade } from '../engine/grades'
 import { userLeague } from '../engine/query'
 import { allTimeSeasons, allTimeTable, potmLine, squadLeaders, teamOfSeason } from '../engine/stats'
 import { senior } from '../engine/world'
@@ -57,6 +58,7 @@ function SeasonTab() {
               : game.seasonEnded
                 ? `Die beste Elf der ${league.name} ${game.season.label}.`
                 : `Die beste Elf der ${league.name} nach ${league.played} Spieltagen.`}
+            {xi.length > 0 && ' Gewertet nach Notenschnitt, mindestens 40 % der Spiele.'}
           </p>
         </div>
         {xi.length > 0 && <XiPitch game={game} xi={xi} onPick={(id) => game.players[id] && setOpenId(id)} />}
@@ -87,7 +89,7 @@ function SeasonTab() {
                     {team && <Crest team={team} size={22} />}
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate font-semibold ${own ? 'text-club' : ''}`}>{e.name}</span>
-                      <span className="block truncate text-xs text-mut">
+                      <span className="block text-xs text-mut">
                         {team?.shortName ?? ''} · {potmLine(e)}
                       </span>
                     </span>
@@ -131,7 +133,8 @@ export function XiPitch({ game, xi, onPick }: { game: GameState; xi: XiEntry[]; 
               {team && <Crest team={team} size={22} />}
               <span className="w-full truncate text-[11px] font-bold leading-tight">{x.name.split(' ').slice(-1)[0]}</span>
               <span className="w-full truncate text-[10px] leading-tight text-white/80 num">
-                {x.apps} Sp{x.goals > 0 ? ` · ${x.goals} T` : x.assists > 0 ? ` · ${x.assists} V` : ''}
+                {x.grade !== undefined ? `Ø ${formatGrade(x.grade, 2)}` : `${x.apps} Sp`}
+                {x.goals > 0 ? ` · ${x.goals} T` : x.assists > 0 ? ` · ${x.assists} V` : ''}
               </span>
             </button>
           )

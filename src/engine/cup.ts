@@ -12,6 +12,8 @@ import { penaltyShootout, quickScore } from './quicksim'
 import { createRng, type Rng } from './rng'
 import { applyCards, attendanceFor, buildMatchSide, matchSeed, nextMatchFor, newsItem, updateForm } from './season'
 import { recordUserMatch } from './stats'
+import { applyMatchFitness, MIDWEEK_RECOVERY, recoverLeague } from './fitness'
+import { matchGrades } from './grades'
 import { bezirkById, POOL_BAYERN, POOL_EXTERN, teamRating } from './world'
 
 export const CUP_ORDER: CupKind[] = ['dfb', 'toto', 'bezirk']
@@ -367,7 +369,11 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
     events: res.events,
     stats: res.stats,
     attendance,
+    grades: matchGrades(ms),
   }
+  // Kraft nach dem Spiel; bis zum Ligaspiel bleibt nur eine kurze Erholung
+  applyMatchFitness(state, ms)
+  recoverLeague(state, MIDWEEK_RECOVERY)
   const userId = state.userTeamId
   const user = teamById(state, userId)
   const round = cup.rounds[ri]

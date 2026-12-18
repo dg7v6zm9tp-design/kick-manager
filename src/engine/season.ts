@@ -15,6 +15,8 @@ import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
 import { expectedPoints, LAST_PLACE_GOAL, leagueTable, tablePlace } from './table'
 import { deliverScoutReports } from './scouting'
+import { applyMatchFitness, recoverLeague, refreshAll, WEEK_RECOVERY } from './fitness'
+import { addGrade, matchGrades } from './grades'
 import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
@@ -263,6 +265,8 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     const away = teamById(state, m.awayId)
     const res = toResult(ms, attendanceFor(state, home, away, rng))
     const isUser = m.homeId === state.userTeamId || m.awayId === state.userTeamId
+    const grades = matchGrades(ms)
+    applyMatchFitness(state, ms)
     applyMatchFinances(state, home.id, away.id, res.homeGoals, res.awayGoals, res.attendance)
     m.result = {
       homeGoals: res.homeGoals,
@@ -270,9 +274,10 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       events: isUser ? res.events : compactEvents(res.events),
       stats: res.stats,
       attendance: res.attendance,
+      ...(isUser ? { grades } : {}),
     }
 
-    games.push({ match: m, played: res.played, events: res.events })
+    games.push({ match: m, played: res.played, events: res.events, grades })
 
     if (isUser && managing) {
       const atHome = m.homeId === state.userTeamId
@@ -312,6 +317,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
         const red = res.events.some((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === id)
         p.stats.goals += goals
         p.stats.assists += assists
+        if (grades[id] !== undefined) addGrade(p.stats, grades[id])
         p.form = updateForm(p.form, outcome, goals, assists, red, rng)
       }
     }
@@ -336,6 +342,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     const text = trainingNews(applyTraining(state, rng), youthIdOf(state.userTeamId))
     if (text) state.news.push(newsItem(state, text, 'info'))
   }
+  recoverLeague(state, WEEK_RECOVERY)
 
   // Aufstellung des eigenen Vereins reparieren (Verletzte/Gesperrte raus)
   const user = teamById(state, state.userTeamId)
@@ -413,8 +420,9 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
+  if (league.played === wb) refreshAll(state)
   if (league.played === wb && !state.gameOver) {
-    state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet.`, 'info'))
+    state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet. Die Spieler sind wieder frisch.`, 'info'))
     generateIncomingOffers(state, undefined, rng)
   }
   if (league.played >= league.matchdays.length) {

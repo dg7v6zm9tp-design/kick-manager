@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Pitch } from '../components/Pitch'
-import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
+import { FitnessBar, FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
 import { Button, Card, Segmented, Title } from '../components/ui'
 import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { chooseBench, effectiveStrength, isAvailable, lineupIssues, positionFit } from '../engine/lineup'
 import { profileOf } from '../engine/match'
 import { squadOf, teamById } from '../engine/season'
@@ -44,6 +45,7 @@ export function Tactics() {
     setSelected(null)
   }
 
+  const tired = tiredStarters(game)
   const problems = issues.filter((i) => i.kind !== 'position').length
   const wrongPos = issues.filter((i) => i.kind === 'position').length
 
@@ -98,6 +100,11 @@ export function Tactics() {
             : 'Tippe auf einen Spieler im Feld, um ihn zu tauschen oder zu ersetzen.'}
           {problems > 0 && <span className="block font-semibold text-loss">{problems} Platz/Plätze ohne einsatzfähigen Spieler.</span>}
           {wrongPos > 0 && <span className="block text-draw">{wrongPos} Spieler auf ungewohnter Position – Stärkeabzug.</span>}
+          {tired.length > 0 && (
+            <span className="block text-draw">
+              Müde in der Startelf: {tired.map((p) => `${p.lastName} (${fitnessOf(p)} %)`).join(', ')}. Müde Spieler sind schwächer und verletzen sich eher.
+            </span>
+          )}
         </p>
       </div>
 
@@ -127,6 +134,7 @@ export function Tactics() {
                   {p && ` · ${Math.round(effectiveStrength(p, s.pos))}`}
                   {issue?.penalty ? ` −${issue.penalty}%` : ''}
                 </span>
+                {p && <FitnessBar fitness={fitnessOf(p)} className="w-8 bg-night/60" />}
               </button>
             )
           })}
@@ -152,6 +160,7 @@ export function Tactics() {
                       <StatusTag p={p} />
                     </span>
                     <span className="flex items-center gap-2 text-xs text-mut num">
+                      <FitnessBar fitness={fitnessOf(p)} className="w-6" />
                       <FormMeter form={p.form} />
                       {slotPos && fit < 1 && <span className="text-draw">−{Math.round((1 - fit) * 100)}%</span>}
                     </span>

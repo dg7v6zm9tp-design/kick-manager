@@ -197,9 +197,15 @@ describe('Saisonverlauf', () => {
     for (const p of own) {
       const q = next.players[p.id]
       if (!q) continue
-      expect(q.career?.at(-1)).toEqual([g.season.number, g.userTeamId, p.stats.apps, p.stats.goals, p.stats.assists])
+      const line = q.career?.at(-1)
+      expect(line?.slice(0, 5)).toEqual([g.season.number, g.userTeamId, p.stats.apps, p.stats.goals, p.stats.assists])
+      // Notenschnitt × 100, wenn der Spieler benotet wurde
+      expect(line?.[5]).toBe(p.stats.graded ? Math.round((p.stats.gradeSum! / p.stats.graded) * 100) : undefined)
+      expect(q.stats.graded).toBeUndefined()
+      expect(q.fitness).toBeUndefined()
       const rows = careerRows(next, q)
       expect(rows[0]).toMatchObject({ season: g.season.label, apps: p.stats.apps, current: false })
+      if (line?.[5] !== undefined) expect(rows[0].grade).toBeCloseTo(line[5] / 100)
       if (q.teamId === next.userTeamId) expect(clubTotals(q, next.userTeamId).apps).toBe(p.stats.apps)
       checked++
     }

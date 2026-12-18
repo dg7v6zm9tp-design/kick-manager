@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
+import { FitnessBar, FormMeter, GradeText, PosBadge, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
+import { fitnessOf } from '../engine/fitness'
+import { averageGrade } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
@@ -11,12 +13,14 @@ import { youthSquad, youthTeam } from '../engine/youth'
 import { useGame } from '../store/game'
 import type { Player, PositionGroup } from '../types'
 
-type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'age' | 'marketValue'
+type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'grade' | 'fitness' | 'age' | 'marketValue'
 const SORTS: { id: SortKey; label: string }[] = [
   { id: 'position', label: 'Position' },
   { id: 'strength', label: 'Stärke' },
   { id: 'potential', label: 'Potenzial' },
   { id: 'form', label: 'Form' },
+  { id: 'grade', label: 'Notenschnitt' },
+  { id: 'fitness', label: 'Frische (Müde zuerst)' },
   { id: 'age', label: 'Alter' },
   { id: 'marketValue', label: 'Marktwert' },
 ]
@@ -30,6 +34,10 @@ export function sortPlayers(list: Player[], key: SortKey): Player[] {
         return byPos(a, b) || b.strength - a.strength
       case 'age':
         return a.age - b.age || b.strength - a.strength
+      case 'grade':
+        return (averageGrade(a.stats) ?? 9) - (averageGrade(b.stats) ?? 9) || b.strength - a.strength
+      case 'fitness':
+        return fitnessOf(a) - fitnessOf(b) || byPos(a, b)
       default:
         return b[key] - a[key] || byPos(a, b)
     }
@@ -103,20 +111,23 @@ export function Squad() {
       </div>
 
       <Card className="p-2">
-        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
+        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
           <span>Pos</span>
           <span>Name</span>
           <span className="text-center">Stärke</span>
           <span className="text-center">Form</span>
+          <span className="text-center">Ø Note</span>
           <span className="text-center">Alter</span>
           <span className="text-right">Marktwert</span>
         </div>
         <ul className="grid gap-1">
-          {list.map((p) => (
+          {list.map((p) => {
+            const avg = averageGrade(p.stats)
+            return (
             <li key={p.id}>
               <button
                 onClick={() => setOpenId(p.id)}
-                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_6rem]"
+                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_6rem]"
               >
                 <PosBadge pos={p.position} />
                 <span className="min-w-0">
@@ -125,14 +136,26 @@ export function Squad() {
                     {inXI.has(p.id) && <span className="size-2 shrink-0 rounded-full bg-club" title="in der Startelf" />}
                     <StatusTag p={p} />
                   </span>
-                  <span className="flex items-center gap-2 text-xs text-mut sm:hidden num">
-                    {p.age} J. · Pot. {p.potential} · {formatMoney(p.marketValue)} · <FormMeter form={p.form} />
+                  <span className="flex flex-wrap items-center gap-x-2 text-xs text-mut sm:hidden num">
+                    <span>
+                      {p.age} J. · Pot. {p.potential} · {formatMoney(p.marketValue)}
+                    </span>
+                    <FormMeter form={p.form} />
+                    {avg !== null && (
+                      <span>
+                        Ø <GradeText grade={avg} digits={2} />
+                      </span>
+                    )}
                   </span>
                 </span>
-                <span className="text-center font-display text-2xl font-bold num">{p.strength}</span>
+                <span className="grid justify-items-center gap-1">
+                  <span className="font-display text-2xl font-bold leading-none num">{p.strength}</span>
+                  <FitnessBar fitness={fitnessOf(p)} className="w-9" />
+                </span>
                 <span className="hidden justify-center sm:flex">
                   <FormMeter form={p.form} />
                 </span>
+                <span className="hidden text-center sm:block">{avg !== null ? <GradeText grade={avg} digits={2} /> : <span className="text-mut">–</span>}</span>
                 <span className="hidden text-center num sm:block">
                   {p.age}
                   <span className="block text-[11px] text-mut">Pot. {p.potential}</span>
@@ -140,7 +163,8 @@ export function Squad() {
                 <span className="hidden text-right text-sm num sm:block">{formatMoney(p.marketValue)}</span>
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       </Card>
 

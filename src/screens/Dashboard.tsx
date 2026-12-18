@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
+import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
+import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { computeTable, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
 import { potmLine } from '../engine/stats'
 import { TRAINING } from '../engine/training'
@@ -25,6 +28,9 @@ export function Dashboard() {
   const last = playedMatchesOf(game, team.id).slice(-5).reverse()
   const guide = last.map((m) => outcomeFor(m, team.id)!).reverse()
   const potm = game.potm.at(-1)
+  const [reportId, setReportId] = useState<string | null>(null)
+  const report = last.find((m) => m.id === reportId)
+  const tired = game.gameOver ? [] : tiredStarters(game)
 
   // Tabellenausschnitt um den eigenen Platz
   const start = Math.max(0, Math.min(place - 3, table.length - 5))
@@ -88,11 +94,13 @@ export function Dashboard() {
           ) : (
             <div className="mt-2 grid gap-1">
               {last.map((m) => (
-                <MatchLine key={m.id} game={game} match={m} />
+                <MatchLine key={m.id} game={game} match={m} onClick={m.result?.grades ? () => setReportId(m.id) : undefined} />
               ))}
+              {last.some((m) => m.result?.grades) && <p className="px-1 pt-1 text-xs text-mut">Tippe auf ein Spiel für die Noten.</p>}
             </div>
           )}
         </Card>
+        {report && <MatchReportSheet game={game} match={report} onClose={() => setReportId(null)} />}
 
         {potm && <PotmCard />}
       </div>
@@ -145,8 +153,9 @@ export function Dashboard() {
           <div className="min-w-0">
             <div className={`truncate font-semibold ${own ? 'text-club' : ''}`}>{e.name}</div>
             <div className="truncate text-sm text-mut">
-              {e.matchday}. Spieltag · {club?.shortName} · {potmLine(e)}
+              {e.matchday}. Spieltag · {club?.shortName}
             </div>
+            <div className="text-sm text-mut">{potmLine(e)}</div>
           </div>
         </div>
       </Card>
@@ -190,6 +199,14 @@ export function Dashboard() {
           <button onClick={() => go('taktik')} className="mx-auto mt-1 block min-h-9 px-2 text-xs font-semibold text-white/75 underline-offset-4 hover:underline">
             Training: {TRAINING[game.training].label} · ändern
           </button>
+          {tired.length > 0 && (
+            <button onClick={() => go('taktik')} className="mt-2 block w-full rounded-xl bg-black/25 px-3 py-2 text-left text-sm text-white">
+              <span className="font-semibold">
+                {tired.length === 1 ? '1 Spieler der Startelf ist müde' : `${tired.length} Spieler der Startelf sind müde`}:
+              </span>{' '}
+              {tired.map((p) => `${p.lastName} ${fitnessOf(p)} %`).join(', ')} · Aufstellung prüfen
+            </button>
+          )}
           <div className="mt-4 grid gap-2">
             <Button variant="light" onClick={startLive} className="min-h-12 text-lg">
               {live ? 'Zurück zum Spiel' : 'Spiel live verfolgen'}

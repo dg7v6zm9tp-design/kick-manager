@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { POSITION_LABEL } from '../data/formations'
+import { fitnessOf } from '../engine/fitness'
+import { averageGrade } from '../engine/grades'
 import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/scouting'
 import { playerName } from '../engine/season'
 import { careerRows } from '../engine/stats'
@@ -7,7 +9,7 @@ import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
-import { FormMeter, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
+import { FitnessBar, FitnessText, FormMeter, GradeText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 
@@ -17,6 +19,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
   const game = useGame((s) => s.game)!
   const pot = potentialView(game, p)
   const youth = isYouthPlayer(game, p)
+  const avg = averageGrade(p.stats)
   return (
     <Sheet
       onClose={onClose}
@@ -54,6 +57,12 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
               <FormMeter form={p.form} /> {p.form}
             </span>
           </Item>
+          <Item label="Frische">
+            <span className="grid gap-1">
+              <FitnessText fitness={fitnessOf(p)} />
+              <FitnessBar fitness={fitnessOf(p)} className="w-14" />
+            </span>
+          </Item>
           <Item label="Marktwert">{formatMoney(p.marketValue)}</Item>
           <Item label="Gehalt">{youth ? '–' : `${formatMoney(p.salary)}/Saison`}</Item>
           <Item label="Vertrag">
@@ -65,13 +74,16 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   ? 'endet zum Saisonende'
                   : `noch ${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`}
           </Item>
-          <Item label="Gelbe Karten">{p.yellowCount} / 5</Item>
         </dl>
-        <div className="grid grid-cols-5 gap-2 rounded-2xl bg-panel2 p-3 text-center text-sm">
+        <div className="grid grid-cols-6 gap-1 rounded-2xl bg-panel2 p-3 text-center text-sm">
           <Item label="Spiele">{p.stats.apps}</Item>
           <Item label="Tore">{p.stats.goals}</Item>
-          <Item label="Vorlagen">{p.stats.assists}</Item>
-          <Item label="Gelb">{p.stats.yellow}</Item>
+          <Item label="Vorl.">{p.stats.assists}</Item>
+          <Item label="Ø Note">{avg !== null ? <GradeText grade={avg} digits={2} /> : '–'}</Item>
+          <Item label="Gelb">
+            {p.stats.yellow}
+            {p.yellowCount > 0 && <span className="block text-[10px] font-normal text-mut">{p.yellowCount}/5</span>}
+          </Item>
           <Item label="Rot">{p.stats.red}</Item>
         </div>
         <Career game={game} player={p} />
@@ -111,6 +123,10 @@ function Career({ game, player }: { game: GameState; player: Player }) {
   const rows = careerRows(game, player)
   if (rows.length === 0 || (rows.length === 1 && rows[0].current)) return null
   const sum = rows.reduce((t, r) => ({ apps: t.apps + r.apps, goals: t.goals + r.goals, assists: t.assists + r.assists }), { apps: 0, goals: 0, assists: 0 })
+  // Notenschnitt über alle Saisons, nach Einsätzen gewichtet
+  const graded = rows.filter((r) => r.grade !== null)
+  const gradedApps = graded.reduce((s, r) => s + r.apps, 0)
+  const totalGrade = gradedApps > 0 ? graded.reduce((s, r) => s + r.grade! * r.apps, 0) / gradedApps : null
   return (
     <div>
       <div className="mb-1 text-xs text-mut">Karriere</div>
@@ -119,9 +135,10 @@ function Career({ game, player }: { game: GameState; player: Player }) {
           <tr className="text-left text-xs text-mut">
             <th className="w-[4.5rem] py-1 font-medium">Saison</th>
             <th className="py-1 font-medium">Verein</th>
-            <th className="w-9 py-1 text-right font-medium">Sp</th>
-            <th className="w-9 py-1 text-right font-medium">T</th>
-            <th className="w-9 py-1 text-right font-medium">V</th>
+            <th className="w-8 py-1 text-right font-medium">Sp</th>
+            <th className="w-8 py-1 text-right font-medium">T</th>
+            <th className="w-8 py-1 text-right font-medium">V</th>
+            <th className="w-11 py-1 text-right font-medium">Ø</th>
           </tr>
         </thead>
         <tbody>
@@ -135,6 +152,7 @@ function Career({ game, player }: { game: GameState; player: Player }) {
               <td className="py-1.5 text-right">{r.apps}</td>
               <td className="py-1.5 text-right">{r.goals}</td>
               <td className="py-1.5 text-right">{r.assists}</td>
+              <td className="py-1.5 text-right">{r.grade !== null ? <GradeText grade={r.grade} digits={2} /> : <span className="text-mut">–</span>}</td>
             </tr>
           ))}
           <tr className="border-t border-line font-semibold">
@@ -144,6 +162,7 @@ function Career({ game, player }: { game: GameState; player: Player }) {
             <td className="py-1.5 text-right">{sum.apps}</td>
             <td className="py-1.5 text-right">{sum.goals}</td>
             <td className="py-1.5 text-right">{sum.assists}</td>
+            <td className="py-1.5 text-right">{totalGrade !== null ? <GradeText grade={totalGrade} digits={2} /> : <span className="text-mut">–</span>}</td>
           </tr>
         </tbody>
       </table>

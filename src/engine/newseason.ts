@@ -54,6 +54,7 @@ export function developPlayer(p: Player, rng: Rng): void {
   p.form = rng.int(4, 7)
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
   p.yellowCount = 0
+  delete p.fitness
   // Die Sommerpause heilt kleinere Verletzungen
   p.injuredMatches = Math.max(0, p.injuredMatches - 6)
 }

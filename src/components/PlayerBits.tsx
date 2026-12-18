@@ -1,4 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
+import { fitnessLevel } from '../engine/fitness'
+import { formatGrade, gradeTone } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import type { Player, Position } from '../types'
 import { IconClose } from './Icons'
@@ -29,6 +31,41 @@ export function FormMeter({ form }: { form: number }) {
       ))}
     </span>
   )
+}
+
+const TONE_BG = { win: 'bg-win', draw: 'bg-draw', loss: 'bg-loss' }
+const TONE_TEXT = { win: 'text-win', draw: 'text-draw', loss: 'text-loss', mut: 'text-ink' }
+
+/** Frische 0–100 als schmaler Balken */
+export function FitnessBar({ fitness, className = 'w-10' }: { fitness: number; className?: string }) {
+  const f = Math.round(fitness)
+  const level = fitnessLevel(f)
+  return (
+    <span
+      className={`inline-block h-1.5 overflow-hidden rounded-full bg-line align-middle ${className}`}
+      role="img"
+      title={`Frische ${f} % (${level.label})`}
+      aria-label={`Frische ${f} Prozent, ${level.label}`}
+    >
+      <span className={`block h-full rounded-full ${TONE_BG[level.tone]}`} style={{ width: `${f}%` }} />
+    </span>
+  )
+}
+
+/** Frische als Text, z. B. "74 % · müde" */
+export function FitnessText({ fitness }: { fitness: number }) {
+  const f = Math.round(fitness)
+  const level = fitnessLevel(f)
+  return (
+    <span className={level.tone === 'win' ? '' : TONE_TEXT[level.tone]}>
+      {f} % · {level.label}
+    </span>
+  )
+}
+
+/** Note mit Farbe (1 sehr gut … 6 ungenügend) */
+export function GradeText({ grade, digits = 1, className = '' }: { grade: number; digits?: number; className?: string }) {
+  return <span className={`num ${TONE_TEXT[gradeTone(grade)]} ${className}`}>{formatGrade(grade, digits)}</span>
 }
 
 export function StatusTag({ p }: { p: Player }) {

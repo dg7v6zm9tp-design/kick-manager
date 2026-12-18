@@ -1,7 +1,8 @@
 // Statistiken über Saisons: Bilanz und Rekorde des Trainers, Spieler des
 // Spieltags, Elf der Saison, ewige Tabellen und Karrieredaten der Spieler.
-import type { GameState, ManagerStats, Match, MatchEvent, MatchRecord, Player, PotmEntry, Position, Side, XiEntry } from '../types'
+import type { CareerLine, GameState, ManagerStats, Match, MatchEvent, MatchRecord, Player, PlayerSeasonStats, PotmEntry, Position, Side, XiEntry } from '../types'
 import { seasonLabel } from './game'
+import { AVERAGE_GRADE, averageGrade, formatGrade } from './grades'
 import { leagueById, playerName, squadOf, userLeague } from './query'
 import { leagueTable } from './table'
 import { senior } from './world'
@@ -129,6 +130,8 @@ export interface PlayedMatch {
   match: Match
   played: [string[], string[]]
   events: MatchEvent[]
+  /** Noten (Spieler-ID → Note), falls vergeben */
+  grades?: Record<string, number>
 }
 
 /** Bonus für ein Spiel ohne Gegentor je Position */
@@ -141,9 +144,13 @@ export function matchScore(position: Position, strength: number, goals: number, 
   return score
 }
 
-/** Bester Spieler eines Spieltags der eigenen Liga */
+/**
+ * Bester Spieler eines Spieltags der eigenen Liga: die beste Note, bei
+ * Gleichstand entscheiden Tore, Vorlagen, Ergebnis und Stärke. Ohne Noten
+ * zählt nur diese Wertung.
+ */
 export function playerOfMatchday(state: Pick<GameState, 'players'>, games: PlayedMatch[], matchday: number): PotmEntry | null {
-  let best: { p: Player; teamId: string; score: number; goals: number; assists: number } | null = null
+  let best: { p: Player; teamId: string; score: number; grade?: number; goals: number; assists: number } | null = null
   for (const g of games) {
     const r = g.match.result
     if (!r) continue
@@ -166,22 +173,33 @@ export function playerOfMatchday(state: Pick<GameState, 'players'>, games: Playe
         const gl = goals.get(id) ?? 0
         const as = assists.get(id) ?? 0
         const score = matchScore(p.position, p.strength, gl, as, own, opp, red.has(id))
-        if (!best || score > best.score) best = { p, teamId, score, goals: gl, assists: as }
+        const grade = g.grades?.[id]
+        // mit Noten: wer keine Note hat (unter 30 Minuten), kommt nicht in Frage
+        if (g.grades && grade === undefined) continue
+        const better = !best || (grade !== undefined && best.grade !== undefined && grade !== best.grade ? grade < best.grade : score > best.score)
+        if (better) best = { p, teamId, score, grade, goals: gl, assists: as }
       }
     }
   }
   if (!best) return null
-  const { p, teamId, goals, assists } = best
-  return { matchday, playerId: p.id, name: playerName(p), teamId, position: p.position, goals, assists }
+  const { p, teamId, goals, assists, grade } = best
+  return { matchday, playerId: p.id, name: playerName(p), teamId, position: p.position, goals, assists, ...(grade !== undefined ? { grade } : {}) }
 }
 
-/** Kurzbeschreibung der Leistung, z. B. "2 Tore, 1 Vorlage" */
-export function potmLine(e: Pick<PotmEntry, 'goals' | 'assists' | 'position'>): string {
+/** Kurzbeschreibung der Leistung, z. B. "Note 1,5 · 2 Tore, 1 Vorlage" */
+export function potmLine(e: Pick<PotmEntry, 'goals' | 'assists' | 'position' | 'grade'>): string {
   const parts: string[] = []
   if (e.goals > 0) parts.push(e.goals === 1 ? '1 Tor' : `${e.goals} Tore`)
   if (e.assists > 0) parts.push(e.assists === 1 ? '1 Vorlage' : `${e.assists} Vorlagen`)
-  if (parts.length === 0) return e.position === 'TW' || e.position === 'IV' || e.position === 'AV' ? 'zu null gespielt' : 'starke Leistung'
-  return parts.join(', ')
+  const text = parts.length > 0 ? parts.join(', ') : e.grade !== undefined ? '' : e.position === 'TW' || e.position === 'IV' || e.position === 'AV' ? 'zu null gespielt' : 'starke Leistung'
+  if (e.grade === undefined) return text
+  const note = `Note ${formatGrade(e.grade)}`
+  return text ? `${note} · ${text}` : note
+}
+
+/** Notenschnitt, zur Mitte gezogen, damit wenige Spiele nicht überbewertet werden */
+export function shrunkGrade(s: Pick<PlayerSeasonStats, 'gradeSum' | 'graded'>, weight = 3): number {
+  return ((s.gradeSum ?? 0) + AVERAGE_GRADE * weight) / ((s.graded ?? 0) + weight)
 }
 
 // ---------------------------------------------------------------- Elf der Saison
@@ -219,16 +237,28 @@ export function teamOfSeason(state: Pick<GameState, 'players' | 'teams' | 'leagu
         (p.stats.apps / league.played) * 8 +
         ((size - t.place) / Math.max(1, size - 1)) * 8 +
         defence
-      return { p, score }
+      // mit Noten zählt der (zur Mitte gezogene) Notenschnitt, die Wertung entscheidet bei Gleichstand
+      const grade = p.stats.graded ? shrunkGrade(p.stats) : null
+      return { p, score, grade }
     })
   const xi: XiEntry[] = []
   for (const slot of XI_SLOTS) {
     const picks = scored
       .filter((c) => slot.positions.includes(c.p.position))
-      .sort((a, b) => b.score - a.score || a.p.id.localeCompare(b.p.id))
+      .sort((a, b) => (a.grade ?? 9) - (b.grade ?? 9) || b.score - a.score || a.p.id.localeCompare(b.p.id))
       .slice(0, slot.count)
     for (const { p } of picks) {
-      xi.push({ playerId: p.id, name: playerName(p), teamId: p.teamId!, position: p.position, apps: p.stats.apps, goals: p.stats.goals, assists: p.stats.assists })
+      const avg = averageGrade(p.stats)
+      xi.push({
+        playerId: p.id,
+        name: playerName(p),
+        teamId: p.teamId!,
+        position: p.position,
+        apps: p.stats.apps,
+        goals: p.stats.goals,
+        assists: p.stats.assists,
+        ...(avg !== null ? { grade: Math.round(avg * 100) / 100 } : {}),
+      })
     }
   }
   return xi
@@ -349,11 +379,17 @@ export function allTimeSeasons(state: Pick<GameState, 'allTime'>, leagueId: stri
 
 // ---------------------------------------------------------------- Karrieredaten
 
+/** Karriere-Zeile aus einer Saisonstatistik (Notenschnitt × 100, falls benotet) */
+export function careerLine(season: number, teamId: string, s: PlayerSeasonStats): CareerLine {
+  const avg = averageGrade(s)
+  return avg === null ? [season, teamId, s.apps, s.goals, s.assists] : [season, teamId, s.apps, s.goals, s.assists, Math.round(avg * 100)]
+}
+
 /** Saisonstatistik aller Spieler mit Einsätzen in die Karrieredaten übernehmen (vor dem Zurücksetzen) */
 export function closeCareerSeason(state: GameState): void {
   for (const p of Object.values(state.players)) {
     if (p.stats.apps === 0 || p.teamId === null) continue
-    ;(p.career ??= []).push([state.season.number, p.teamId, p.stats.apps, p.stats.goals, p.stats.assists])
+    ;(p.career ??= []).push(careerLine(state.season.number, p.teamId, p.stats))
   }
 }
 
@@ -363,22 +399,33 @@ export interface CareerRow {
   apps: number
   goals: number
   assists: number
+  /** Notenschnitt, falls benotet */
+  grade: number | null
   /** laufende Saison */
   current: boolean
 }
 
 /** Karriere eines Spielers: abgeschlossene Saisons und die laufende */
 export function careerRows(state: Pick<GameState, 'teams' | 'season'>, p: Player): CareerRow[] {
-  const rows: CareerRow[] = (p.career ?? []).map(([n, teamId, apps, goals, assists]) => ({
+  const rows: CareerRow[] = (p.career ?? []).map(([n, teamId, apps, goals, assists, grade]) => ({
     season: seasonLabel(n),
     team: teamName(state, teamId),
     apps,
     goals,
     assists,
+    grade: grade !== undefined ? grade / 100 : null,
     current: false,
   }))
   if (p.stats.apps > 0 && p.teamId) {
-    rows.push({ season: state.season.label, team: teamName(state, p.teamId), apps: p.stats.apps, goals: p.stats.goals, assists: p.stats.assists, current: true })
+    rows.push({
+      season: state.season.label,
+      team: teamName(state, p.teamId),
+      apps: p.stats.apps,
+      goals: p.stats.goals,
+      assists: p.stats.assists,
+      grade: averageGrade(p.stats),
+      current: true,
+    })
   }
   return rows
 }

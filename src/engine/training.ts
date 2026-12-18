@@ -32,6 +32,8 @@ export interface TrainingDef {
   growth: number
   /** Chance je Spieltag, dass ein Verletzter ein Spiel früher zurückkommt */
   healing: number
+  /** Faktor für die Erholung zwischen den Spielen */
+  recovery: number
 }
 
 const NEUTRAL: Required<SideMods> = { injury: 1, drain: 1, cohesion: 1 }
@@ -48,18 +50,20 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     veteranForm: 0,
     growth: 0,
     healing: 0,
+    recovery: 1,
   },
   kondition: {
     id: 'kondition',
     label: 'Kondition',
     text: 'Läufe, Kraft und Ausdauer.',
-    pros: ['40 % weniger Verletzungen', 'Verletzte sind schneller fit', 'Mehr Kraft in der Schlussphase'],
+    pros: ['40 % weniger Verletzungen', 'Verletzte sind schneller fit', 'Mehr Kraft in der Schlussphase', 'Schnellere Erholung zwischen den Spielen'],
     cons: ['Schwere Beine: Die Form sinkt leicht'],
     mods: { injury: 0.6, drain: 0.8, cohesion: 1 },
     form: -0.06,
     veteranForm: 0,
     growth: 0,
     healing: 0.35,
+    recovery: 1.25,
   },
   taktik: {
     id: 'taktik',
@@ -72,18 +76,20 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     veteranForm: 0,
     growth: 0,
     healing: 0,
+    recovery: 1,
   },
   spielvorbereitung: {
     id: 'spielvorbereitung',
     label: 'Spielvorbereitung',
     text: 'Intensive Einheiten unter Wettkampfbedingungen.',
     pros: ['Die Form steigt'],
-    cons: ['30 % mehr Verletzungen'],
+    cons: ['30 % mehr Verletzungen', 'Weniger Erholung zwischen den Spielen'],
     mods: { injury: 1.3, drain: 1, cohesion: 1 },
     form: 0.12,
     veteranForm: 0,
     growth: 0,
     healing: 0,
+    recovery: 0.85,
   },
   talente: {
     id: 'talente',
@@ -96,6 +102,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     veteranForm: -0.12,
     growth: 0.1,
     healing: 0,
+    recovery: 1,
   },
 }
 

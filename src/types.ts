@@ -15,6 +15,10 @@ export interface PlayerSeasonStats {
   assists: number
   yellow: number
   red: number
+  /** Summe der Noten (1–6) in der Liga */
+  gradeSum?: number
+  /** Anzahl benoteter Ligaspiele */
+  graded?: number
 }
 
 export interface Player {
@@ -45,13 +49,15 @@ export interface Player {
   suspendedMatches: number
   /** Gelbe Karten seit der letzten Gelbsperre */
   yellowCount: number
+  /** Frische 0–100 vor dem nächsten Spiel (fehlt = 100) */
+  fitness?: number
   stats: PlayerSeasonStats
   /** abgeschlossene Saisons mit Einsätzen */
   career?: CareerLine[]
 }
 
-/** Karriere-Zeile eines Spielers: [Saison-Nummer, Vereins-ID, Einsätze, Tore, Vorlagen] */
-export type CareerLine = [number, string, number, number, number]
+/** Karriere-Zeile eines Spielers: [Saison-Nummer, Vereins-ID, Einsätze, Tore, Vorlagen, Notenschnitt × 100] */
+export type CareerLine = [number, string, number, number, number, number?]
 
 export interface Tactics {
   formation: Formation
@@ -207,6 +213,8 @@ export interface MatchResult {
   extraTime?: boolean
   penalties?: [number, number]
   winnerId?: string
+  /** Noten der Spieler (nur Spiele des eigenen Vereins) */
+  grades?: Record<string, number>
 }
 
 export interface Match {
@@ -346,6 +354,8 @@ export interface XiEntry {
   apps: number
   goals: number
   assists: number
+  /** Notenschnitt */
+  grade?: number
 }
 
 /** Spieler des Spieltags in der eigenen Liga */
@@ -357,6 +367,7 @@ export interface PotmEntry {
   position: Position
   goals: number
   assists: number
+  grade?: number
 }
 
 /** Besonderes Spiel des eigenen Vereins (Namen statt IDs, weil Vereine verschwinden können) */

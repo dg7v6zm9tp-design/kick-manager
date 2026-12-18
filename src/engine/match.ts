@@ -12,7 +12,7 @@ import type {
   Side,
   Tactics,
 } from '../types'
-import { autoLineup, formFactor, positionFit, positionGroup } from './lineup'
+import { autoLineup, fitnessFactor, formFactor, positionFit, positionGroup } from './lineup'
 import { createRng, type Rng } from './rng'
 
 export const MAX_SUBS = 5
@@ -41,6 +41,8 @@ export interface PlayerSnapshot {
   position: Position
   strength: number
   form: number
+  /** Frische vor dem Spiel (fehlt = 100) */
+  fitness?: number
 }
 
 /** Einflüsse von außen (Training): Faktoren, 1 = neutral */
@@ -174,11 +176,16 @@ const PRESSING_MOD = {
 } as const
 
 export function conditionFactor(condition: number): number {
-  return 0.8 + 0.2 * Math.max(0, Math.min(100, condition)) / 100
+  return fitnessFactor(condition)
+}
+
+/** Verletzungsrisiko nach Kraft: unter 60 % steigt es deutlich */
+export function injuryRisk(condition: number): number {
+  return 1 + Math.max(0, 60 - condition) / 30
 }
 
 function snapshot(p: Player): PlayerSnapshot {
-  return { id: p.id, position: p.position, strength: p.strength, form: p.form }
+  return { id: p.id, position: p.position, strength: p.strength, form: p.form, ...(p.fitness !== undefined && p.fitness < 100 ? { fitness: p.fitness } : {}) }
 }
 
 function effective(state: MatchState, side: SideState, op: OnPitch): number {
@@ -231,8 +238,10 @@ function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
   })
   const starters = new Set(onPitch.map((o) => o.playerId))
   const bench = side.bench.filter((id) => ids.has(id) && !starters.has(id)).slice(0, 9)
+  // Wer schon müde ins Spiel geht, beginnt mit weniger Kraft
+  const fitness = new Map(side.players.map((p) => [p.id, p.fitness ?? 100]))
   const condition: Record<string, number> = {}
-  for (const id of [...starters, ...bench]) condition[id] = 100
+  for (const id of [...starters, ...bench]) condition[id] = fitness.get(id) ?? 100
   return {
     teamId: side.teamId,
     tactics: { ...side.tactics },
@@ -308,7 +317,7 @@ function bestBenchFor(state: MatchState, side: SideState, pos: Position): string
   for (const id of side.bench) {
     const p = state.roster[id]
     if (!p) continue
-    const v = p.strength * positionFit(p.position, pos) * formFactor(p.form)
+    const v = p.strength * positionFit(p.position, pos) * formFactor(p.form) * conditionFactor(side.condition[id] ?? p.fitness ?? 100)
     if (v > bv) {
       bv = v
       best = id
@@ -331,7 +340,7 @@ export function substitute(state: MatchState, which: Side, outId: string, inId: 
   op.playerId = inId
   side.bench.splice(benchIdx, 1)
   side.subsUsed++
-  side.condition[inId] = 100
+  side.condition[inId] = side.condition[inId] ?? state.roster[inId]?.fitness ?? 100
   if (!side.played.includes(inId)) side.played.push(inId)
   pushEvent(state, { minute: state.minute, type: 'sub', side: which, playerId: outId, inId })
   return true
@@ -396,9 +405,16 @@ function sendOff(state: MatchState, which: Side, playerId: string) {
   state.red[idx(which)]++
 }
 
+/** Durchschnittliches Verletzungsrisiko der Spieler auf dem Feld */
+function sideInjuryRisk(side: SideState): number {
+  if (side.onPitch.length === 0) return 1
+  return side.onPitch.reduce((s, o) => s + injuryRisk(side.condition[o.playerId] ?? 100), 0) / side.onPitch.length
+}
+
 function handleInjury(state: MatchState, which: Side, rng: Rng) {
   const side = state[which]
-  const victim = rng.pick(side.onPitch)
+  // Müde Spieler verletzen sich eher
+  const victim = side.onPitch.length > 0 ? rng.weighted(side.onPitch, (o) => injuryRisk(side.condition[o.playerId] ?? 100)) : undefined
   if (!victim) return
   side.injured.push(victim.playerId)
   pushEvent(state, { minute: state.minute, type: 'injury', side: which, playerId: victim.playerId })
@@ -524,7 +540,7 @@ function simulateMinute(state: MatchState, rng: Rng) {
         sendOff(state, which, off.playerId)
       }
     }
-    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute * (side.mods?.injury ?? 1)) handleInjury(state, which, rng)
+    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute * (side.mods?.injury ?? 1) * sideInjuryRisk(side)) handleInjury(state, which, rng)
     aiSubstitutions(state, which, rng)
   }
 }
