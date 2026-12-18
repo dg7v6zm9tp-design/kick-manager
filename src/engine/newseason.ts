@@ -2,7 +2,8 @@
 // Verträge, Nachwuchs, Detailgrad, Budgets und neue Spielpläne aller Ligen.
 import type { GameState, NewsItem, Player, Position } from '../types'
 import { aiLineup } from './ai'
-import { book, payroll, placementBonus } from './finance'
+import { homeCrowdStats, openSponsorTalks, progressBuild, SUMMER_BUILD } from './club'
+import { book, FULL_HOUSE, payroll, placementBonus } from './finance'
 import { seasonLabel } from './game'
 import { generatePlayer, type IdSource } from './generator'
 import { bestFormation, repairLineup } from './lineup'
@@ -116,7 +117,8 @@ export function startNewSeason(prev: GameState): GameState {
   const sameClub = lastSummary?.teamId === userId
   const userMove = sameClub ? (state.transition?.userMove ?? null) : null
 
-  // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen
+  // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen; volle Ränge steigern das Ansehen
+  const crowd = sameClub ? homeCrowdStats(state) : null
   for (const l of senior(state)) {
     const table = leagueTable(state, l)
     const byRating = [...l.teamIds].sort((a, b) => teamRating(state, b) - teamRating(state, a))
@@ -130,6 +132,11 @@ export function startNewSeason(prev: GameState): GameState {
       const moveBonus = to === undefined ? 0 : toLevel !== undefined && toLevel < l.level ? 2 : -2
       team.reputation = clamp(team.reputation + clamp(Math.round((expected - place) / 3), -3, 3) + moveBonus, 1, 99)
     })
+  }
+  if (crowd && crowd.games > 0 && crowd.occupancy >= FULL_HOUSE) {
+    const own = teamById(state, userId)
+    own.reputation = clamp(own.reputation + 1, 1, 99)
+    userNews.push({ text: `Volle Ränge: Im Schnitt war das Stadion zu ${Math.round(crowd.occupancy * 100)} % ausgelastet – das Ansehen des Vereins steigt.`, kind: 'info' })
   }
 
   // 2. Transfergeschäfte der alten Saison sind erledigt
@@ -296,6 +303,8 @@ export function startNewSeason(prev: GameState): GameState {
   createCups(state, rng)
   const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   const scoutNews = renewYouthScout(state)
+  const buildNews = progressBuild(state, SUMMER_BUILD)
+  openSponsorTalks(state, rng)
   state.seasonEnded = false
   state.transition = null
   state.jobOffers = []
@@ -313,6 +322,8 @@ export function startNewSeason(prev: GameState): GameState {
   if (draw) push(draw, 'info')
   for (const text of youthNews) push(text, 'info')
   if (scoutNews) push(scoutNews, 'vorstand')
+  if (buildNews) push(buildNews, 'info')
+  if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
 
   state.rngState = rng.getState()
   generateIncomingOffers(state)

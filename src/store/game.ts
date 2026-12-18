@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import type { BezirkId } from '../data/germany'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
+import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { createCupMatch, nextFixture } from '../engine/cup'
 import { acceptJob } from '../engine/jobs'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
@@ -45,8 +46,9 @@ export type Screen =
   | 'saisonende'
   | 'menue'
   | 'jugend'
+  | 'verein'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal'
 
@@ -110,6 +112,9 @@ export interface GameStore {
   setStyle: (s: PlayStyle) => void
   setPressing: (p: Pressing) => void
   setTraining: (focus: TrainingFocus) => void
+  setTicketLevel: (ticket: number) => void
+  buildStadium: (index: number) => TransferFeedback
+  pickSponsor: (index: number) => TransferFeedback
   bestEleven: () => void
   putOnSlot: (slot: number, playerId: string) => void
   swap: (a: number, b: number) => void
@@ -232,6 +237,9 @@ export const useGame = create<GameStore>((set, get) => ({
   setStyle: (style) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, style } }))),
   setPressing: (pressing) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, pressing } }))),
   setTraining: (training) => get().update((g) => ({ ...g, training })),
+  setTicketLevel: (ticket) => get().update((g) => setTicket(g, ticket)),
+  buildStadium: (index) => applyTransfer(set, get, (g) => startBuild(g, index)),
+  pickSponsor: (index) => applyTransfer(set, get, (g) => chooseSponsor(g, index)),
   bestEleven: () =>
     get().update((g) => withUserTeam(g, (t) => ({ ...t, lineup: autoLineup(squadOf(g, t.id), t.tactics.formation) }))),
   putOnSlot: (slot, playerId) =>

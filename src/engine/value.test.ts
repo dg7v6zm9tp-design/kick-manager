@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, marketValue, roundMoney, salaryFor } from './value'
+import { formatMoney, formatPrice, marketValue, roundMoney, salaryFor } from './value'
 
 describe('Marktwert', () => {
   it('steigt mit der Stärke', () => {
@@ -47,5 +47,12 @@ describe('Gehalt und Geld', () => {
     expect(formatMoney(1_250_000)).toBe('1,25 Mio. €')
     expect(formatMoney(450_000)).toBe('450 Tsd. €')
     expect(formatMoney(-2_000_000)).toBe('−2 Mio. €')
+  })
+})
+
+describe('formatPrice', () => {
+  it('zeigt Cent nur, wenn nötig', () => {
+    expect(formatPrice(6)).toBe('6 €')
+    expect(formatPrice(9.5)).toBe('9,50 €')
   })
 })

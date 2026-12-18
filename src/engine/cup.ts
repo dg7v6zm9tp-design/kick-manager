@@ -4,7 +4,7 @@
 // Der Toto-Pokal-Sieger spielt in der nächsten Saison im DFB-Pokal, der
 // Bezirkspokal-Sieger im Toto-Pokal.
 import type { Cup, CupKind, CupRound, CupTie, GameState, Match, MatchResult, Player, Team } from '../types'
-import { book, ticketPrice } from './finance'
+import { book, gatePrice } from './finance'
 import { generateSquad, type IdSource } from './generator'
 import { createMatch, runToEnd, toResult, type MatchState } from './match'
 import { leagueById, squadOf, teamById, userLeague } from './query'
@@ -378,7 +378,7 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
   book(state, userId, cupPrize(cup.kind, ri, n), 'pokal', `${cup.name}, ${round.name}`)
   if (tie.homeId === userId && !tie.neutral) {
     const level = cupLevel(state, user)
-    book(state, userId, attendance * ticketPrice(level), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer im ${cup.name} gegen ${opp.shortName}`)
+    book(state, userId, Math.round(attendance * gatePrice(state, userId, level)), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer im ${cup.name} gegen ${opp.shortName}`)
   }
   if (won && ri === n - 1) book(state, userId, CUP_PRIZES[cup.kind].winner, 'pokal', `${cup.name}: Siegprämie`)
 

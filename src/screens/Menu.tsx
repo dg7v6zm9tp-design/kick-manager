@@ -51,6 +51,16 @@ export function Menu() {
             {confidenceLabel(c)} Saisonziel: {game.season.objective.label}.
           </p>
         </div>
+        {!game.gameOver && (
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="ghost" onClick={() => go('verein')}>
+              Stadion &amp; Sponsor
+            </Button>
+            <Button variant="ghost" onClick={() => go('finanzen')}>
+              Finanzen
+            </Button>
+          </div>
+        )}
         <p className={`rounded-xl px-3 py-2 text-sm ${saveError ? 'bg-loss/15 text-loss' : 'bg-panel2 text-mut'}`} role="status">
           {saveError
             ? saveError
@@ -120,7 +130,7 @@ export function Menu() {
         <Button variant="ghost" onClick={() => go('start')}>
           Zum Startbildschirm
         </Button>
-        <p className="pt-1 text-center text-xs text-mut">Alle Vereine, Spieler und Wappen sind frei erfunden.</p>
+        <p className="pt-1 text-center text-xs text-mut">Vereins- und Liganamen sind echt, die Wappen selbst gezeichnet, alle Spieler frei erfunden.</p>
       </Card>
     </div>
   )

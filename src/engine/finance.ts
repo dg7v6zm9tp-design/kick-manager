@@ -18,6 +18,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   pokal: 'Pokalprämien',
   jugend: 'Jugendscouting',
   scouting: 'Scout-Berichte',
+  stadion: 'Stadionausbau',
 }
 
 export function payroll(state: Pick<GameState, 'players'>, teamId: string): number {
@@ -40,13 +41,67 @@ export function ticketPrice(level: number): number {
   return levelDef(level).ticket
 }
 
+/** Preisstufen der Eintrittskarten des eigenen Vereins (Faktor auf den Normalpreis der Klasse) */
+export const TICKET_LEVELS = [
+  { label: 'Fanpreis', factor: 0.6 },
+  { label: 'Günstig', factor: 0.8 },
+  { label: 'Normal', factor: 1 },
+  { label: 'Gehoben', factor: 1.25 },
+  { label: 'Teuer', factor: 1.5 },
+] as const
+export const NORMAL_TICKET = 2
+/** Wie stark die Nachfrage auf den Preis reagiert (unter 1: teurer bringt etwas mehr Geld, aber leerere Ränge) */
+export const PRICE_ELASTICITY = 0.8
+
+/** Nachfrage bei einem Preisfaktor im Verhältnis zum Normalpreis */
+export function demandFactor(priceFactor: number): number {
+  return priceFactor ** -PRICE_ELASTICITY
+}
+
+/** Preisfaktor eines Vereins: Nur der eigene Verein weicht vom Normalpreis ab */
+export function ticketFactor(state: Pick<GameState, 'userTeamId' | 'gameOver' | 'ticket'>, teamId: string): number {
+  if (teamId !== state.userTeamId || state.gameOver) return 1
+  return TICKET_LEVELS[state.ticket]?.factor ?? 1
+}
+
+/** Eintrittspreis eines Heimspiels in Euro, auf 50 Cent gerundet */
+export function gatePrice(state: Pick<GameState, 'userTeamId' | 'gameOver' | 'ticket'>, teamId: string, level: number, factor = ticketFactor(state, teamId)): number {
+  return Math.max(0.5, Math.round(ticketPrice(level) * factor * 2) / 2)
+}
+
+/** Plätze ohne eigenen Ausbau */
+export function baseCapacity(team: Team): number {
+  return team.stadium.capacity - (team.stadium.built ?? 0)
+}
+
+/** Während eines Ausbaus ist dieser Anteil der Plätze gesperrt */
+export const CONSTRUCTION_LOSS = 0.15
+
+/** Nutzbare Plätze (während des eigenen Ausbaus weniger) */
+export function usableCapacity(state: Pick<GameState, 'stadiumBuild'>, team: Team): number {
+  const b = state.stadiumBuild
+  return b && b.teamId === team.id ? Math.round(team.stadium.capacity * (1 - CONSTRUCTION_LOSS)) : team.stadium.capacity
+}
+
+/** Ab dieser Auslastung trägt das volle Haus die Mannschaft */
+export const FULL_HOUSE = 0.9
+/** Mannschaftsstärke vor vollem Haus */
+export const FULL_HOUSE_BONUS = 1.02
+
 /** Profiligen bekommen Fernsehgeld, Amateure leben von Sponsoren */
 export function mediaKind(level: number): LedgerKind {
   return levelDef(level).pro ? 'tv' : 'sponsor'
 }
 
-/** Erwartete Zuschauer eines Heimspiels (ohne Zufall) */
-export function expectedAttendance(team: Team, level: number, opts: { place?: number; size?: number; awayRep?: number } = {}): number {
+/**
+ * Erwartete Zuschauer eines Heimspiels (ohne Zufall). Ohne Angaben zum Normalpreis
+ * und mit allen Plätzen des Stadions; capacity = Infinity liefert die reine Nachfrage.
+ */
+export function expectedAttendance(
+  team: Team,
+  level: number,
+  opts: { place?: number; size?: number; awayRep?: number; price?: number; capacity?: number } = {},
+): number {
   const def = levelDef(level)
   const [lo, hi] = def.strength
   const rel = (x: number) => Math.max(0, Math.min(3, (x - lo) / (hi - lo)))
@@ -54,12 +109,13 @@ export function expectedAttendance(team: Team, level: number, opts: { place?: nu
   const place = opts.place ?? size / 2
   const table = 1 + ((size / 2 - place) / size) * 0.4
   const opponent = 1 + (opts.awayRep === undefined ? 0.05 : rel(opts.awayRep) * 0.1)
-  return Math.min(team.stadium.capacity, def.fans * (0.6 + rel(team.reputation)) * table * opponent)
+  const demand = def.fans * (0.6 + rel(team.reputation)) * table * opponent * demandFactor(opts.price ?? 1)
+  return Math.min(opts.capacity ?? team.stadium.capacity, demand)
 }
 
-/** Erwartete Zuschauereinnahmen einer ganzen Saison */
+/** Erwartete Zuschauereinnahmen einer Saison zum Normalpreis, ohne eigenen Stadionausbau */
 export function expectedGate(team: Team, level: number, rounds: number): number {
-  return (expectedAttendance(team, level) * ticketPrice(level) * rounds) / 2
+  return (expectedAttendance(team, level, { capacity: baseCapacity(team) }) * ticketPrice(level) * rounds) / 2
 }
 
 /** Fernsehgeld bzw. Sponsoring pro Spieltag: deckt mit den Zuschauern das Gehaltsbudget */
@@ -71,6 +127,14 @@ export function mediaMoney(team: Team, level: number, rounds: number): number {
 /** Siegprämie des Sponsors */
 export function winBonus(team: Team): number {
   return roundMoney(team.salaryBudget * 0.012)
+}
+
+/** Anteil von Fernsehgeld bzw. Sponsoring, den der Hauptsponsor des eigenen Vereins stellt */
+export const SPONSOR_SHARE = 0.4
+
+/** Grundbetrag des Hauptsponsors je Ligaspiel (Maßstab für die Angebote) */
+export function sponsorBase(team: Team, level: number, rounds: number): number {
+  return Math.round(mediaMoney(team, level, rounds) * SPONSOR_SHARE)
 }
 
 /** Prämie für den Tabellenplatz am Saisonende */
@@ -105,12 +169,16 @@ export function applyMatchFinances(state: GameState, homeId: string, awayId: str
   const home = state.teams.find((t) => t.id === homeId)!
   const away = state.teams.find((t) => t.id === awayId)!
   const { level, rounds } = leagueInfo(state, home.id)
-  book(state, home.id, attendance * ticketPrice(level), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer gegen ${away.shortName}`)
+  book(state, home.id, Math.round(attendance * gatePrice(state, home.id, level)), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer gegen ${away.shortName}`)
   const kind = mediaKind(level)
   for (const team of [home, away]) {
-    book(state, team.id, mediaMoney(team, level, rounds), kind, kind === 'tv' ? 'Fernsehgeld' : 'Sponsoring')
+    // Der Hauptsponsor des eigenen Vereins ersetzt einen Teil des Sponsorings und die Siegprämie
+    const deal = team.id === state.userTeamId && !state.gameOver ? state.sponsor : null
+    const media = mediaMoney(team, level, rounds)
+    book(state, team.id, deal ? media - sponsorBase(team, level, rounds) : media, kind, kind === 'tv' ? 'Fernsehgeld' : 'Sponsoring')
+    if (deal) book(state, team.id, deal.perMatch, 'sponsor', `Hauptsponsor ${deal.name}`)
     const won = team.id === home.id ? homeGoals > awayGoals : awayGoals > homeGoals
-    if (won) book(state, team.id, winBonus(team), 'praemie', 'Siegprämie')
+    if (won) book(state, team.id, deal ? deal.winBonus : winBonus(team), 'praemie', deal ? `Siegprämie ${deal.name}` : 'Siegprämie')
     book(state, team.id, -Math.round(payroll(state, team.id) / rounds), 'gehalt', 'Gehälter')
   }
 }

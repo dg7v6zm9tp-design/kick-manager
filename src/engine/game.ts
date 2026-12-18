@@ -3,7 +3,9 @@ import type { BezirkId } from '../data/germany'
 import type { GameState, League, Team } from '../types'
 import { createIdSource } from './generator'
 import { createRng } from './rng'
+import { openSponsorTalks } from './club'
 import { createCups, cupDrawNews } from './cup'
+import { NORMAL_TICKET } from './finance'
 import { setupYouth } from './youth'
 import { objectiveFor } from './season'
 import { generateIncomingOffers } from './transfers'
@@ -66,6 +68,10 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     scouting: {},
     youthScout: 0,
     training: 'ausgewogen',
+    ticket: NORMAL_TICKET,
+    stadiumBuild: null,
+    sponsor: null,
+    sponsorOffers: [],
     cupWinners: {},
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
@@ -74,6 +80,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   state.season.objective = objectiveFor(state, userTeamId)
   createCups(state, rng)
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
+  openSponsorTalks(state, rng)
   state.rngState = rng.getState()
   const user = state.teams.find((t) => t.id === userTeamId)!
   const league = state.leagues.find((l) => l.id === user.leagueId)!
@@ -86,6 +93,13 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   })
   const draw = cupDrawNews(state)
   if (draw) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text: draw })
+  state.news.push({
+    id: `n${state.nextId++}`,
+    season: 1,
+    matchday: 0,
+    kind: 'vorstand',
+    text: 'Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.',
+  })
   generateIncomingOffers(state)
   return state
 }

@@ -59,6 +59,15 @@ Transfers, Live-Ticker.
 - Training: Wochenschwerpunkt des eigenen Vereins (Ausgewogen, Kondition, Taktik,
   Spielvorbereitung, Talentförderung), wirkt nach jedem Ligaspieltag und im Spiel.
   Außer „Ausgewogen“ hat jeder Schwerpunkt Vor- und Nachteile; KI-Vereine trainieren ausgewogen.
+- Stadion: Ausbau um 10/25/50 % (Kosten je Platz = 60 × Normalpreis), Bauzeit in
+  Ligaspieltagen (Sommerpause zählt 6), währenddessen 15 % der Plätze gesperrt.
+  Selbst ausgebaute Plätze zählen nicht für Fernsehgeld und Grundsponsoring.
+- Eintritt: fünf Preisstufen (60–150 % des Normalpreises der Klasse); Nachfrage
+  sinkt mit dem Preis (Elastizität 0,8). Ab 90 % erwarteter Auslastung +2 %
+  Mannschaftsstärke bei Heimspielen, volle Saison steigert das Ansehen.
+- Hauptsponsor: vor jeder Saison drei Angebote (Festbetrag, Siegprämie, Zielprämie),
+  bei erwarteter Siegquote gleich viel wert; ohne Wahl gilt ab dem 1. Spieltag der Festbetrag.
+  Sponsorennamen sind erfunden.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

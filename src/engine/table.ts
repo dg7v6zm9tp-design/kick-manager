@@ -1,6 +1,12 @@
 // Tabellen aller Ligen.
-import type { GameState, League, TableRow } from '../types'
+import type { GameState, League, Objective, TableRow } from '../types'
 import { leagueOf, userLeague } from './query'
+
+/** Erwartete Punkte pro Spiel je Saisonziel */
+export function expectedPoints(objective: Objective, size: number): number {
+  const f = objective.targetPlace / size
+  return f <= 0.07 ? 2.2 : f <= 0.2 ? 1.9 : f <= 0.5 ? 1.55 : f <= 0.72 ? 1.25 : 1.0
+}
 
 export function emptyRow(teamId: string): TableRow {
   return { teamId, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, goalDiff: 0, points: 0, formGuide: [] }

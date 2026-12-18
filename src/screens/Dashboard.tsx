@@ -44,6 +44,15 @@ export function Dashboard() {
         ) : next ? (
           <>
             <NextMatch />
+            {!game.sponsor && game.sponsorOffers.length > 0 && (
+              <Card className="grid gap-2">
+                <Title>Hauptsponsor gesucht</Title>
+                <p className="text-sm text-mut">
+                  {game.sponsorOffers.length} Unternehmen bieten einen Vertrag an: Festbetrag, Siegprämie oder Zielprämie. Wähle bis zum ersten Spieltag.
+                </p>
+                <Button onClick={() => go('verein')}>Angebote ansehen</Button>
+              </Card>
+            )}
             {next.kind === 'liga' && cupTie && (
               <Card className="text-sm">
                 <span className="font-semibold">{cupTie.cup.name}, {cupTie.round.name}:</span>{' '}

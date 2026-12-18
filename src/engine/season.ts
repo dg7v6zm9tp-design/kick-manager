@@ -3,7 +3,8 @@
 import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, SeasonSummary, Team, Transition } from '../types'
 import { aiLineup, aiTactics, squadStrength } from './ai'
 import { cupResultText, finishCups, playDueCups } from './cup'
-import { applyMatchFinances, expectedAttendance } from './finance'
+import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
+import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, ticketFactor, usableCapacity } from './finance'
 import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
@@ -11,7 +12,7 @@ import { computeTransition } from './promotion'
 import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
-import { leagueTable, tablePlace } from './table'
+import { expectedPoints, leagueTable, tablePlace } from './table'
 import { deliverScoutReports } from './scouting'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
@@ -21,7 +22,7 @@ import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './w
 // ---------------------------------------------------------------- Abfragen
 
 export { playerName, seasonRounds, squadOf, teamById, userLeague, winterBreak } from './query'
-export { compareRows, computeTable, emptyRow, leagueTable, tablePlace } from './table'
+export { compareRows, computeTable, emptyRow, expectedPoints, leagueTable, tablePlace } from './table'
 
 /** Der nächste (noch nicht gespielte) Spieltag der eigenen Liga oder undefined nach Saisonende */
 export function nextMatchday(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): Match[] | undefined {
@@ -109,12 +110,6 @@ export function objectiveFor(state: Pick<GameState, 'players' | 'teams' | 'leagu
   return { targetPlace: safe, label: `Klassenerhalt (Platz ${safe})`, kind: 'klassenerhalt' }
 }
 
-/** Erwartete Punkte pro Spiel je Saisonziel */
-export function expectedPoints(objective: Objective, size: number): number {
-  const f = objective.targetPlace / size
-  return f <= 0.07 ? 2.2 : f <= 0.2 ? 1.9 : f <= 0.5 ? 1.55 : f <= 0.72 ? 1.25 : 1.0
-}
-
 /** Vorstandsvertrauen nach einem Spiel: Punkte gemessen an der Erwartung */
 export function confidenceAfterMatch(confidence: number, points: number, objective: Objective, size: number, rounds: number): number {
   // In langen Saisons zählt das einzelne Spiel etwas weniger
@@ -151,7 +146,10 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
   const squad = guests ?? squadOf(state, teamId)
   if (teamId === state.userTeamId && !state.gameOver) {
     const lineup = repairLineup(team.lineup, team.tactics.formation, squad)
-    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods: trainingMods(state.training) }
+    const mods = trainingMods(state.training)
+    // Volles Haus trägt die Mannschaft
+    if (isHome && fullHouse(state, teamId, opponentId)) mods.cohesion = (mods.cohesion ?? 1) * FULL_HOUSE_BONUS
+    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods }
   }
   const tactics = aiTactics(squad, squadStrength(squad), teamRating(state, opponentId), isHome, rng)
   const { lineup, bench } = aiLineup(squad, tactics)
@@ -218,8 +216,9 @@ export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng
   const league = leagueOf(state, home.id)
   const size = league?.teamIds.length ?? 18
   const place = (league && league.played > 0 && tablePlace(state, home.id)) || size / 2
-  const expected = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation })
-  const fans = Math.min(home.stadium.capacity, expected * Math.max(0.5, 1 + rng.normal(0, 0.08)))
+  // Nachfrage (mit Preis des Gastgebers) schwankt etwas; mehr als das Stadion fasst, kommen nicht
+  const demand = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation, price: ticketFactor(state, home.id), capacity: Infinity })
+  const fans = Math.min(usableCapacity(state, home), demand * Math.max(0.5, 1 + rng.normal(0, 0.08)))
   return fans >= 1000 ? Math.round(fans / 10) * 10 : Math.round(fans)
 }
 
@@ -372,12 +371,18 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   // Fällige Pokalrunden zuerst; ein eigenes Pokalspiel ist ein eigener Schritt
   if (playDueCups(state, finished, rng)) return
   const firstNews = state.news.length
+  const signed = ensureSponsor(state)
+  if (signed) state.news.push(newsItem(state, signed, 'vorstand'))
   playUserMatchday(state, md, finished, rng)
   const wb = winterBreak(state)
   // Transferfenster schließt mit dem Anpfiff dieses Spieltags
   if (league.played === 0 || league.played === wb) closeWindow(state)
   league.played++
   state.season.played = league.played
+  if (!state.gameOver) {
+    const built = progressBuild(state)
+    if (built) state.news.push(newsItem(state, built, 'info'))
+  }
   // Meldungen aus den Spielen tragen die Nummer dieses Spieltags
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
@@ -439,6 +444,8 @@ export function endSeason(state: GameState, rng: Rng): void {
     return
   }
   const size = userLeague(state).teamIds.length
+  const goalBonus = payGoalBonus(state, summary.objectiveMet)
+  if (goalBonus) state.news.push(newsItem(state, goalBonus, 'info'))
   if (summary.objectiveMet) {
     state.boardConfidence = Math.min(100, state.boardConfidence + 15)
     state.news.push(newsItem(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))

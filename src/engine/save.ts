@@ -1,6 +1,7 @@
 // Speicherstände: Serialisierung, Prüfung und Migration (ohne Browser-APIs).
 import type { GameState, TeamColors } from '../types'
 import { SAVE_VERSION } from './game'
+import { NORMAL_TICKET, TICKET_LEVELS } from './finance'
 import { isTrainingFocus } from './training'
 
 export const SAVE_APP = 'kick-manager'
@@ -84,6 +85,10 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     scouting: {},
     youthScout: 0,
     training: 'ausgewogen',
+    ticket: NORMAL_TICKET,
+    stadiumBuild: null,
+    sponsor: null,
+    sponsorOffers: [],
     cupWinners: {},
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
@@ -116,7 +121,10 @@ export function validateState(s: GameState): void {
   }
   if (user!.lineup.length !== 11) fail('eigene Aufstellung')
   if (!isTrainingFocus(s.training)) fail('Trainingsschwerpunkt')
+  if (!Number.isInteger(s.ticket) || !TICKET_LEVELS[s.ticket]) fail('Preisstufe')
+  if (!Array.isArray(s.sponsorOffers)) fail('Sponsorenangebote')
   const teamIds = new Set(s.teams.map((t) => t.id))
+  if (s.stadiumBuild && !teamIds.has(s.stadiumBuild.teamId)) fail('Stadionausbau')
   if (!Array.isArray(s.cups)) fail('Pokale fehlen')
   for (const c of s.cups) {
     if (!Array.isArray(c.rounds) || c.rounds.length === 0 || typeof c.current !== 'number' || c.current > c.rounds.length) fail(`${c.name}`)

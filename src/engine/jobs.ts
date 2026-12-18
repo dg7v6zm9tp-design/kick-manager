@@ -4,6 +4,8 @@ import type { GameState, JobOffer, Team } from '../types'
 import { leagueById, teamById } from './query'
 import type { Rng } from './rng'
 import { LOWEST_LEVEL, senior, teamRating } from './world'
+import { settleBuildOnLeave } from './club'
+import { NORMAL_TICKET } from './finance'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -80,6 +82,10 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.negotiations = []
   state.scouting = {}
   state.youthScout = 0
+  settleBuildOnLeave(state)
+  state.ticket = NORMAL_TICKET
+  state.sponsor = null
+  state.sponsorOffers = []
   state.news.push({
     id: `n${state.nextId++}`,
     season: state.season.number,

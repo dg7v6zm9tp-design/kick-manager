@@ -48,6 +48,12 @@ export function roundSalary(raw: number): number {
 }
 
 /** Formatierung "1,25 Mio. €" bzw. "450 Tsd. €" */
+/** Eintrittspreis: Cent nur, wenn nötig (6 €, 9,50 €) */
+export function formatPrice(amount: number): string {
+  const whole = Number.isInteger(amount)
+  return `${amount.toLocaleString('de-DE', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })} €`
+}
+
 export function formatMoney(amount: number): string {
   const sign = amount < 0 ? '−' : ''
   const a = Math.abs(amount)

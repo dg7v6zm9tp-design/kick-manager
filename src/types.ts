@@ -86,7 +86,7 @@ export interface Team {
   balance: number
   /** Erlaubte Gehaltssumme pro Saison */
   salaryBudget: number
-  stadium: { name: string; capacity: number }
+  stadium: Stadium
   /** Liga, in der der Verein spielt ('extern' = außerhalb des modellierten Ligensystems) */
   leagueId: string
   /** Stärke der ersten Elf, solange der Verein keinen ausgespielten Kader hat */
@@ -99,6 +99,39 @@ export interface Team {
   half?: 'Nord' | 'Süd'
   /** Jugendmannschaft (U19) eines Vereins */
   youthOf?: string
+}
+
+export interface Stadium {
+  name: string
+  capacity: number
+  /** davon selbst ausgebaute Plätze (zählen nicht für Fernsehgeld und Grundsponsoring) */
+  built?: number
+}
+
+/** Laufender Stadionausbau des eigenen Vereins */
+export interface StadiumBuild {
+  teamId: string
+  label: string
+  seats: number
+  cost: number
+  /** Dauer in Ligaspieltagen */
+  total: number
+  /** noch verbleibende Ligaspieltage */
+  left: number
+}
+
+export type SponsorKind = 'fest' | 'sieg' | 'ziel'
+
+/** Vertrag mit dem Hauptsponsor (eine Saison) */
+export interface SponsorDeal {
+  name: string
+  kind: SponsorKind
+  /** Betrag je Ligaspiel */
+  perMatch: number
+  /** Prämie je Ligasieg */
+  winBonus: number
+  /** Prämie bei erreichtem Saisonziel */
+  goalBonus: number
 }
 
 /** Eine Liga mit Spielplan. Nur die Liga des eigenen Vereins wird mit Spielern simuliert. */
@@ -226,6 +259,7 @@ export type LedgerKind =
   | 'pokal'
   | 'jugend'
   | 'scouting'
+  | 'stadion'
 
 export interface LedgerEntry {
   season: number
@@ -392,6 +426,13 @@ export interface GameState {
   youthScout: number
   /** Trainingsschwerpunkt des eigenen Vereins */
   training: TrainingFocus
+  /** Preisstufe der Eintrittskarten (Index in TICKET_LEVELS, 2 = normal) */
+  ticket: number
+  stadiumBuild: StadiumBuild | null
+  /** gewählter Hauptsponsor der Saison */
+  sponsor: SponsorDeal | null
+  /** Angebote, solange noch kein Hauptsponsor gewählt ist */
+  sponsorOffers: SponsorDeal[]
   /** Pokalsieger der Vorsaison: Toto-Sieger spielt im DFB-Pokal, Bezirkssieger im Toto-Pokal */
   cupWinners: Partial<Record<CupKind, string>>
 }

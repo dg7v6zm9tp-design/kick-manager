@@ -1,8 +1,8 @@
 import { Button, Card, Stat, Title } from '../components/ui'
-import { expectedAttendance, LEDGER_LABEL, mediaKind, mediaMoney, payroll, seasonFinances, ticketPrice, winBonus } from '../engine/finance'
+import { gatePrice, LEDGER_LABEL, mediaKind, mediaMoney, payroll, seasonFinances, sponsorBase, winBonus } from '../engine/finance'
 import { userLeague } from '../engine/query'
 import { teamById } from '../engine/season'
-import { formatMoney } from '../engine/value'
+import { formatMoney, formatPrice } from '../engine/value'
 import { useGame } from '../store/game'
 
 export function Finance() {
@@ -51,11 +51,15 @@ export function Finance() {
           </div>
         ))}
         <p className="text-xs text-mut">
-          {ticketPrice(league.level)} € je Zuschauer ({team.stadium.name}, {team.stadium.capacity.toLocaleString('de-DE')} Plätze, im Schnitt
-          etwa {Math.round(expectedAttendance(team, league.level)).toLocaleString('de-DE')} Zuschauer),{' '}
-          {mediaKind(league.level) === 'tv' ? 'Fernsehgeld' : 'Sponsoring'} {formatMoney(mediaMoney(team, league.level, league.matchdays.length))} pro Spieltag,
-          Siegprämie {formatMoney(winBonus(team))}.
+          Eintritt {formatPrice(gatePrice(game, team.id, league.level))} ({team.stadium.name}, {team.stadium.capacity.toLocaleString('de-DE')} Plätze),{' '}
+          {mediaKind(league.level) === 'tv' ? 'Fernsehgeld' : 'Sponsoring'} {formatMoney(mediaMoney(team, league.level, league.matchdays.length) - (game.sponsor ? sponsorBase(team, league.level, league.matchdays.length) : 0))} pro Spieltag
+          {game.sponsor
+            ? `, Hauptsponsor ${game.sponsor.name} ${formatMoney(game.sponsor.perMatch)} pro Spieltag und ${formatMoney(game.sponsor.winBonus)} je Sieg.`
+            : `, Siegprämie ${formatMoney(winBonus(team))}.`}
         </p>
+        <Button variant="ghost" onClick={() => go('verein')}>
+          Stadion, Eintritt und Sponsor
+        </Button>
       </Card>
 
       <Card>
