@@ -3,7 +3,9 @@
 Fußballmanager im Browser mit dem bayerischen Ligensystem von der A-Klasse bis
 zur Bundesliga: Verein wählen, Aufstellung und Taktik festlegen, am
 Transfermarkt handeln, Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
-den Trainingsschwerpunkt setzen, müde Stammspieler schonen,
+den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
+Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
+Vertragsverlängerungen aushandeln,
 jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1–6) lesen,
 im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern,
 Talente aus der eigenen U19 hochziehen, fremde Spieler scouten, das Stadion
@@ -30,7 +32,8 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/germany.ts` – Ligen, Vereine und Bezirke (Stand 2025/26)
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Auf-/Abstieg, Jobangebote,
-  Spielanweisungen und Rollen, U19 und Jugendliga, Scouting, Training, Kondition, Noten, Stadion und Sponsor,
+  Spielanweisungen und Rollen, U19 und Jugendliga, Scouting, Training, Kondition, Noten,
+  Moral, Pressekonferenzen, Vertragsverhandlungen, Stadion und Sponsor,
   Statistik und Erfolge, Transfers, Finanzen,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage

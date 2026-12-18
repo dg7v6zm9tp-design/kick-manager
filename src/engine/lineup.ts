@@ -46,9 +46,20 @@ export function fitnessFactor(fitness: number): number {
   return 0.8 + (0.2 * Math.max(0, Math.min(100, fitness))) / 100
 }
 
-/** Stärke auf einer Position mit Form und Frische vor dem Spiel */
+/** Moral (0–100) als Stärkefaktor: 60 neutral, frustriert bis −3 %, begeistert bis +2 % */
+export function moraleFactor(morale: number): number {
+  return 1 + (Math.max(0, Math.min(100, morale)) - 60) / 2000
+}
+
+/** Stärke auf einer Position mit Form, Frische und Moral vor dem Spiel */
 export function effectiveStrength(player: Player, slotPos: Position): number {
-  return player.strength * positionFit(player.position, slotPos) * formFactor(player.form) * fitnessFactor(player.fitness ?? 100)
+  return (
+    player.strength *
+    positionFit(player.position, slotPos) *
+    formFactor(player.form) *
+    fitnessFactor(player.fitness ?? 100) *
+    moraleFactor(player.morale ?? 60)
+  )
 }
 
 export function isAvailable(player: Player): boolean {

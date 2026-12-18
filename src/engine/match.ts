@@ -15,7 +15,7 @@ import type {
   Tactics,
 } from '../types'
 import { captainBonus, freekickSkill, instructionEffect, penaltySkill as rolePenaltySkill, resolveRoles } from './instructions'
-import { autoLineup, fitnessFactor, formFactor, positionFit, positionGroup } from './lineup'
+import { autoLineup, fitnessFactor, formFactor, moraleFactor, positionFit, positionGroup } from './lineup'
 import { createRng, type Rng } from './rng'
 
 export const MAX_SUBS = 5
@@ -50,6 +50,8 @@ export interface PlayerSnapshot {
   form: number
   /** Frische vor dem Spiel (fehlt = 100) */
   fitness?: number
+  /** Moral (fehlt = 60) */
+  morale?: number
 }
 
 /** Einflüsse von außen (Training): Faktoren, 1 = neutral */
@@ -200,7 +202,14 @@ export function injuryRisk(condition: number): number {
 }
 
 function snapshot(p: Player): PlayerSnapshot {
-  return { id: p.id, position: p.position, strength: p.strength, form: p.form, ...(p.fitness !== undefined && p.fitness < 100 ? { fitness: p.fitness } : {}) }
+  return {
+    id: p.id,
+    position: p.position,
+    strength: p.strength,
+    form: p.form,
+    ...(p.fitness !== undefined && p.fitness < 100 ? { fitness: p.fitness } : {}),
+    ...(p.morale !== undefined && p.morale !== 60 ? { morale: p.morale } : {}),
+  }
 }
 
 function effective(state: MatchState, side: SideState, op: OnPitch): number {
@@ -209,7 +218,8 @@ function effective(state: MatchState, side: SideState, op: OnPitch): number {
     p.strength *
     positionFit(p.position, op.pos) *
     formFactor(p.form) *
-    conditionFactor(side.condition[op.playerId] ?? 100)
+    conditionFactor(side.condition[op.playerId] ?? 100) *
+    moraleFactor(p.morale ?? 60)
   )
 }
 

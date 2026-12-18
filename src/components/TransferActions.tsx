@@ -2,15 +2,18 @@ import { useState } from 'react'
 import {
   askingPrice,
   buyBlocker,
+  contractAsk,
+  contractTalk,
   extensionBlocker,
-  extensionSalary,
   extensionYears,
+  MAX_CONTRACT_OFFERS,
   newSalary,
+  preferredYears,
   signingFee,
   talksBroken,
   transferWindow,
 } from '../engine/transfers'
-import { formatMoney, roundMoney } from '../engine/value'
+import { formatMoney, roundMoney, roundSalary } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { Button } from './ui'
@@ -108,7 +111,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
       {!window.open && <p className="text-sm text-mut">{window.label}</p>}
-      {player.contractYears < 2 && <ContractActions game={game} player={player} />}
+      <ContractActions game={game} player={player} />
       {offer ? (
         <>
           <div className="text-sm">
@@ -137,35 +140,103 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
   )
 }
 
-/** Vertrag verlängern (für Verträge mit höchstens einer Saison Restlaufzeit) */
-export function ContractActions({ game, player, compact = false }: { game: GameState; player: Player; compact?: boolean }) {
-  const extend = useGame((s) => s.extend)
+/** Angebotsstufen in Prozent der Beraterforderung */
+const OFFER_STEPS = [80, 82.5, 85, 87.5, 90, 92.5, 95, 97.5, 100]
+
+/** Vertragsverhandlung (für Verträge mit höchstens einer Saison Restlaufzeit) */
+export function ContractActions({ game, player }: { game: GameState; player: Player }) {
+  const offer = useGame((s) => s.offerContract)
+  const takeCounter = useGame((s) => s.takeContractCounter)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const [open, setOpen] = useState(false)
+  const allowed = extensionYears(player)
+  const [years, setYears] = useState(() => preferredYears(player) || 1)
+  const [step, setStep] = useState(OFFER_STEPS.length - 3)
   if (player.teamId !== game.userTeamId) return null
   if (player.contractYears >= 2) return <Feedback fb={fb} />
-  const years = extensionYears(player)
-  if (years.length === 0) {
+  if (allowed.length === 0) {
     return <p className="text-sm text-mut">{player.age} Jahre – der Spieler beendet nach Vertragsende seine Karriere.</p>
   }
-  const salary = extensionSalary(player)
-  return (
-    <div className="grid gap-2">
-      {!compact && (
-        <div className="text-sm">
-          {player.contractYears === 0 ? 'Vertrag endet zum Saisonende.' : 'Vertrag läuft noch eine Saison.'} Forderung: <b>{formatMoney(salary)}</b>/Saison
+  const y = allowed.includes(years) ? years : allowed[allowed.length - 1]
+  const ask = contractAsk(game, player, y)
+  const amount = roundSalary((ask * OFFER_STEPS[step]) / 100)
+  const talk = contractTalk(game, player.id)
+  const blocker = extensionBlocker(game, player, y, amount)
+  const counter = talk?.counter
+  const wish = preferredYears(player)
+  const status = player.contractYears === 0 ? 'Vertrag endet zum Saisonende.' : 'Vertrag läuft noch eine Saison.'
+
+  if (!open) {
+    return (
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>
+            {status} Berater fordert ca. <b>{formatMoney(contractAsk(game, player, wish))}</b>/Saison.
+          </span>
+          <Button variant="ghost" className="bg-panel" onClick={() => setOpen(true)} disabled={!!talk?.closed && !counter}>
+            Verhandeln
+          </Button>
         </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {years.map((y) => {
-          const blocker = extensionBlocker(game, player, y)
-          return (
-            <Button key={y} variant="ghost" className="flex-1" disabled={!!blocker} title={blocker ?? undefined} onClick={() => setFb(extend(player.id, y))}>
-              +{y} {y === 1 ? 'Saison' : 'Saisons'}
-            </Button>
-          )
-        })}
+        {(player.wantsOut || (talk?.closed && !counter)) && <p className="text-xs text-loss">{extensionBlocker(game, player, y)}</p>}
+        <Feedback fb={fb} />
       </div>
-      {extensionBlocker(game, player, years[0]) && !fb && <p className="text-xs text-loss">{extensionBlocker(game, player, years[0])}</p>}
+    )
+  }
+
+  return (
+    <div className="grid gap-3 rounded-xl border border-line p-3">
+      <div className="text-sm">
+        {status} Wunschlaufzeit: <b>{wish === 1 ? '1 Saison' : `${wish} Saisons`}</b>, aktuelles Gehalt {formatMoney(player.salary)}.
+      </div>
+      <div className="grid gap-1">
+        <span className="text-xs text-mut">Verlängerung um</span>
+        <div className="flex gap-2" role="group" aria-label="Laufzeit">
+          {allowed.map((n) => (
+            <button
+              key={n}
+              aria-pressed={y === n}
+              onClick={() => setYears(n)}
+              className={`min-h-11 flex-1 rounded-xl text-sm font-semibold ${y === n ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+            >
+              {n} {n === 1 ? 'Saison' : 'Saisons'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-1">
+        <span className="text-xs text-mut">
+          Forderung bei dieser Laufzeit: {formatMoney(ask)}/Saison · dein Angebot ({String(OFFER_STEPS[step]).replace('.', ',')} %):
+        </span>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" className="w-12 bg-panel text-xl" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0} aria-label="Weniger bieten">
+            −
+          </Button>
+          <span className="flex-1 text-center font-display text-2xl font-bold num">{formatMoney(amount)}</span>
+          <Button
+            variant="ghost"
+            className="w-12 bg-panel text-xl"
+            onClick={() => setStep(Math.min(OFFER_STEPS.length - 1, step + 1))}
+            disabled={step === OFFER_STEPS.length - 1}
+            aria-label="Mehr bieten"
+          >
+            +
+          </Button>
+        </div>
+      </div>
+      <Button disabled={!!blocker} onClick={() => setFb(offer(player.id, amount, y))}>
+        Angebot machen
+      </Button>
+      {counter && (
+        <Button variant="ghost" className="bg-panel" onClick={() => setFb(takeCounter(player.id))}>
+          Forderung annehmen: {formatMoney(counter.salary)} · {counter.years === 1 ? '1 Saison' : `${counter.years} Saisons`}
+        </Button>
+      )}
+      {blocker && <p className="text-xs text-loss">{blocker}</p>}
+      {talk && !talk.closed && (
+        <p className="text-xs text-mut">
+          Gescheiterte Angebote: {talk.attempts} von {MAX_CONTRACT_OFFERS} – danach bricht er die Gespräche ab.
+        </p>
+      )}
       <Feedback fb={fb} />
     </div>
   )

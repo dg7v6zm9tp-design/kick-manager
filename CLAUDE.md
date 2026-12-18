@@ -86,6 +86,25 @@ Transfers, Live-Ticker.
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.
+- Moral (src/engine/morale.ts): 0–100 nur für eigene Spieler (fehlt = 60), wirkt
+  auf die Stärke (−3 bis +2 %). Rolle im Kader: Stammspieler = Ideal-Elf der
+  Formation, Rotation bis zum 1,6-Fachen der Plätze im Mannschaftsteil, sonst
+  Ergänzung. Nach jedem Ligaspiel zählen Spielzeit gemessen an der Rolle, Ergebnis
+  und Note; die Moral pendelt langsam zur Mitte (Winterpause 25 %, Sommerpause 50 %).
+  Unter 25 bittet ein Spieler um die Freigabe (verlängert nicht, bekommt öfter
+  Angebote, abgelehnte Angebote ärgern ihn), ab 40 zieht er die Bitte zurück.
+  Neuzugänge starten mit 65, hochgezogene Talente mit 70.
+- Pressekonferenz (src/engine/press.ts): nach jedem Ligaspieltag ein bis zwei Fragen
+  (Ergebnis bzw. Serie, dann Wechselwunsch, unzufriedener Spieler, Vorstandsdruck
+  oder nächster Gegner) mit je drei Antworten. Wirkung auf Moral, Vorstand oder
+  Geldstrafe (Schiedsrichterkritik). Ankündigungen (Sieg, Außenseiter, Serie hält,
+  Einsatzchance in zwei Spielen ab 30 Minuten) werden nach den Spielen geprüft.
+  Unbeantwortete Fragen verfallen mit dem nächsten Spieltag.
+- Vertragsverhandlung: Mindestforderung = Marktgehalt × Moral (−8 bis +16 %) ×
+  6 % je Saison Abstand zur Wunschlaufzeit, nie unter dem bisherigen Gehalt. Der
+  Berater fordert 5–13 % mehr (fest je Spieler und Saison). Angebot ab der
+  Mindestforderung angenommen, ab 92 % Gegenforderung, sonst Absage; nach drei
+  gescheiterten Angeboten Abbruch bis Saisonende. Erfolg hebt die Moral.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

@@ -94,6 +94,9 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     potm: [],
     allTime: {},
     achievements: {},
+    press: null,
+    promises: [],
+    contractTalks: [],
   }
   for (const [k, val] of Object.entries(defaults)) if (s[k] === undefined) s[k] = structuredClone(val)
   // Bilanz: fehlende Zähler ergänzen; Startklasse aus der ersten Saison

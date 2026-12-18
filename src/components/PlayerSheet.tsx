@@ -3,6 +3,7 @@ import { POSITION_LABEL } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
 import { averageGrade } from '../engine/grades'
 import { resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
+import { moraleOf, SQUAD_ROLE_LABEL, squadRoles } from '../engine/morale'
 import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/scouting'
 import { playerName } from '../engine/season'
 import { careerRows } from '../engine/stats'
@@ -10,7 +11,7 @@ import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
-import { FitnessBar, FitnessText, FormMeter, GradeText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
+import { FitnessBar, FitnessText, FormMeter, GradeText, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 
@@ -82,6 +83,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   : `noch ${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`}
           </Item>
         </dl>
+        {p.teamId === game.userTeamId && !youth && !game.gameOver && <MoraleBox game={game} player={p} />}
         <div className="grid grid-cols-6 gap-1 rounded-2xl bg-panel2 p-3 text-center text-sm">
           <Item label="Spiele">{p.stats.apps}</Item>
           <Item label="Tore">{p.stats.goals}</Item>
@@ -97,6 +99,32 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
         {actions}
       </div>
     </Sheet>
+  )
+}
+
+/** Moral, Rolle im Kader und Wechselwunsch eines eigenen Spielers */
+function MoraleBox({ game, player }: { game: GameState; player: Player }) {
+  const role = squadRoles(game, game.userTeamId)[player.id] ?? 'reserve'
+  const promise = game.promises.find((pr) => pr.playerId === player.id)
+  return (
+    <div className={`grid gap-1 rounded-2xl p-3 text-sm ${player.wantsOut ? 'bg-loss/10' : 'bg-panel2'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span>
+          Moral <MoraleText morale={moraleOf(player)} />
+        </span>
+        <span className="text-mut">Rolle: {SQUAD_ROLE_LABEL[role]}</span>
+      </div>
+      <p className="text-xs text-mut">
+        {player.wantsOut
+          ? 'Bittet um seine Freigabe und verlängert nicht. Angebote für ihn abzulehnen, verärgert ihn weiter.'
+          : role === 'stamm'
+            ? 'Erwartet, regelmäßig von Beginn an zu spielen.'
+            : role === 'rotation'
+              ? 'Möchte regelmäßig Einsatzzeit bekommen.'
+              : 'Freut sich über jeden Einsatz.'}
+        {promise ? ' Du hast ihm eine Chance versprochen.' : ''}
+      </p>
+    </div>
   )
 }
 

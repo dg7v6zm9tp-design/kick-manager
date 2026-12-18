@@ -1,8 +1,9 @@
 // Transfermarkt: Kaufen, Verkaufen, Gegenangebote, KI-Angebote, Transferfenster.
-import type { GameState, IncomingOffer, Player } from '../types'
+import type { ContractTalk, GameState, IncomingOffer, Player } from '../types'
 import { aiLineup } from './ai'
 import { book, payroll } from './finance'
 import { autoLineup, repairLineup } from './lineup'
+import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
@@ -109,6 +110,8 @@ export function movePlayer(state: GameState, playerId: string, toTeamId: string 
     }
     delete state.players[playerId]
     delete state.scouting[playerId]
+    state.contractTalks = state.contractTalks.filter((t) => t.playerId !== playerId)
+    state.promises = state.promises.filter((pr) => pr.playerId !== playerId)
     if (fromId) {
       const team = teamById(state, fromId)
       const squad = squadOf(state, fromId)
@@ -121,6 +124,12 @@ export function movePlayer(state: GameState, playerId: string, toTeamId: string 
   if (fee > 0 && toTeamId) book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
   if (fee > 0 && fromId) book(state, fromId, fee, 'ablöse-ein', `Verkauf ${playerName(p)}`)
   p.teamId = toTeamId
+  // Moral nur für eigene Spieler: Neuzugänge starten gut gelaunt
+  delete p.wantsOut
+  if (toTeamId === state.userTeamId) p.morale = NEW_SIGNING
+  else delete p.morale
+  state.contractTalks = state.contractTalks.filter((t) => t.playerId !== playerId)
+  state.promises = state.promises.filter((pr) => pr.playerId !== playerId)
   p.salary = toTeamId ? newSalary(p) : p.salary
   p.contractYears = toTeamId ? 3 : 0
   p.shirt = toTeamId ? nextShirt(state, toTeamId, p.position) : 0
@@ -240,7 +249,7 @@ export function generateIncomingOffers(state: GameState, count?: number, externa
   const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0)
   const created: IncomingOffer[] = []
   for (let i = 0; i < n && squad.length > 0; i++) {
-    const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1))
+    const p = rng.weighted(squad, (x) => Math.sqrt(x.marketValue) * (x.age < 27 ? 1.3 : 1) * (x.wantsOut ? 4 : 1))
     if (state.offers.some((o) => o.playerId === p.id && o.status === 'offen')) continue
     const buyer = findBuyer(state, p, rng)
     if (!buyer) continue
@@ -285,7 +294,16 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
   const p = state.players[offer.playerId]
   if (!accept) {
     offer.status = 'abgelehnt'
-    return { state, outcome: 'abgelehnt', message: `Angebot für ${playerName(p)} abgelehnt.` }
+    // Wer weg will oder von einem größeren Verein umworben wird, ist enttäuscht
+    const buyerLevel = leagueById(state, teamById(state, offer.fromTeamId).leagueId)?.level ?? 99
+    const bigger = buyerLevel < userLeague(state).level
+    const hit = p.wantsOut ? 10 : bigger ? 4 : 0
+    if (hit > 0) changeMorale(state, p, -hit)
+    return {
+      state,
+      outcome: 'abgelehnt',
+      message: `Angebot für ${playerName(p)} abgelehnt.${hit > 0 ? ` ${playerName(p)} ist enttäuscht.` : ''}`,
+    }
   }
   if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
   if (squadOf(state, state.userTeamId).length <= MIN_SQUAD)
@@ -300,46 +318,137 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
   return { state, outcome: 'angenommen', message: `${playerName(p)} ist verkauft.` }
 }
 
-/** Gehaltsforderung bei einer Vertragsverlängerung */
+/** Gehaltsforderung bei einer Vertragsverlängerung (Marktgehalt, ohne Moral und Laufzeit) */
 export function extensionSalary(p: Player): number {
   return Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.05))
 }
 
-/** Höchstalter für neue Verträge: mit 36 endet jede Karriere */
+/** Spieler darf höchstens bis zu diesem Alter unter Vertrag stehen */
 export const MAX_CONTRACT_AGE = 36
+/** Gescheiterte Angebote, bevor der Spieler die Gespräche abbricht */
+export const MAX_CONTRACT_OFFERS = 3
+/** Ab diesem Anteil der Forderung kommt eine Gegenforderung statt einer Absage */
+export const COUNTER_SHARE = 0.92
 
-/** Laufzeiten, die ein Spieler für eine Verlängerung akzeptiert */
+/** Mögliche Verlängerungen in Saisons */
 export function extensionYears(p: Player): number[] {
   const left = MAX_CONTRACT_AGE - p.age
   if (left <= 0) return []
   return [1, 2, 3].filter((y) => y <= left)
 }
 
-/** Grund, warum eine Verlängerung nicht geht, oder null */
-export function extensionBlocker(state: GameState, p: Player, years: number): string | null {
+/**
+ * Wunschlaufzeit: Ältere wollen Sicherheit, junge Talente sich nicht zu lange
+ * binden, alle anderen zwei oder drei Saisons.
+ */
+export function preferredYears(p: Player): number {
+  const allowed = extensionYears(p)
+  if (allowed.length === 0) return 0
+  const want = p.age >= 30 ? 3 : p.age <= 23 && p.potential - p.strength >= 6 ? 2 : 2 + (hashSeed(p.id) % 2)
+  return Math.min(want, allowed[allowed.length - 1])
+}
+
+/**
+ * Mindestgehalt, für das der Spieler unterschreibt: Marktgehalt, unzufriedene
+ * Spieler wollen mehr (bis +16 %), sehr zufriedene geben etwas nach (bis −8 %),
+ * jede Saison Abstand zur Wunschlaufzeit kostet 6 %. Nie weniger als bisher.
+ */
+export function contractDemand(p: Player, years: number): number {
+  const mood = 1 + Math.max(-0.08, Math.min(0.16, (MORALE_DEFAULT - moraleOf(p)) / 250))
+  const base = Math.max(p.salary, salaryFor(p.strength, p.age) * 1.05 * mood)
+  return roundSalary(base * (1 + 0.06 * Math.abs(years - preferredYears(p))))
+}
+
+/** Erste Forderung des Beraters: 5–13 % über dem Mindestgehalt (fest je Spieler und Saison) */
+export function contractAsk(state: Pick<GameState, 'season'>, p: Player, years: number): number {
+  const spread = 0.05 + (hashSeed(`${p.id}:${state.season.number}`) % 9) / 100
+  return roundSalary(contractDemand(p, years) * (1 + spread))
+}
+
+export function contractTalk(state: Pick<GameState, 'contractTalks'>, playerId: string): ContractTalk | undefined {
+  return state.contractTalks.find((t) => t.playerId === playerId)
+}
+
+export function extensionBlocker(state: GameState, p: Player, years: number, salary?: number): string | null {
   if (p.teamId !== state.userTeamId) return 'Nur eigene Spieler können verlängert werden.'
   if (p.contractYears >= 2) return 'Der Vertrag läuft noch lange genug.'
   if (!extensionYears(p).includes(years)) return 'Der Spieler möchte seine Karriere bald beenden.'
+  if (p.wantsOut) return `${playerName(p)} will den Verein verlassen und verlängert nicht.`
+  if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
   const user = teamById(state, state.userTeamId)
-  if (payroll(state, user.id) - p.salary + extensionSalary(p) > user.salaryBudget) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
+  const pay = salary ?? contractAsk(state, p, years)
+  if (payroll(state, user.id) - p.salary + pay > user.salaryBudget) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
   return null
 }
 
-/** Vertrag eines eigenen Spielers verlängern */
-export function extendContract(prev: GameState, playerId: string, years: number): TransferResult {
+function sign(state: GameState, p: Player, salary: number, years: number): string {
+  p.salary = salary
+  p.contractYears += years
+  state.contractTalks = state.contractTalks.filter((t) => t.playerId !== p.id)
+  changeMorale(state, p, 8)
+  return `${playerName(p)} verlängert um ${years === 1 ? 'eine Saison' : `${years} Saisons`} (${fmt(salary)} pro Saison).`
+}
+
+/**
+ * Vertragsangebot an einen eigenen Spieler: angenommen ab seiner
+ * Mindestforderung, darunter Gegenforderung (ab 92 %) oder Absage.
+ * Nach drei gescheiterten Angeboten bricht er die Gespräche ab.
+ */
+export function offerContract(prev: GameState, playerId: string, salary: number, years: number): TransferResult {
   const p0 = prev.players[playerId]
   if (!p0) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
-  const blocker = extensionBlocker(prev, p0, years)
+  const blocker = extensionBlocker(prev, p0, years, salary)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
   const p = state.players[playerId]
-  p.salary = extensionSalary(p)
-  p.contractYears += years
-  return {
-    state,
-    outcome: 'angenommen',
-    message: `${playerName(p)} verlängert um ${years === 1 ? 'eine Saison' : `${years} Saisons`} (${fmt(p.salary)} pro Saison).`,
+  const demand = contractDemand(p, years)
+  if (salary >= demand) return { state, outcome: 'angenommen', message: sign(state, p, salary, years) }
+  let talk = contractTalk(state, playerId)
+  if (!talk) {
+    talk = { playerId, season: state.season.number, attempts: 0 }
+    state.contractTalks.push(talk)
   }
+  talk.attempts++
+  const last = talk.attempts >= MAX_CONTRACT_OFFERS
+  if (salary >= demand * COUNTER_SHARE) {
+    talk.counter = { salary: demand, years }
+    if (last) talk.closed = true
+    return {
+      state,
+      outcome: 'gegenangebot',
+      counter: demand,
+      message: `${playerName(p)} fordert ${fmt(demand)} pro Saison bei ${years === 1 ? 'einer Saison' : `${years} Saisons`}${last ? ' – sein letztes Wort' : ''}.`,
+    }
+  }
+  delete talk.counter
+  if (last) {
+    talk.closed = true
+    changeMorale(state, p, -5)
+    news(state, `${playerName(p)} bricht die Vertragsgespräche ab.`)
+    return { state, outcome: 'abgelehnt', message: `${playerName(p)} fühlt sich nicht wertgeschätzt und bricht die Gespräche bis Saisonende ab.` }
+  }
+  changeMorale(state, p, -2)
+  return { state, outcome: 'abgelehnt', message: `${playerName(p)} lehnt ab – das Angebot ist ihm deutlich zu niedrig.` }
+}
+
+/** Gegenforderung des Spielers annehmen (auch nach seinem letzten Wort) */
+export function acceptContractCounter(prev: GameState, playerId: string): TransferResult {
+  const talk = contractTalk(prev, playerId)
+  const p0 = prev.players[playerId]
+  if (!talk?.counter || !p0) return { state: prev, outcome: 'fehler', message: 'Es liegt keine Forderung vor.' }
+  const { salary, years } = talk.counter
+  const open = { ...prev, contractTalks: prev.contractTalks.map((t) => (t.playerId === playerId ? { ...t, closed: false } : t)) }
+  const blocker = extensionBlocker(open, p0, years, salary)
+  if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
+  const state = structuredClone(prev)
+  return { state, outcome: 'angenommen', message: sign(state, state.players[playerId], salary, years) }
+}
+
+/** Verlängerung zur ersten Forderung des Beraters (wird immer angenommen) */
+export function extendContract(prev: GameState, playerId: string, years: number): TransferResult {
+  const p = prev.players[playerId]
+  if (!p) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
+  return offerContract(prev, playerId, contractAsk(prev, p, years), years)
 }
 
 /** Fenster schließt: offene Angebote verfallen, Verhandlungen enden */

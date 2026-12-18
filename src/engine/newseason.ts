@@ -14,6 +14,7 @@ import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, resetSeasonStats } from './stats'
 import { renewYouthScout, setupYouth } from './youth'
+import { settleMorale } from './morale'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
@@ -142,9 +143,14 @@ export function startNewSeason(prev: GameState): GameState {
     userNews.push({ text: `Volle Ränge: Im Schnitt war das Stadion zu ${Math.round(crowd.occupancy * 100)} % ausgelastet – das Ansehen des Vereins steigt.`, kind: 'info' })
   }
 
-  // 2. Transfergeschäfte der alten Saison sind erledigt
+  // 2. Transfergeschäfte, Vertragsgespräche und Ankündigungen der alten Saison sind erledigt
   state.offers = []
   state.negotiations = []
+  state.contractTalks = []
+  state.promises = []
+  state.press = null
+  // Die Sommerpause glättet die Stimmung
+  settleMorale(state, 0.5)
 
   // 3. Auf- und Abstieg anwenden
   applyTransition(state, rng, ids)

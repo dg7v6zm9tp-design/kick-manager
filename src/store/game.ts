@@ -12,9 +12,12 @@ import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
 import { promoteYouth, releaseYouth, setYouthScout } from '../engine/youth'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
+import { answerPress } from '../engine/press'
 import {
+  acceptContractCounter,
   acceptCounter,
   extendContract,
+  offerContract,
   makeBid,
   requestOffer,
   respondToOffer,
@@ -139,6 +142,9 @@ export interface GameStore {
   answerOffer: (offerId: string, accept: boolean) => TransferFeedback
   offerPlayer: (playerId: string) => TransferFeedback
   extend: (playerId: string, years: number) => TransferFeedback
+  offerContract: (playerId: string, salary: number, years: number) => TransferFeedback
+  takeContractCounter: (playerId: string) => TransferFeedback
+  answerPress: (questionId: string, answer: number) => string
   // Nachwuchs und Scouting
   promote: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
@@ -381,6 +387,15 @@ export const useGame = create<GameStore>((set, get) => ({
   answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
+  offerContract: (playerId, salary, years) => applyTransfer(set, get, (g) => offerContract(g, playerId, salary, years)),
+  takeContractCounter: (playerId) => applyTransfer(set, get, (g) => acceptContractCounter(g, playerId)),
+  answerPress: (questionId, answer) => {
+    const game = get().game
+    if (!game) return ''
+    const res = answerPress(game, questionId, answer)
+    if (res.state !== game) set({ game: res.state })
+    return res.message
+  },
   promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),

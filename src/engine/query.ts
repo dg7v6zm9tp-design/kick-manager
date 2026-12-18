@@ -1,5 +1,5 @@
 // Einfache Abfragen auf den Spielstand (ohne weitere Abhängigkeiten).
-import type { GameState, League, Player, Team } from '../types'
+import type { GameState, League, NewsItem, Player, Team } from '../types'
 
 export function teamById(state: Pick<GameState, 'teams'>, id: string): Team {
   const t = state.teams.find((x) => x.id === id)
@@ -40,4 +40,9 @@ export function seasonRounds(state: Pick<GameState, 'leagues' | 'teams' | 'userT
 /** Winterpause nach so vielen Spieltagen (Ende der Hinrunde) */
 export function winterBreak(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId'>): number {
   return Math.floor(seasonRounds(state) / 2)
+}
+
+/** Neue Meldung mit fortlaufender ID (verändert state.nextId) */
+export function newsItem(state: GameState, text: string, kind: NewsItem['kind']): NewsItem {
+  return { id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind }
 }

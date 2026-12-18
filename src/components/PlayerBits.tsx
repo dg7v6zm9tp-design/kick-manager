@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { fitnessLevel } from '../engine/fitness'
 import { formatGrade, gradeTone } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
+import { moraleLevel } from '../engine/morale'
 import type { Player, Position } from '../types'
 import { IconClose } from './Icons'
 
@@ -63,6 +64,17 @@ export function FitnessText({ fitness }: { fitness: number }) {
   )
 }
 
+/** Moral als Text, z. B. "72 · zufrieden" */
+export function MoraleText({ morale, short = false }: { morale: number; short?: boolean }) {
+  const m = Math.round(morale)
+  const level = moraleLevel(m)
+  return (
+    <span className={level.tone === 'mut' ? '' : TONE_TEXT[level.tone]} title={`Moral ${m} (${level.label})`}>
+      {short ? m : `${m} · ${level.label}`}
+    </span>
+  )
+}
+
 /** Note mit Farbe (1 sehr gut … 6 ungenügend) */
 export function GradeText({ grade, digits = 1, className = '' }: { grade: number; digits?: number; className?: string }) {
   return <span className={`num ${TONE_TEXT[gradeTone(grade)]} ${className}`}>{formatGrade(grade, digits)}</span>
@@ -73,6 +85,7 @@ export function StatusTag({ p }: { p: Player }) {
     return <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">verletzt {p.injuredMatches}</span>
   if (p.suspendedMatches > 0)
     return <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">gesperrt {p.suspendedMatches}</span>
+  if (p.wantsOut) return <span className="shrink-0 rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">will weg</span>
   if (p.teamId && p.contractYears === 0)
     return <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-mut">Vertrag endet</span>
   return null

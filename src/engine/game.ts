@@ -78,6 +78,9 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     potm: [],
     allTime: {},
     achievements: {},
+    press: null,
+    promises: [],
+    contractTalks: [],
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)

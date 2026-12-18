@@ -3,10 +3,12 @@ import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
+import { PressCard } from '../components/PressCard'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
-import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
+import { playerName } from '../engine/query'
+import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, squadOf, teamById, userLeague } from '../engine/season'
 import { potmLine } from '../engine/stats'
 import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
@@ -31,6 +33,7 @@ export function Dashboard() {
   const [reportId, setReportId] = useState<string | null>(null)
   const report = last.find((m) => m.id === reportId)
   const tired = game.gameOver ? [] : tiredStarters(game)
+  const leaving = game.gameOver ? [] : squadOf(game, team.id).filter((p) => p.wantsOut)
 
   // Tabellenausschnitt um den eigenen Platz
   const start = Math.max(0, Math.min(place - 3, table.length - 5))
@@ -59,6 +62,19 @@ export function Dashboard() {
                   {game.sponsorOffers.length} Unternehmen bieten einen Vertrag an: Festbetrag, Siegprämie oder Zielprämie. Wähle bis zum ersten Spieltag.
                 </p>
                 <Button onClick={() => go('verein')}>Angebote ansehen</Button>
+              </Card>
+            )}
+            <PressCard />
+            {leaving.length > 0 && (
+              <Card className="grid gap-2 bg-loss/10">
+                <Title>Unruhe im Kader</Title>
+                <p className="text-sm">
+                  {leaving.map((p) => playerName(p)).join(', ')} {leaving.length === 1 ? 'bittet' : 'bitten'} um die Freigabe. Mehr Einsatzzeit, Siege
+                  oder ein Verkauf beruhigen die Lage.
+                </p>
+                <Button variant="ghost" onClick={() => go('kader')}>
+                  Zum Kader
+                </Button>
               </Card>
             )}
             {next.kind === 'liga' && cupTie && (

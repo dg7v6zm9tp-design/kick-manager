@@ -7,6 +7,7 @@ import { LOWEST_LEVEL, senior, teamRating } from './world'
 import { settleBuildOnLeave } from './club'
 import { NORMAL_TICKET } from './finance'
 import { unlockAchievements } from './achievements'
+import { clearForeign } from './morale'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -81,6 +82,9 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.ledger = []
   state.offers = []
   state.negotiations = []
+  state.contractTalks = []
+  state.promises = []
+  state.press = null
   state.scouting = {}
   state.youthScout = 0
   settleBuildOnLeave(state)
@@ -90,6 +94,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   // Serien gelten nur beim selben Verein
   state.stats.winStreak = 0
   state.stats.unbeaten = 0
+  // Die Moral gilt nur für die eigenen Spieler
+  clearForeign(state)
   state.news.push({
     id: `n${state.nextId++}`,
     season: state.season.number,

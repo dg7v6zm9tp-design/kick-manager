@@ -87,6 +87,8 @@ export function createYouthPlayer(rng: Rng, ids: IdSource, teamId: string, level
   p.marketValue = marketValue(p.strength, p.age, p.potential)
   p.salary = 0
   p.contractYears = 3
+  // Hochgezogene Talente sind besonders motiviert
+  p.morale = PROMOTED_MORALE
   return p
 }
 
@@ -293,6 +295,9 @@ export function youthContractSalary(p: Player): number {
 }
 
 /** U19-Spieler in den Kader der ersten Mannschaft holen */
+/** Startmoral hochgezogener Talente */
+export const PROMOTED_MORALE = 70
+
 export function promoteYouth(prev: GameState, playerId: string): TransferResult {
   const p0 = prev.players[playerId]
   const own = youthTeam(prev)

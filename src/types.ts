@@ -58,6 +58,10 @@ export interface Player {
   yellowCount: number
   /** Frische 0–100 vor dem nächsten Spiel (fehlt = 100) */
   fitness?: number
+  /** Moral 0–100, nur bei eigenen Spielern (fehlt = 60) */
+  morale?: number
+  /** bittet um seine Freigabe */
+  wantsOut?: boolean
   stats: PlayerSeasonStats
   /** abgeschlossene Saisons mit Einsätzen */
   career?: CareerLine[]
@@ -286,6 +290,7 @@ export type LedgerKind =
   | 'jugend'
   | 'scouting'
   | 'stadion'
+  | 'strafe'
 
 export interface LedgerEntry {
   season: number
@@ -499,6 +504,51 @@ export interface ScoutReport {
   delivered?: boolean
 }
 
+export type PressTopic = 'sieg' | 'remis' | 'niederlage' | 'serie' | 'krise' | 'vorschau' | 'unzufrieden' | 'wechsel' | 'druck'
+
+/** Frage auf der Pressekonferenz; Text und Antworten entstehen aus Thema und Variante */
+export interface PressQuestion {
+  id: string
+  topic: PressTopic
+  variant: number
+  playerId?: string
+  opponentId?: string
+  /** Serienlänge bei Sieges- und Niederlagenserien */
+  count?: number
+  /** gewählte Antwort */
+  answered?: number
+  reaction?: string
+}
+
+/** Pressekonferenz vor dem nächsten Ligaspiel */
+export interface PressConference {
+  season: number
+  /** nach so vielen gespielten Spieltagen */
+  matchday: number
+  questions: PressQuestion[]
+}
+
+/** Ankündigung auf der Pressekonferenz, die später überprüft wird */
+export interface PressPromise {
+  kind: 'sieg' | 'aussenseiter' | 'ungeschlagen' | 'einsatz'
+  playerId?: string
+  opponentId?: string
+  /** wird spätestens mit diesem Ligaspieltag (Nummer) entschieden */
+  due: number
+}
+
+/** Laufende Vertragsgespräche mit einem eigenen Spieler */
+export interface ContractTalk {
+  playerId: string
+  season: number
+  /** gescheiterte Angebote */
+  attempts: number
+  /** Gegenforderung des Spielers */
+  counter?: { salary: number; years: number }
+  /** Gespräche bis Saisonende abgebrochen */
+  closed?: boolean
+}
+
 export interface GameState {
   version: number
   /** Start-Seed der Karriere */
@@ -553,4 +603,10 @@ export interface GameState {
   allTime: Record<string, Record<string, AllTimeRow>>
   /** Erfolg-ID → Zeitpunkt der Freischaltung */
   achievements: Record<string, Unlock>
+  /** Pressekonferenz vor dem nächsten Ligaspiel */
+  press: PressConference | null
+  /** offene Ankündigungen aus Pressekonferenzen */
+  promises: PressPromise[]
+  /** Vertragsgespräche der laufenden Saison */
+  contractTalks: ContractTalk[]
 }

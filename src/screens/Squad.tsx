@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FitnessBar, FormMeter, GradeText, PosBadge, StatusTag } from '../components/PlayerBits'
+import { FitnessBar, FormMeter, GradeText, MoraleText, PosBadge, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
@@ -7,13 +7,14 @@ import { POSITION_ORDER } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
 import { averageGrade } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
+import { moraleOf, teamMorale } from '../engine/morale'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { youthSquad, youthTeam } from '../engine/youth'
 import { useGame } from '../store/game'
 import type { Player, PositionGroup } from '../types'
 
-type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'grade' | 'fitness' | 'age' | 'marketValue'
+type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'grade' | 'fitness' | 'morale' | 'age' | 'marketValue'
 const SORTS: { id: SortKey; label: string }[] = [
   { id: 'position', label: 'Position' },
   { id: 'strength', label: 'Stärke' },
@@ -21,6 +22,7 @@ const SORTS: { id: SortKey; label: string }[] = [
   { id: 'form', label: 'Form' },
   { id: 'grade', label: 'Notenschnitt' },
   { id: 'fitness', label: 'Frische (Müde zuerst)' },
+  { id: 'morale', label: 'Moral (Frust zuerst)' },
   { id: 'age', label: 'Alter' },
   { id: 'marketValue', label: 'Marktwert' },
 ]
@@ -38,6 +40,8 @@ export function sortPlayers(list: Player[], key: SortKey): Player[] {
         return (averageGrade(a.stats) ?? 9) - (averageGrade(b.stats) ?? 9) || b.strength - a.strength
       case 'fitness':
         return fitnessOf(a) - fitnessOf(b) || byPos(a, b)
+      case 'morale':
+        return moraleOf(a) - moraleOf(b) || byPos(a, b)
       default:
         return b[key] - a[key] || byPos(a, b)
     }
@@ -62,6 +66,7 @@ export function Squad() {
   )
   const totalValue = squad.reduce((s, p) => s + p.marketValue, 0)
   const avgAge = squad.reduce((s, p) => s + p.age, 0) / Math.max(1, squad.length)
+  const mood = teamMorale(game, team.id)
   const open = openId ? game.players[openId] : null
 
   return (
@@ -72,14 +77,17 @@ export function Squad() {
           <p className="text-sm text-mut num">
             {squad.length} Spieler · Ø {avgAge.toFixed(1)} Jahre · Wert {formatMoney(totalValue)}
           </p>
+          <p className="text-sm text-mut">
+            Stimmung: <MoraleText morale={mood} />
+          </p>
         </div>
-        <label className="text-sm">
+        <label className="min-w-0 max-w-full text-sm">
           <span className="sr-only">Sortieren nach</span>
           <select
             id="squad-sort"
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
-            className="min-h-11 rounded-xl border border-line bg-panel2 px-3 text-base"
+            className="min-h-11 max-w-full rounded-xl border border-line bg-panel2 px-3 text-base"
           >
             {SORTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -111,12 +119,13 @@ export function Squad() {
       </div>
 
       <Card className="p-2">
-        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
+        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
           <span>Pos</span>
           <span>Name</span>
           <span className="text-center">Stärke</span>
           <span className="text-center">Form</span>
           <span className="text-center">Ø Note</span>
+          <span className="text-center">Moral</span>
           <span className="text-center">Alter</span>
           <span className="text-right">Marktwert</span>
         </div>
@@ -127,7 +136,7 @@ export function Squad() {
             <li key={p.id}>
               <button
                 onClick={() => setOpenId(p.id)}
-                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_6rem]"
+                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem]"
               >
                 <PosBadge pos={p.position} />
                 <span className="min-w-0">
@@ -146,6 +155,9 @@ export function Squad() {
                         Ø <GradeText grade={avg} digits={2} />
                       </span>
                     )}
+                    <span>
+                      Moral <MoraleText morale={moraleOf(p)} short />
+                    </span>
                   </span>
                 </span>
                 <span className="grid justify-items-center gap-1">
@@ -156,6 +168,9 @@ export function Squad() {
                   <FormMeter form={p.form} />
                 </span>
                 <span className="hidden text-center sm:block">{avg !== null ? <GradeText grade={avg} digits={2} /> : <span className="text-mut">–</span>}</span>
+                <span className="hidden text-center num sm:block">
+                  <MoraleText morale={moraleOf(p)} short />
+                </span>
                 <span className="hidden text-center num sm:block">
                   {p.age}
                   <span className="block text-[11px] text-mut">Pot. {p.potential}</span>

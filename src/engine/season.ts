@@ -1,6 +1,6 @@
 // Saisonablauf: Spieltage simulieren (eigene Liga mit der Match-Engine, alle
 // anderen Ligen schnell), Torschützen, Sperren, Form, Saisonziel und Saisonabschluss.
-import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, PlayStyle, SeasonSummary, Team, Transition } from '../types'
+import type { GameState, Match, MatchEvent, Objective, Player, PlayStyle, SeasonSummary, Team, Transition } from '../types'
 import { aiLineup, aiStyle, aiTactics, squadStrength } from './ai'
 import { cupResultText, finishCups, playDueCups } from './cup'
 import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
@@ -10,13 +10,15 @@ import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
 import { computeTransition } from './promotion'
-import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
+import { leagueById, leagueOf, newsItem, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { advanceLeague } from './quicksim'
 import { createRng, hashSeed, type Rng } from './rng'
 import { expectedPoints, LAST_PLACE_GOAL, leagueTable, tablePlace } from './table'
 import { deliverScoutReports } from './scouting'
 import { applyMatchFitness, recoverLeague, refreshAll, WEEK_RECOVERY } from './fitness'
-import { addGrade, matchGrades } from './grades'
+import { addGrade, matchGrades, minutesPlayed } from './grades'
+import { applyMatchMorale, settleMorale, type MoraleMatch } from './morale'
+import { resolvePromises, schedulePress, type PromiseMatch } from './press'
 import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
@@ -216,9 +218,7 @@ export function updateForm(form: number, outcome: 'S' | 'U' | 'N', goals: number
   return clampForm(form + step)
 }
 
-export function newsItem(state: GameState, text: string, kind: NewsItem['kind']): NewsItem {
-  return { id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind }
-}
+export { newsItem }
 
 /** Zuschauerzahl eines Heimspiels */
 export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng): number {
@@ -263,6 +263,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
   }
   const playedIds = new Set<string>()
   const games: PlayedMatch[] = []
+  let userGame: (MoraleMatch & PromiseMatch) | null = null
 
   for (const m of md) {
     const ms = finished[m.id]?.finished ? finished[m.id] : runToEnd(prepared.states[m.id])
@@ -299,6 +300,8 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
         soldOut: atHome && res.attendance >= home.stadium.capacity * SOLD_OUT,
       })
       const o = outcomeFor(m, state.userTeamId)
+      const minutes = minutesPlayed(ms)
+      userGame = { minutes, grades, outcome: o!, opponentId: atHome ? away.id : home.id, matchday: league.played + 1 }
       const before = state.boardConfidence
       state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds)
       if (before >= 30 && state.boardConfidence < 30) {
@@ -327,6 +330,12 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       }
     }
     applyCards(state, res.events, rng)
+  }
+
+  // Stimmung im Kader und Ankündigungen aus der Pressekonferenz
+  if (userGame) {
+    applyMatchMorale(state, userGame)
+    resolvePromises(state, userGame)
   }
 
   // Spieler des Spieltags
@@ -409,6 +418,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   // Fällige Pokalrunden zuerst; ein eigenes Pokalspiel ist ein eigener Schritt
   if (playDueCups(state, finished, rng)) return
   const firstNews = state.news.length
+  state.press = null
   const signed = ensureSponsor(state)
   if (signed) state.news.push(newsItem(state, signed, 'vorstand'))
   playUserMatchday(state, md, finished, rng)
@@ -425,7 +435,10 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
-  if (league.played === wb) refreshAll(state)
+  if (league.played === wb) {
+    refreshAll(state)
+    if (!state.gameOver) settleMorale(state, 0.25)
+  }
   if (league.played === wb && !state.gameOver) {
     state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet. Die Spieler sind wieder frisch.`, 'info'))
     generateIncomingOffers(state, undefined, rng)
@@ -437,7 +450,9 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   const size = league.teamIds.length
   if (!state.gameOver && sackedMidSeason(state.boardConfidence, league.played, league.matchdays.length, tablePlace(state, state.userTeamId), size, state.season.objective)) {
     dismissMidSeason(state, rng)
+    return
   }
+  if (!state.gameOver) schedulePress(state, rng)
 }
 
 /** Entlassung während der Saison: Die Saison wird ohne dich zu Ende gespielt. */
