@@ -135,6 +135,11 @@ Transfers, Live-Ticker.
   Gleichstand Tore und Vorlagen), Elf der Saison (4-3-3, Notenschnitt, mindestens 40 % der Spiele),
   ewige Tabellen aller Ligen seit Spielbeginn, Karrieredaten je Spieler
   (Saison, Verein, Einsätze, Tore, Vorlagen, Notenschnitt; U19 eingeschlossen).
+- Spielervergleich (src/engine/compare.ts, src/components/PlayerCompare.tsx): aus jeder
+  Spielerkarte („Mit anderem Spieler vergleichen“), Auswahl aus eigenem Kader samt U19 oder der
+  ganzen Liga samt Vereinslosen, nach Mannschaftsteil und Name. Werte, laufende Saison und
+  Karriere nebeneinander; der bessere Wert fett mit ▲ (nicht nur Farbe), neutral bei Alter,
+  Marktwert, Gehalt und Vertrag; geschätztes Potenzial nur ohne Überschneidung der Spannen.
 - Entwicklungskurve: zum Saisonwechsel werden Stärke und Marktwert jedes Spielers
   festgehalten (Player.growth, vor Entwicklung und Alterung); die Spielerkarte zeigt
   Stärke oder Marktwert als Linie (nie zwei Achsen) mit dem aktuellen Stand und eine Tabelle.

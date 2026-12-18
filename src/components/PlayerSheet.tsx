@@ -15,13 +15,48 @@ import type { GameState, Player } from '../types'
 import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar, TraitList } from './PlayerBits'
 import { PlayerFace } from './Face'
 import { GrowthChart } from './GrowthChart'
+import { ComparePicker, CompareView } from './PlayerCompare'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 
 /** Detailansicht eines Spielers; actions erscheinen unten */
+type Mode = { kind: 'detail' } | { kind: 'pick' } | { kind: 'compare'; otherId: string }
+
 export function PlayerSheet({ player, onClose, actions }: { player: Player; onClose: () => void; actions?: ReactNode }) {
   const p = player
   const game = useGame((s) => s.game)!
+  const [mode, setMode] = useState<Mode>({ kind: 'detail' })
+  if (mode.kind !== 'detail') {
+    const other = mode.kind === 'compare' ? game.players[mode.otherId] : undefined
+    return (
+      <Sheet
+        key={mode.kind}
+        onClose={onClose}
+        title={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setMode(mode.kind === 'compare' ? { kind: 'pick' } : { kind: 'detail' })}
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-panel2 text-xl text-mut hover:text-ink"
+              aria-label="Zurück"
+            >
+              ‹
+            </button>
+            <h3 className="min-w-0 truncate font-display text-2xl font-bold leading-tight">
+              {mode.kind === 'pick' ? 'Vergleichen mit …' : 'Spielervergleich'}
+            </h3>
+          </div>
+        }
+      >
+        {mode.kind === 'pick' ? (
+          <ComparePicker game={game} player={p} onPick={(id) => setMode({ kind: 'compare', otherId: id })} />
+        ) : other ? (
+          <CompareView game={game} a={p} b={other} />
+        ) : (
+          <p className="text-sm text-mut">Der Spieler ist nicht mehr da.</p>
+        )}
+      </Sheet>
+    )
+  }
   const pot = potentialView(game, p)
   const youth = isYouthPlayer(game, p)
   const avg = averageGrade(p.stats)
@@ -108,6 +143,9 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
           </Item>
           <Item label="Rot">{p.stats.red}</Item>
         </div>
+        <Button variant="ghost" onClick={() => setMode({ kind: 'pick' })}>
+          Mit anderem Spieler vergleichen
+        </Button>
         <GrowthChart rows={growthRows(game, p)} potential={pot.exact ? pot.value : undefined} />
         <Career game={game} player={p} />
         {actions}

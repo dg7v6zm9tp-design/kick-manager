@@ -14,7 +14,7 @@ mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mi
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
 Talente aus der eigenen U19 hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
 Trainingsgelände, Jugendakademie (bis zu 50 Plätze) und Fanshop ausbauen,
-fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
+fremde Spieler scouten und mit eigenen vergleichen, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
