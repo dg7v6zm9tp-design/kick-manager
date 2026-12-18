@@ -9,10 +9,11 @@ import { FORMATIONS, FORMATION_LIST } from '../data/formations'
 import { buildTicker } from '../engine/commentary'
 import { fitnessOf } from '../engine/fitness'
 import { matchGrades, windows } from '../engine/grades'
+import { INSTRUCTIONS, INSTRUCTION_LIST, instructionOf } from '../engine/instructions'
 import { endMinute, MAX_SUBS, matchStats, type MatchState } from '../engine/match'
 import { teamById } from '../engine/season'
 import { useGame, type Speed } from '../store/game'
-import type { GameState, MatchEventType, Player, PlayStyle, Pressing, Side, Team } from '../types'
+import type { GameState, Instruction, MatchEventType, Player, PlayStyle, Pressing, Side, Team } from '../types'
 
 const INTERVAL: Record<Speed, number> = { 1: 1000, 2: 500, 5: 200 }
 
@@ -368,6 +369,7 @@ function PausePanel({ title }: { title: string }) {
   const [out, setOut] = useState<string | null>(null)
   const st = live.states[live.userMatchId]
   const side = st[live.userSide]
+  const opp = st[live.userSide === 'home' ? 'away' : 'home']
   const left = MAX_SUBS - side.subsUsed
 
   return (
@@ -469,6 +471,25 @@ function PausePanel({ title }: { title: string }) {
             </div>
             <Segmented label="Spielstil" value={side.tactics.style} options={STYLES} onChange={(style) => liveTactics({ ...side.tactics, style })} />
             <Segmented label="Pressing" value={side.tactics.pressing} options={PRESSINGS} onChange={(pressing) => liveTactics({ ...side.tactics, pressing })} />
+            <label className="grid gap-1">
+              <span className="text-xs text-mut">Spielanweisung</span>
+              <select
+                value={instructionOf(side.tactics)}
+                onChange={(e) => liveTactics({ ...side.tactics, instruction: e.target.value as Instruction })}
+                className="min-h-11 rounded-xl border border-line bg-panel2 px-3 text-base"
+              >
+                {INSTRUCTION_LIST.map((i) => (
+                  <option key={i} value={i}>
+                    {INSTRUCTIONS[i].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="rounded-xl bg-panel2 px-3 py-2 text-sm">
+              <span className="text-mut">Gegner: </span>
+              {opp.tactics.formation} · {opp.tactics.style} · Pressing {opp.tactics.pressing}
+              {instructionOf(opp.tactics) !== 'normal' && ` · ${INSTRUCTIONS[instructionOf(opp.tactics)].label}`}
+            </p>
             <p className="text-xs text-mut">Änderungen wirken ab der nächsten Minute bis zum Abpfiff.</p>
           </div>
         )}

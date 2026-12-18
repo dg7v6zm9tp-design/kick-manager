@@ -5,6 +5,13 @@ export type PositionGroup = 'Tor' | 'Abwehr' | 'Mittelfeld' | 'Sturm'
 export type Formation = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2'
 export type PlayStyle = 'defensiv' | 'ausgewogen' | 'offensiv'
 export type Pressing = 'niedrig' | 'mittel' | 'hoch'
+/** Spielanweisung: wie die Mannschaft angreift */
+export type Instruction = 'normal' | 'konter' | 'fluegel' | 'lang' | 'ballbesitz'
+/** Feste Rollen im Team: Kapitän, Elfmeter- und Freistoßschütze */
+export type RoleKey = 'captain' | 'penalty' | 'freekick'
+export type Roles = Partial<Record<RoleKey, string>>
+/** Standardsituation bei einem Abschluss */
+export type SetPiece = 'penalty' | 'freekick'
 export type Side = 'home' | 'away'
 /** Wochenschwerpunkt im Training des eigenen Vereins */
 export type TrainingFocus = 'ausgewogen' | 'kondition' | 'taktik' | 'spielvorbereitung' | 'talente'
@@ -63,6 +70,8 @@ export interface Tactics {
   formation: Formation
   style: PlayStyle
   pressing: Pressing
+  /** fehlt = normal */
+  instruction?: Instruction
 }
 
 export type CrestShape = 'shield' | 'round' | 'diamond' | 'badge'
@@ -93,6 +102,8 @@ export interface Team {
   tactics: Tactics
   /** Spieler-IDs je Slot der Formation (11 Einträge, null = leer) */
   lineup: (string | null)[]
+  /** feste Rollen (nur eigener Verein; sonst automatisch) */
+  roles?: Roles
   /** Kontostand in Euro */
   balance: number
   /** Erlaubte Gehaltssumme pro Saison */
@@ -191,6 +202,8 @@ export interface MatchEvent {
   score: [number, number]
   /** Stand im Elfmeterschießen */
   pens?: [number, number]
+  /** Abschluss nach Elfmeter oder direktem Freistoß */
+  setPiece?: SetPiece
 }
 
 export interface MatchStats {

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { POSITION_LABEL } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
 import { averageGrade } from '../engine/grades'
+import { resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
 import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/scouting'
 import { playerName } from '../engine/season'
 import { careerRows } from '../engine/stats'
@@ -20,6 +21,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
   const pot = potentialView(game, p)
   const youth = isYouthPlayer(game, p)
   const avg = averageGrade(p.stats)
+  const roles = ownRoles(game, p)
   return (
     <Sheet
       onClose={onClose}
@@ -29,6 +31,11 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
             <PosBadge pos={p.position} />
             <span className="text-sm text-mut">{POSITION_LABEL[p.position]}</span>
             <StatusTag p={p} />
+            {roles.map((r) => (
+              <span key={r} className="rounded bg-club/20 px-1.5 py-0.5 text-[11px] font-semibold text-club">
+                {r}
+              </span>
+            ))}
           </div>
           <h3 className="mt-1 font-display text-3xl font-bold leading-tight">
             {p.shirt > 0 && <span className="text-mut">{p.shirt} </span>}
@@ -91,6 +98,16 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
       </div>
     </Sheet>
   )
+}
+
+/** Rollen eines Spielers im eigenen Verein (Vorgabe oder automatisch) */
+function ownRoles(game: GameState, p: Player): string[] {
+  if (p.teamId !== game.userTeamId) return []
+  const team = game.teams.find((t) => t.id === game.userTeamId)!
+  const squad = Object.values(game.players).filter((x) => x.teamId === team.id)
+  const starters = team.lineup.map((id) => (id ? game.players[id] : undefined)).filter((x): x is Player => !!x && x.teamId === team.id)
+  const roles = resolveRoles(team.roles, starters, squad)
+  return ROLE_KEYS.filter((k) => roles[k] === p.id).map((k) => ROLE_LABEL[k])
 }
 
 /** Scout schicken bzw. Stand des Auftrags */

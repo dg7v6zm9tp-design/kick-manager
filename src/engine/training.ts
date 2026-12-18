@@ -36,7 +36,7 @@ export interface TrainingDef {
   recovery: number
 }
 
-const NEUTRAL: Required<SideMods> = { injury: 1, drain: 1, cohesion: 1 }
+const NEUTRAL: Required<SideMods> = { injury: 1, drain: 1, cohesion: 1, setPieces: 1 }
 
 export const TRAINING: Record<TrainingFocus, TrainingDef> = {
   ausgewogen: {
@@ -58,7 +58,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     text: 'Läufe, Kraft und Ausdauer.',
     pros: ['40 % weniger Verletzungen', 'Verletzte sind schneller fit', 'Mehr Kraft in der Schlussphase', 'Schnellere Erholung zwischen den Spielen'],
     cons: ['Schwere Beine: Die Form sinkt leicht'],
-    mods: { injury: 0.6, drain: 0.8, cohesion: 1 },
+    mods: { injury: 0.6, drain: 0.8, cohesion: 1, setPieces: 1 },
     form: -0.06,
     veteranForm: 0,
     growth: 0,
@@ -69,9 +69,9 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     id: 'taktik',
     label: 'Taktik',
     text: 'Laufwege, Pressing und Standards.',
-    pros: ['Eingespielte Abläufe: Die Mannschaft spielt 2 % stärker'],
+    pros: ['Eingespielte Abläufe: Die Mannschaft spielt 2 % stärker', 'Einstudierte Standards: mehr Tore nach Freistößen und Elfmetern'],
     cons: ['Weniger Ausdauer: Die Spieler werden im Spiel schneller müde'],
-    mods: { injury: 1, drain: 1.15, cohesion: 1.02 },
+    mods: { injury: 1, drain: 1.15, cohesion: 1.02, setPieces: 1.2 },
     form: 0,
     veteranForm: 0,
     growth: 0,
@@ -84,7 +84,7 @@ export const TRAINING: Record<TrainingFocus, TrainingDef> = {
     text: 'Intensive Einheiten unter Wettkampfbedingungen.',
     pros: ['Die Form steigt'],
     cons: ['30 % mehr Verletzungen', 'Weniger Erholung zwischen den Spielen'],
-    mods: { injury: 1.3, drain: 1, cohesion: 1 },
+    mods: { injury: 1.3, drain: 1, cohesion: 1, setPieces: 1 },
     form: 0.12,
     veteranForm: 0,
     growth: 0,

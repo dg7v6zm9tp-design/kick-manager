@@ -21,7 +21,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { Formation, GameState, Player, Pressing, PlayStyle, Side, Tactics, Team, TrainingFocus } from '../types'
+import type { Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -112,6 +112,9 @@ export interface GameStore {
   setFormation: (f: Formation) => void
   setStyle: (s: PlayStyle) => void
   setPressing: (p: Pressing) => void
+  setInstruction: (i: Instruction) => void
+  /** Rolle vergeben; null = automatisch */
+  setRole: (role: RoleKey, playerId: string | null) => void
   setTraining: (focus: TrainingFocus) => void
   setTicketLevel: (ticket: number) => void
   buildStadium: (index: number) => TransferFeedback
@@ -237,6 +240,16 @@ export const useGame = create<GameStore>((set, get) => ({
     ),
   setStyle: (style) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, style } }))),
   setPressing: (pressing) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, pressing } }))),
+  setInstruction: (instruction) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, instruction } }))),
+  setRole: (role, playerId) =>
+    get().update((g) =>
+      withUserTeam(g, (t) => {
+        const roles = { ...t.roles }
+        if (playerId) roles[role] = playerId
+        else delete roles[role]
+        return { ...t, roles }
+      }),
+    ),
   setTraining: (training) => get().update((g) => ({ ...g, training })),
   setTicketLevel: (ticket) => get().update((g) => setTicket(g, ticket)),
   buildStadium: (index) => applyTransfer(set, get, (g) => startBuild(g, index)),

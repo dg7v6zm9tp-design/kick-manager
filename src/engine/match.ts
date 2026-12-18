@@ -9,9 +9,12 @@ import type {
   MatchStats,
   Player,
   Position,
+  Roles,
+  SetPiece,
   Side,
   Tactics,
 } from '../types'
+import { captainBonus, freekickSkill, instructionEffect, penaltySkill as rolePenaltySkill, resolveRoles } from './instructions'
 import { autoLineup, fitnessFactor, formFactor, positionFit, positionGroup } from './lineup'
 import { createRng, type Rng } from './rng'
 
@@ -25,7 +28,7 @@ export const TUNING = {
   possessionExp: 1.2,
   chanceBase: 0.225,
   chanceExp: 0.75,
-  goalBase: 0.155,
+  goalBase: 0.151,
   goalExp: 0.55,
   homeAdvantage: 1.05,
   dayFormSd: 0.035,
@@ -33,6 +36,10 @@ export const TUNING = {
   redPerMinute: 0.0005,
   injuryPerMinute: 0.0012,
   conditionDrain: 0.3,
+  /** Anteil der Chancen, die ein Elfmeter sind */
+  penaltyShare: 0.014,
+  /** Anteil der Chancen, die ein direkter Freistoß sind */
+  freekickShare: 0.055,
 }
 
 /** Was die Engine von einem Spieler wissen muss */
@@ -53,6 +60,8 @@ export interface SideMods {
   drain?: number
   /** Mannschaftsstärke */
   cohesion?: number
+  /** Standards: Trefferquote bei Elfmetern und Freistößen */
+  setPieces?: number
 }
 
 export interface MatchSide {
@@ -66,6 +75,8 @@ export interface MatchSide {
   bench: string[]
   /** alle beteiligten Spieler */
   players: Player[]
+  /** Vorgaben für Kapitän und Schützen (fehlt = automatisch) */
+  roles?: Roles
 }
 
 export interface OnPitch {
@@ -94,6 +105,10 @@ export interface SideState {
   dayForm: number
   /** Trainingseinflüsse */
   mods?: SideMods
+  /** Kapitän, Elfmeter- und Freistoßschütze */
+  roles: Roles
+  /** Stärkebonus, solange der Kapitän auf dem Platz steht */
+  captainBoost: number
 }
 
 /** Ballposition pro Minute für die 2D-Ansicht */
@@ -216,10 +231,13 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
   const s = STYLE_MOD[side.tactics.style]
   const pr = PRESSING_MOD[side.tactics.pressing]
   const home = which === 'home' && !state.neutral ? TUNING.homeAdvantage : 1
-  const k = home * side.dayForm * (side.mods?.cohesion ?? 1)
+  const captain = side.roles.captain && side.onPitch.some((o) => o.playerId === side.roles.captain) ? side.captainBoost : 1
+  const k = home * side.dayForm * (side.mods?.cohesion ?? 1) * captain
+  // Anweisung: Ballbesitz kostet oder bringt Mittelfeldstärke
+  const ins = instructionEffect({ own: side.tactics, opp: state[other(which)].tactics, wings: 0, attVsDef: 1 })
   return {
     att: (r.att / NORM.att) * f.att * s.att * k,
-    mid: (r.mid / NORM.mid) * f.mid * s.mid * pr.mid * k,
+    mid: (r.mid / NORM.mid) * f.mid * s.mid * pr.mid * ins.mid * k,
     def: (r.def / NORM.def) * f.def * s.def * pr.def * k,
     gk: r.gk * k,
   }
@@ -242,6 +260,10 @@ function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
   const fitness = new Map(side.players.map((p) => [p.id, p.fitness ?? 100]))
   const condition: Record<string, number> = {}
   for (const id of [...starters, ...bench]) condition[id] = fitness.get(id) ?? 100
+  const byId = new Map(side.players.map((p) => [p.id, p]))
+  const pick = (ids: Iterable<string>) => [...ids].map((id) => byId.get(id)!).filter(Boolean)
+  const roles = resolveRoles(side.roles, pick(starters), pick([...starters, ...bench]))
+  const captain = roles.captain ? byId.get(roles.captain) : undefined
   return {
     teamId: side.teamId,
     tactics: { ...side.tactics },
@@ -256,6 +278,8 @@ function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
     autoSubs,
     dayForm: Math.max(0.9, Math.min(1.1, rng.normal(1, TUNING.dayFormSd))),
     ...(side.mods ? { mods: { ...side.mods } } : {}),
+    roles,
+    captainBoost: captain ? captainBonus(captain.age) : 1,
   }
 }
 
@@ -405,6 +429,41 @@ function sendOff(state: MatchState, which: Side, playerId: string) {
   state.red[idx(which)]++
 }
 
+/** Flügelstärke: Außenverteidiger und Flügelspieler, gemessen am Schnitt der Feldspieler */
+function wingStrength(state: MatchState, side: SideState): number {
+  const field = side.onPitch.filter((o) => o.pos !== 'TW')
+  if (field.length === 0) return 0
+  const eff = field.map((o) => ({ o, v: effective(state, side, o) }))
+  const avg = eff.reduce((s, x) => s + x.v, 0) / eff.length
+  return eff.filter((x) => x.o.pos === 'FL' || x.o.pos === 'AV').reduce((s, x) => s + x.v, 0) / Math.max(1, avg)
+}
+
+/** Schütze für einen Elfmeter oder Freistoß: der bestimmte, sonst der Beste auf dem Platz */
+function takerOnPitch(state: MatchState, side: SideState, kind: SetPiece): OnPitch {
+  const chosen = side.roles[kind]
+  const own = chosen ? side.onPitch.find((o) => o.playerId === chosen) : undefined
+  if (own) return own
+  const skill = kind === 'penalty' ? rolePenaltySkill : freekickSkill
+  return side.onPitch.reduce((best, o) => {
+    const a = state.roster[o.playerId]
+    const b = state.roster[best.playerId]
+    return a && b && skill(a) > skill(b) ? o : best
+  }, side.onPitch[0])
+}
+
+/** Trefferchance bei Elfmeter bzw. direktem Freistoß */
+export function setPieceChance(state: Pick<MatchState, 'roster'>, kind: SetPiece, shooterId: string, keeperId: string | undefined, mod = 1): number {
+  const shooter = state.roster[shooterId]
+  const keeper = keeperId ? state.roster[keeperId] : undefined
+  const gk = keeper ? keeper.strength : 30
+  if (kind === 'penalty') {
+    const skill = shooter ? rolePenaltySkill(shooter) - 8 : 50
+    return Math.max(0.55, Math.min(0.92, (0.76 + (skill - gk) * 0.003) * (1 + (mod - 1) * 0.3)))
+  }
+  const skill = shooter ? freekickSkill(shooter) - 8 : 50
+  return Math.max(0.03, Math.min(0.18, (0.075 + (skill - gk) * 0.002) * mod))
+}
+
 /** Durchschnittliches Verletzungsrisiko der Spieler auf dem Feld */
 function sideInjuryRisk(side: SideState): number {
   if (side.onPitch.length === 0) return 1
@@ -478,35 +537,48 @@ function simulateMinute(state: MatchState, rng: Rng) {
   const ra1 = att === 'home' ? rh : ra
   const rd1 = att === 'home' ? ra : rh
 
-  // Chance über Angriff vs. Abwehr, abhängig vom Spielstand
+  // Chance über Angriff vs. Abwehr, abhängig vom Spielstand und den Anweisungen
+  const attVsDef = ra1.att / Math.max(1, rd1.def)
+  const insAtt = instructionEffect({ own: state[att].tactics, opp: state[def].tactics, wings: wingStrength(state, state[att]), attVsDef })
+  const insDef = instructionEffect({ own: state[def].tactics, opp: state[att].tactics, wings: 0, attVsDef: 1 })
   const pChance =
-    TUNING.chanceBase * (ra1.att / Math.max(1, rd1.def)) ** TUNING.chanceExp * gameStateFactor(state, att)
-  let zone: 0 | 1 | 2 = rng.chance(Math.min(0.8, 0.35 * (ra1.att / Math.max(1, rd1.def)))) ? 1 : 0
+    TUNING.chanceBase * attVsDef ** TUNING.chanceExp * gameStateFactor(state, att) * insAtt.chance * insDef.oppChance
+  let zone: 0 | 1 | 2 = rng.chance(Math.min(0.8, 0.35 * attVsDef)) ? 1 : 0
 
   if (state[att].onPitch.length > 0 && rng.random() < pChance) {
     zone = 2
     const side = state[att]
-    const shooter = chooseShooter(state, side, rng)
-    const shooterEff = effective(state, side, shooter)
+    const kind = rng.random()
+    const setPiece: SetPiece | undefined = kind < TUNING.penaltyShare ? 'penalty' : kind < TUNING.penaltyShare + TUNING.freekickShare ? 'freekick' : undefined
+    const shooter = setPiece ? takerOnPitch(state, side, setPiece) : chooseShooter(state, side, rng)
     state.shots[idx(att)]++
-    const pGoal = Math.min(0.75, TUNING.goalBase * (shooterEff / Math.max(10, rd1.gk)) ** TUNING.goalExp)
+    const gkOp = state[def].onPitch.find((o) => o.pos === 'TW')
+    let pGoal: number
+    if (setPiece) {
+      pGoal = setPieceChance(state, setPiece, shooter.playerId, gkOp ? gkOp.playerId : undefined, side.mods?.setPieces ?? 1)
+    } else {
+      const shooterEff = effective(state, side, shooter)
+      pGoal = Math.min(0.75, TUNING.goalBase * insAtt.goal * (shooterEff / Math.max(10, rd1.gk)) ** TUNING.goalExp)
+    }
+    const sp = setPiece ? { setPiece } : {}
     if (rng.random() < pGoal) {
       state.onTarget[idx(att)]++
       state.score[idx(att)]++
-      const assistId = chooseAssist(state, side, shooter.playerId, rng)
-      pushEvent(state, { minute, type: 'goal', side: att, playerId: shooter.playerId, assistId })
+      const assistId = setPiece ? undefined : chooseAssist(state, side, shooter.playerId, rng)
+      pushEvent(state, { minute, type: 'goal', side: att, playerId: shooter.playerId, ...(assistId ? { assistId } : {}), ...sp })
     } else {
       const r = rng.random()
-      if (r < 0.38) {
+      // Elfmeter: meist hält der Torwart; Freistöße landen öfter in der Mauer bzw. daneben
+      const [save, post, chance] = setPiece === 'penalty' ? [0.6, 0.72, 0.72] : setPiece === 'freekick' ? [0.35, 0.43, 0.43] : [0.38, 0.44, 0.62]
+      if (r < save) {
         state.onTarget[idx(att)]++
-        const gk = state[def].onPitch.find((o) => o.pos === 'TW')
-        pushEvent(state, { minute, type: 'save', side: att, playerId: shooter.playerId, assistId: gk?.playerId })
-      } else if (r < 0.44) {
-        pushEvent(state, { minute, type: 'post', side: att, playerId: shooter.playerId })
-      } else if (r < 0.62) {
+        pushEvent(state, { minute, type: 'save', side: att, playerId: shooter.playerId, assistId: gkOp?.playerId, ...sp })
+      } else if (r < post) {
+        pushEvent(state, { minute, type: 'post', side: att, playerId: shooter.playerId, ...sp })
+      } else if (r < chance) {
         pushEvent(state, { minute, type: 'chance', side: att, playerId: shooter.playerId })
       } else {
-        pushEvent(state, { minute, type: 'miss', side: att, playerId: shooter.playerId })
+        pushEvent(state, { minute, type: 'miss', side: att, playerId: shooter.playerId, ...sp })
       }
     }
   }
@@ -563,10 +635,11 @@ function penaltySkill(state: MatchState, op: OnPitch): number {
 }
 
 function startShootout(state: MatchState) {
+  // der bestimmte Elfmeterschütze tritt zuerst an
   const order = (side: SideState) =>
     side.onPitch
       .slice()
-      .sort((a, b) => penaltySkill(state, b) - penaltySkill(state, a))
+      .sort((a, b) => (b.playerId === side.roles.penalty ? 1 : 0) - (a.playerId === side.roles.penalty ? 1 : 0) || penaltySkill(state, b) - penaltySkill(state, a))
       .map((op) => op.playerId)
   state.shootout = { kicks: 0, score: [0, 0], order: [order(state.home), order(state.away)] }
   pushEvent(state, { minute: state.minute, type: 'shootout', side: null, pens: [0, 0] })

@@ -1,5 +1,5 @@
 // Erzeugt abwechslungsreiche Tickertexte aus Match-Ereignissen.
-import { ASSIST_SUFFIX, COMMENTARY } from '../data/commentary'
+import { ASSIST_SUFFIX, COMMENTARY, SET_PIECE_COMMENTARY, type SetPieceOutcome } from '../data/commentary'
 import type { MatchEvent, MatchEventType } from '../types'
 import { createRng, hashSeed } from './rng'
 
@@ -32,9 +32,9 @@ export function standText(e: MatchEvent): string {
  */
 export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: number | string): string[] {
   const rng = createRng(typeof seed === 'string' ? hashSeed(seed) : seed)
-  const used = new Map<MatchEventType | 'assist', number[]>()
+  const used = new Map<string, number[]>()
 
-  const choose = (key: MatchEventType | 'assist', options: string[]): string => {
+  const choose = (key: MatchEventType | 'assist' | `${string}:${string}`, options: string[]): string => {
     const history = used.get(key) ?? []
     const fresh = options.map((_, i) => i).filter((i) => !history.includes(i))
     const pool = fresh.length > 0 ? fresh : options.map((_, i) => i).filter((i) => i !== history[history.length - 1])
@@ -61,7 +61,8 @@ export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: numb
       stadion: ctx.stadium,
       runde: ctx.round,
     }
-    let text = fill(choose(e.type, COMMENTARY[e.type]), values)
+    const setPiece = e.setPiece ? SET_PIECE_COMMENTARY[e.setPiece][e.type as SetPieceOutcome] : undefined
+    let text = setPiece ? fill(choose(`${e.setPiece}:${e.type}`, setPiece), values) : fill(choose(e.type, COMMENTARY[e.type]), values)
     if (e.type === 'goal' && e.assistId) text += ' ' + fill(choose('assist', ASSIST_SUFFIX), values)
     return text
   })

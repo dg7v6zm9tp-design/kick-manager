@@ -1,7 +1,7 @@
 // Saisonablauf: Spieltage simulieren (eigene Liga mit der Match-Engine, alle
 // anderen Ligen schnell), Torschützen, Sperren, Form, Saisonziel und Saisonabschluss.
-import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, SeasonSummary, Team, Transition } from '../types'
-import { aiLineup, aiTactics, squadStrength } from './ai'
+import type { GameState, Match, MatchEvent, NewsItem, Objective, Player, PlayStyle, SeasonSummary, Team, Transition } from '../types'
+import { aiLineup, aiStyle, aiTactics, squadStrength } from './ai'
 import { cupResultText, finishCups, playDueCups } from './cup'
 import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
 import { unlockAchievements } from './achievements'
@@ -144,6 +144,11 @@ export function matchSeed(state: GameState, match: { id: string }): number {
   return hashSeed(`${state.seed}:${state.season.number}:${match.id}`)
 }
 
+/** Voraussichtlicher Spielstil eines KI-Gegners gegen den eigenen Verein */
+export function expectedStyle(state: GameState, opponentId: string, opponentIsHome: boolean): PlayStyle {
+  return aiStyle(teamRating(state, opponentId), teamRating(state, state.userTeamId), opponentIsHome)
+}
+
 /** Stellt eine Mannschaft für ein Spiel zusammen (KI oder eigener Verein). */
 export function buildMatchSide(state: GameState, teamId: string, opponentId: string, isHome: boolean, rng: Rng, guests?: Player[]): MatchSide {
   const team = teamById(state, teamId)
@@ -153,7 +158,7 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
     const mods = trainingMods(state.training)
     // Volles Haus trägt die Mannschaft
     if (isHome && fullHouse(state, teamId, opponentId)) mods.cohesion = (mods.cohesion ?? 1) * FULL_HOUSE_BONUS
-    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods }
+    return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods, ...(team.roles ? { roles: team.roles } : {}) }
   }
   const tactics = aiTactics(squad, squadStrength(squad), teamRating(state, opponentId), isHome, rng)
   const { lineup, bench } = aiLineup(squad, tactics)

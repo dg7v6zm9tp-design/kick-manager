@@ -93,3 +93,13 @@ Transfers, Live-Ticker.
   Marktwert in Euro, Vertragslaufzeit in Saisons
 - Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2
 - Spielstil: defensiv / ausgewogen / offensiv; Pressing: niedrig / mittel / hoch
+- Spielanweisung (src/engine/instructions.ts): Keine Vorgabe, Konter, Flügelspiel,
+  Lange Bälle, Ballbesitz. Wirkung hängt vom Gegner ab (Konter gegen offensive
+  Gegner und hohes Pressing, Flügelspiel braucht Viererkette und Flügel und leidet
+  gegen die Fünferkette, Lange Bälle gegen hohes Pressing, Ballbesitz anfällig
+  gegen hohes Pressing). Über alle Gegner etwa gleich stark wie keine Vorgabe.
+  Die KI wählt passend zum Spielstil; der Spielstil des nächsten Gegners wird angezeigt.
+- Rollen: Kapitän (+1 bis +2 % Stärke nach Alter, solange er spielt),
+  Elfmeterschütze (auch Erster im Elfmeterschießen), Freistoßschütze; ohne
+  Vorgabe der Beste der Startelf. Im Spiel: etwa 0,3 Elfmeter (rund 78 % Treffer)
+  und gut 1 direkter Freistoß (rund 8 %) je Partie; Training Taktik verbessert Standards.

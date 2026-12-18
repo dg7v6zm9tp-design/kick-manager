@@ -1,6 +1,6 @@
 // Tickertexte. Platzhalter: {spieler} {team} {gegner} {vorlage} {torwart}
 // {rein} {raus} {stand} {heim} {gast} {stadion} {runde}
-import type { MatchEventType } from '../types'
+import type { MatchEventType, SetPiece } from '../types'
 
 export const COMMENTARY: Record<MatchEventType, string[]> = {
   kickoff: [
@@ -36,7 +36,7 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Kopfball {spieler} – sicher gefangen von {torwart}.',
     '{spieler} scheitert aus kurzer Distanz an {torwart}.',
     'Flachschuss {spieler}, {torwart} ist unten und hält.',
-    '{torwart} lenkt den Freistoß von {spieler} über die Latte.',
+    '{torwart} lenkt den Schuss von {spieler} über die Latte.',
     'Was für ein Reflex! {torwart} vereitelt die Chance von {spieler}.',
     '{spieler} probiert es aus der Distanz – kein Problem für {torwart}.',
     'Eins gegen eins – {torwart} bleibt lange stehen und gewinnt das Duell gegen {spieler}.',
@@ -51,7 +51,7 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Gute Gelegenheit für {team}, doch {spieler} zielt zu hoch.',
     '{spieler} versucht es mit links – drüber.',
     'Volley von {spieler} – deutlich daneben.',
-    'Freistoß {spieler} – über die Mauer, aber auch über das Tor.',
+    'Aus spitzem Winkel: {spieler} trifft nur das Außennetz.',
   ],
   post: [
     'Pfosten! {spieler} hat Pech.',
@@ -209,6 +209,61 @@ export const COMMENTARY: Record<MatchEventType, string[]> = {
     'Zu unplatziert: {spieler} scheitert. {stand}.',
     'Latte! {spieler} hat Pech. {stand}.',
   ],
+}
+
+/** Abschlüsse nach Elfmeter und direktem Freistoß */
+export type SetPieceOutcome = 'goal' | 'save' | 'miss' | 'post'
+
+export const SET_PIECE_COMMENTARY: Record<SetPiece, Record<SetPieceOutcome, string[]>> = {
+  penalty: {
+    goal: [
+      'Elfmeter für {team}! {spieler} tritt an – und verwandelt sicher. {stand}.',
+      'Strafstoß! {spieler} schickt den Torwart in die falsche Ecke – {stand}.',
+      'Foul im Strafraum, der Schiedsrichter zeigt auf den Punkt. {spieler} bleibt eiskalt: {stand}.',
+      'Elfmeter! {spieler} hämmert den Ball unter die Latte – {stand}.',
+      '{spieler} verwandelt den Strafstoß flach ins Eck. {stand}.',
+    ],
+    save: [
+      'Elfmeter für {team} – doch {torwart} pariert den Schuss von {spieler}!',
+      'Strafstoß {spieler} … gehalten! {torwart} ahnt die Ecke.',
+      'Der Schiedsrichter zeigt auf den Punkt. {spieler} scheitert an {torwart}!',
+      '{torwart} wird zum Helden: Elfmeter von {spieler} gehalten!',
+    ],
+    miss: [
+      'Elfmeter für {team}! {spieler} schießt … weit drüber!',
+      'Strafstoß verschossen! {spieler} setzt den Ball neben das Tor.',
+      '{spieler} rutscht beim Elfmeter weg – der Ball fliegt vorbei.',
+    ],
+    post: [
+      'Elfmeter {spieler} – an den Pfosten! Was für ein Pech für {team}.',
+      'Strafstoß {spieler} klatscht an die Latte!',
+    ],
+  },
+  freekick: {
+    goal: [
+      'Freistoß {spieler} – über die Mauer, unhaltbar ins Kreuzeck! {stand}.',
+      'Was für ein Freistoß! {spieler} zirkelt den Ball ins Tor – {stand}.',
+      'Direkter Freistoß, {spieler} schießt flach unter der Mauer durch – {stand}!',
+      '{spieler} legt sich den Ball zurecht … und trifft! Freistoßtor zum {stand}.',
+      'Standard sitzt: {spieler} verwandelt den Freistoß, {stand}.',
+    ],
+    save: [
+      'Freistoß {spieler} – {torwart} fliegt und lenkt ihn über die Latte.',
+      '{torwart} pariert den direkten Freistoß von {spieler}.',
+      'Gefährlicher Freistoß von {spieler}, doch {torwart} ist zur Stelle.',
+      'Freistoß aus 20 Metern: {spieler} prüft {torwart}, der sicher hält.',
+    ],
+    miss: [
+      'Freistoß {spieler} – in die Mauer.',
+      '{spieler} probiert es direkt, doch der Freistoß geht knapp vorbei.',
+      'Freistoß {spieler} – über die Mauer, aber auch über das Tor.',
+      'Der Freistoß von {spieler} bleibt in der Mauer hängen.',
+    ],
+    post: [
+      'Freistoß {spieler} – an die Latte!',
+      'Der Freistoß von {spieler} klatscht an den Pfosten!',
+    ],
+  },
 }
 
 /** Anhang bei Toren mit Vorlage */

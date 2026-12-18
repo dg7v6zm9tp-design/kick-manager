@@ -6,7 +6,7 @@ import { MatchLine } from '../components/MatchLine'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
-import { computeTable, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
+import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, teamById, userLeague } from '../engine/season'
 import { potmLine } from '../engine/stats'
 import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
@@ -178,6 +178,7 @@ export function Dashboard() {
         : game.season.played > 0
           ? `Gegner steht auf Platz ${oppPlace}`
           : 'Erster Spieltag der Saison'
+    const oppStyle = expectedStyle(game, opp.id, m.homeId === opp.id && !neutral)
     return (
       <section className={`overflow-hidden rounded-2xl ${f.kind === 'pokal' ? 'bg-[#5a4a12]' : 'bg-grass-dark'}`}>
         <div className="bg-[repeating-linear-gradient(90deg,rgba(255,255,255,.05)_0_40px,transparent_40px_80px)] p-4">
@@ -195,7 +196,9 @@ export function Dashboard() {
               <span className="font-display text-xl font-bold leading-tight">{away.name}</span>
             </div>
           </div>
-          <div className="mt-3 text-center text-sm text-white/80">{info}</div>
+          <div className="mt-3 text-center text-sm text-white/80">
+            {info} · spielt vermutlich {oppStyle}
+          </div>
           <button onClick={() => go('taktik')} className="mx-auto mt-1 block min-h-9 px-2 text-xs font-semibold text-white/75 underline-offset-4 hover:underline">
             Training: {TRAINING[game.training].label} · ändern
           </button>

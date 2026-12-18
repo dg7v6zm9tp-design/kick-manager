@@ -32,9 +32,10 @@ describe('Trainingsschwerpunkte', () => {
       expect(d.pros.length).toBeGreaterThan(0)
       expect(d.cons.length).toBeGreaterThan(0)
     }
-    expect(trainingMods('ausgewogen')).toEqual({ injury: 1, drain: 1, cohesion: 1 })
+    expect(trainingMods('ausgewogen')).toEqual({ injury: 1, drain: 1, cohesion: 1, setPieces: 1 })
     expect(trainingMods('kondition').injury).toBeLessThan(1)
     expect(trainingMods('taktik').cohesion).toBeGreaterThan(1)
+    expect(trainingMods('taktik').setPieces).toBeGreaterThan(1)
     expect(trainingMods('spielvorbereitung').injury).toBeGreaterThan(1)
   })
 

@@ -66,13 +66,15 @@ export function matchGrades(state: MatchState): Record<string, number> {
           const [a, b] = window[id] ?? [0, state.minute]
           if (e.side !== which && e.minute > a && e.minute <= b) concededOnPitch++
         } else if (e.side === which && e.playerId === id) {
-          if (e.type === 'save' || e.type === 'post') g -= 0.1
+          // verschossener Elfmeter wiegt schwer
+          if (e.setPiece === 'penalty' && (e.type === 'save' || e.type === 'post' || e.type === 'miss')) g += 0.5
+          else if (e.type === 'save' || e.type === 'post') g -= 0.1
           else if (e.type === 'miss') g += 0.05
           else if (e.type === 'yellow') g += 0.25
           else if (e.type === 'secondYellow' || e.type === 'red') g += 1.5
         } else if (e.side !== which && e.type === 'save' && e.assistId === id) {
-          // Parade des eigenen Torwarts
-          g -= 0.2
+          // Parade des eigenen Torwarts, gehaltener Elfmeter zählt viel
+          g -= e.setPiece === 'penalty' ? 0.8 : 0.2
         }
       }
       g += CONCEDED[p.position] * concededOnPitch

@@ -101,6 +101,20 @@ describe('matchGrades', () => {
   })
 })
 
+describe('Elfmeter in der Note', () => {
+  it('ein verschossener Elfmeter verschlechtert, ein gehaltener verbessert die Note', () => {
+    const st = runToEnd(createMatch(makeSide('h', makeSquad('h', 65)), makeSide('a', makeSquad('a', 65)), 5))
+    const shooter = st.home.onPitch.find((o) => o.pos === 'ST')!.playerId
+    const keeper = st.away.onPitch.find((o) => o.pos === 'TW')!.playerId
+    const before = matchGrades(st)
+    const after = structuredClone(st)
+    after.events.splice(1, 0, { minute: 30, type: 'save', side: 'home', playerId: shooter, assistId: keeper, score: [0, 0], setPiece: 'penalty' })
+    const graded = matchGrades(after)
+    expect(graded[shooter]).toBeGreaterThan(before[shooter])
+    expect(graded[keeper]).toBeLessThan(before[keeper])
+  })
+})
+
 describe('Noten im Saisonverlauf', () => {
   it('speichert Noten im eigenen Spiel, in der Saisonstatistik und beim Spieler des Spieltags', () => {
     let g = makeCareer(6)
