@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Pitch } from '../components/Pitch'
 import { FitnessBar, FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
 import { Button, Card, Segmented, Title } from '../components/ui'
-import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import { FormationEditor } from '../components/FormationEditor'
+import { formationChoices, formationSlots } from '../engine/formations'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { bestFor, captainBonus, INSTRUCTIONS, INSTRUCTION_LIST, instructionOf, resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
 import { chooseBench, effectiveStrength, isAvailable, lineupIssues, positionFit } from '../engine/lineup'
@@ -21,9 +22,10 @@ export function Tactics() {
   const game = useGame((s) => s.game)!
   const { setFormation, setStyle, setPressing, bestEleven, putOnSlot, swap } = useGame()
   const [selected, setSelected] = useState<number | null>(null)
+  const [editor, setEditor] = useState(false)
   const team = teamById(game, game.userTeamId)
   const squad = squadOf(game, team.id)
-  const slots = FORMATIONS[team.tactics.formation]
+  const slots = formationSlots(team.tactics.formation)
   const issues = lineupIssues(team.lineup, team.tactics.formation, game.players)
   const issueAt = new Map(issues.map((i) => [i.slot, i]))
   const profile = profileOf({ teamId: team.id, tactics: team.tactics, lineup: team.lineup, bench: chooseBench(squad, team.lineup), players: squad.filter(isAvailable) })
@@ -66,18 +68,25 @@ export function Tactics() {
           <div>
             <div className="mb-1 text-xs text-mut">Formation</div>
             <div className="flex flex-wrap gap-1">
-              {FORMATION_LIST.map((f) => (
+              {formationChoices(game, team.tactics.formation).map((f) => (
                 <button
-                  key={f}
-                  aria-pressed={team.tactics.formation === f}
-                  onClick={() => { setFormation(f); setSelected(null) }}
-                  className={`min-h-10 rounded-lg px-3 text-sm font-semibold num ${team.tactics.formation === f ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+                  key={f.value}
+                  aria-pressed={team.tactics.formation === f.value}
+                  onClick={() => { setFormation(f.value); setSelected(null) }}
+                  className={`min-h-10 max-w-[12rem] truncate rounded-lg px-3 text-sm font-semibold ${f.custom ? '' : 'num'} ${team.tactics.formation === f.value ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
                 >
-                  {f}
+                  {f.label}
                 </button>
               ))}
+              <button
+                onClick={() => setEditor(true)}
+                className="min-h-10 rounded-lg border border-dashed border-line px-3 text-sm font-semibold text-mut hover:text-ink"
+              >
+                + Eigene Formation
+              </button>
             </div>
           </div>
+          {editor && <FormationEditor current={team.tactics.formation} onClose={() => { setEditor(false); setSelected(null) }} />}
           <Segmented label="Spielstil" value={team.tactics.style} options={STYLES} onChange={setStyle} />
           <Segmented label="Pressing" value={team.tactics.pressing} options={PRESSINGS} onChange={setPressing} />
           <div className="grid grid-cols-3 gap-3">

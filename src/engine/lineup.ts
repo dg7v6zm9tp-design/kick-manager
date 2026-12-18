@@ -1,5 +1,6 @@
 // Positionen, effektive Stärke und automatische Aufstellung.
-import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import { FORMATION_LIST } from '../data/formations'
+import { formationSlots } from './formations'
 import type { Formation, Player, Position, PositionGroup } from '../types'
 
 export function positionGroup(pos: Position): PositionGroup {
@@ -71,7 +72,7 @@ export function isAvailable(player: Player): boolean {
  * (Spieler, Slot), danach Tausch-Verbesserungen.
  */
 export function autoLineup(players: Player[], formation: Formation): (string | null)[] {
-  const slots = FORMATIONS[formation]
+  const slots = formationSlots(formation)
   const pool = players.filter(isAvailable)
   const lineup: (Player | null)[] = slots.map(() => null)
   const used = new Set<string>()
@@ -122,7 +123,7 @@ export function autoLineup(players: Player[], formation: Formation): (string | n
 
 /** Summe der effektiven Stärken einer Aufstellung */
 export function lineupRating(lineup: (string | null)[], formation: Formation, players: Record<string, Player>): number {
-  const slots = FORMATIONS[formation]
+  const slots = formationSlots(formation)
   let sum = 0
   lineup.forEach((id, i) => {
     const p = id ? players[id] : undefined
@@ -155,7 +156,7 @@ export function repairLineup(
   formation: Formation,
   squad: Player[],
 ): (string | null)[] {
-  const slots = FORMATIONS[formation]
+  const slots = formationSlots(formation)
   const valid = new Map(squad.filter(isAvailable).map((p) => [p.id, p]))
   const out: (string | null)[] = slots.map((_, i) => {
     const id = lineup[i] ?? null
@@ -195,8 +196,8 @@ export function remapLineup(
   to: Formation,
   squad: Player[],
 ): (string | null)[] {
-  const fromSlots = FORMATIONS[from]
-  const toSlots = FORMATIONS[to]
+  const fromSlots = formationSlots(from)
+  const toSlots = formationSlots(to)
   const pool = lineup
     .map((id, i) => ({ id, pos: fromSlots[i]?.pos }))
     .filter((x): x is { id: string; pos: Position } => !!x.id && !!x.pos)
@@ -276,7 +277,7 @@ export interface LineupIssue {
 
 /** Probleme einer Aufstellung: leere Slots, falsche Positionen, Verletzte/Gesperrte */
 export function lineupIssues(lineup: (string | null)[], formation: Formation, players: Record<string, Player>): LineupIssue[] {
-  const slots = FORMATIONS[formation]
+  const slots = formationSlots(formation)
   const issues: LineupIssue[] = []
   slots.forEach((s, i) => {
     const id = lineup[i]

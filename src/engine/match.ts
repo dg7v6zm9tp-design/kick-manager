@@ -2,8 +2,8 @@
 // Der Zustand ist reines JSON und lässt sich pausieren, ändern (Wechsel,
 // Taktik) und fortsetzen – dieselbe Engine treibt den Live-Ticker an.
 import { FORMATIONS } from '../data/formations'
+import { formationMod, formationSlots } from './formations'
 import type {
-  Formation,
   MatchEvent,
   MatchEventType,
   MatchResult,
@@ -195,14 +195,6 @@ const WEIGHTS: Record<Position, { att: number; mid: number; def: number; gk: num
 }
 const NORM = { att: 4, mid: 4, def: 4, gk: 1 }
 
-const FORMATION_MOD: Record<Formation, { att: number; mid: number; def: number }> = {
-  '4-4-2': { att: 1, mid: 1, def: 1 },
-  '4-3-3': { att: 1.05, mid: 0.99, def: 0.97 },
-  '3-5-2': { att: 1.01, mid: 1.05, def: 0.96 },
-  '4-2-3-1': { att: 1.02, mid: 1.03, def: 0.99 },
-  '5-3-2': { att: 0.94, mid: 0.98, def: 1.07 },
-}
-
 const STYLE_MOD = {
   defensiv: { att: 0.9, mid: 1, def: 1.08 },
   ausgewogen: { att: 1, mid: 1, def: 1 },
@@ -272,7 +264,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
   }
   // Ohne Torwart steht notdürftig ein Feldspieler im Tor
   if (r.gk === 0) r.gk = 20
-  const f = FORMATION_MOD[side.tactics.formation]
+  const f = formationMod(side.tactics.formation)
   const s = STYLE_MOD[side.tactics.style]
   const pr = PRESSING_MOD[side.tactics.pressing]
   const home = which === 'home' && !state.neutral ? TUNING.homeAdvantage : 1
@@ -289,7 +281,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
 }
 
 function createSide(side: MatchSide, rng: Rng, autoSubs: boolean): SideState {
-  const slots = FORMATIONS[side.tactics.formation]
+  const slots = formationSlots(side.tactics.formation)
   const ids = new Set(side.players.map((p) => p.id))
   let lineup = side.lineup.slice(0, slots.length)
   if (lineup.filter((id) => id && ids.has(id)).length < 11) {
@@ -430,7 +422,7 @@ export function changeTactics(state: MatchState, which: Side, tactics: Tactics):
   const formationChanged = tactics.formation !== side.tactics.formation
   side.tactics = { ...tactics }
   if (!formationChanged) return
-  const slots = FORMATIONS[tactics.formation]
+  const slots = formationSlots(tactics.formation)
   const players = side.onPitch.map((o) => state.roster[o.playerId])
   const free = new Set(slots.map((_, i) => i))
   const assigned: OnPitch[] = []

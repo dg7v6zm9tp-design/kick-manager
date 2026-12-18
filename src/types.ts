@@ -2,7 +2,10 @@
 
 export type Position = 'TW' | 'IV' | 'AV' | 'ZM' | 'OM' | 'FL' | 'ST'
 export type PositionGroup = 'Tor' | 'Abwehr' | 'Mittelfeld' | 'Sturm'
-export type Formation = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2'
+export type StandardFormation = '4-4-2' | '4-3-3' | '3-5-2' | '4-2-3-1' | '5-3-2'
+/** Eigene Formation: die zehn Feldspieler-Positionen stecken im Code (src/engine/formations.ts) */
+export type CustomFormation = `eigen:${string}`
+export type Formation = StandardFormation | CustomFormation
 export type PlayStyle = 'defensiv' | 'ausgewogen' | 'offensiv'
 export type Pressing = 'niedrig' | 'mittel' | 'hoch'
 /** Spielanweisung: wie die Mannschaft angreift */
@@ -759,6 +762,13 @@ export interface GameState {
   fans?: FanState
   /** Saisonvorschau der eigenen Liga, zum Saisonstart erstellt */
   preview?: SeasonPreview
+  /** gespeicherte eigene Formationen */
+  formations?: SavedFormation[]
+}
+
+export interface SavedFormation {
+  name: string
+  code: CustomFormation
 }
 
 /** Prognose der Experten zum Saisonstart */

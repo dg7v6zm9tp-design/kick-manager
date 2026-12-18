@@ -2,6 +2,7 @@
 // angreift; ob sie hilft, hängt vom Gegner ab (Spielstil, Pressing,
 // Formation) und vom eigenen Kader. Rollen bestimmen Kapitän, Elfmeter- und
 // Freistoßschützen; ohne Vorgabe wählt die Mannschaft selbst.
+import { fiveAtBack } from './formations'
 import type { Instruction, Player, PlayStyle, Position, Roles, RoleKey, Tactics } from '../types'
 import type { Rng } from './rng'
 
@@ -95,7 +96,7 @@ export function instructionEffect(ctx: InstructionContext): InstructionEffect {
     }
     case 'fluegel': {
       let chance = 0.9 + 0.045 * ctx.wings
-      if (opp.formation === '5-3-2') chance -= 0.08
+      if (fiveAtBack(opp.formation)) chance -= 0.08
       return { mid: 1, chance, goal: 0.97, oppChance: 1 }
     }
     case 'lang': {

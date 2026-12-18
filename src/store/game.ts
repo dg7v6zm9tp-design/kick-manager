@@ -5,6 +5,7 @@ import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { holdFanDay } from '../engine/fans'
 import { downgradeFacility, upgradeFacility } from '../engine/facilities'
+import { deleteFormation, saveFormation } from '../engine/formations'
 import { createCupMatch, nextFixture } from '../engine/cup'
 import { createEuroMatch, EURO_DATES } from '../engine/euro'
 import { acceptJob } from '../engine/jobs'
@@ -29,7 +30,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -121,6 +122,9 @@ export interface GameStore {
   update: (fn: (g: GameState) => GameState) => void
   // Aufstellung und Taktik
   setFormation: (f: Formation) => void
+  /** eigene Formation speichern, auf Wunsch gleich aufstellen */
+  saveFormation: (name: string, code: CustomFormation, apply: boolean) => TransferFeedback
+  deleteFormation: (code: CustomFormation) => void
   setStyle: (s: PlayStyle) => void
   setPressing: (p: Pressing) => void
   setInstruction: (i: Instruction) => void
@@ -261,6 +265,12 @@ export const useGame = create<GameStore>((set, get) => ({
         lineup: remapLineup(t.lineup, t.tactics.formation, formation, squadOf(g, t.id)),
       })),
     ),
+  saveFormation: (name, code, apply) => {
+    const res = applyTransfer(set, get, (g) => saveFormation(g, name, code))
+    if (apply && res.outcome === 'angenommen') get().setFormation(code)
+    return res
+  },
+  deleteFormation: (code) => get().update((g) => deleteFormation(g, code)),
   setStyle: (style) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, style } }))),
   setPressing: (pressing) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, pressing } }))),
   setInstruction: (instruction) => get().update((g) => withUserTeam(g, (t) => ({ ...t, tactics: { ...t.tactics, instruction } }))),

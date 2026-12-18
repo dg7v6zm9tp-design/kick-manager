@@ -245,7 +245,17 @@ Transfers, Live-Ticker.
   Training (Fleißig ×1,5 Entwicklung) und im Ticker (eigene Sätze ohne Zufall).
 - Spielerwerte: Stärke 1–100, Alter 17–36 (U19 ab 15), Form 1–10, Potenzial,
   Marktwert in Euro, Vertragslaufzeit in Saisons
-- Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2
+- Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2, dazu eigene (src/engine/formations.ts,
+  Editor src/components/FormationEditor.tsx, Taktik → „+ Eigene Formation“). Die zehn Feldspieler
+  werden frei verschoben (Ziehen oder Pfeiltasten, Feld x 6–94, y 12–84, Torwart fest); der Code
+  "eigen:x-y.x-y…" trägt die Positionen selbst, die Engine braucht keinen weiteren Zustand.
+  Rolle aus der Lage (slotRole, passt zu allen Standardformationen): außen (x < 22 oder > 78) ab
+  Höhe 62 AV, darüber ab 50 AV, sonst FL; innen ab 62 IV, ab 50 ZM, ab 30 OM, davor ST. Gültig mit
+  3–5 Abwehrspielern, mindestens einem ZM/OM und einem ST/FL, keine zwei Spieler enger als 7
+  (Feld 68 × 100). Höhe wirkt: je Prozentpunkt höher als das 4-4-2 im Mittel (53,6) +0,5 % Angriff
+  und −0,5 % Abwehr, höchstens ±5 %; Fünferkette zählt für das Flügelspiel des Gegners. Bis zu sechs
+  gespeichert (GameState.formations, Name bis 24 Zeichen, gleicher Name oder gleiche Aufstellung
+  ersetzt), wählbar in Taktik und Live-Spiel. Die KI spielt nur Standardformationen.
 - Spielstil: defensiv / ausgewogen / offensiv; Pressing: niedrig / mittel / hoch
 - Spielanweisung (src/engine/instructions.ts): Keine Vorgabe, Konter, Flügelspiel,
   Lange Bälle, Ballbesitz. Wirkung hängt vom Gegner ab (Konter gegen offensive

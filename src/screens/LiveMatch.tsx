@@ -5,7 +5,7 @@ import { MatchGrades, sortGradeEntries, type GradeEntry } from '../components/Ma
 import { MatchStatsView } from '../components/MatchStatsView'
 import { PosBadge } from '../components/PlayerBits'
 import { Button, Segmented, Tabs } from '../components/ui'
-import { FORMATIONS, FORMATION_LIST } from '../data/formations'
+import { formationChoices, formationLabel, formationSlots } from '../engine/formations'
 import { buildTicker } from '../engine/commentary'
 import { fitnessOf } from '../engine/fitness'
 import { matchGrades, windows } from '../engine/grades'
@@ -209,7 +209,7 @@ function TopView({ st, home, away, speed }: { st: MatchState; home: Team; away: 
   }
   const dots = (side: Side, team: Team) => {
     const s = st[side]
-    const slots = FORMATIONS[s.tactics.formation]
+    const slots = formationSlots(s.tactics.formation)
     const shift = side === 'home' ? shiftHome : shiftAway
     return s.onPitch.map((o) => {
       const slot = slots[o.slot] ?? slots[0]
@@ -462,14 +462,14 @@ function PausePanel({ title }: { title: string }) {
             <div>
               <div className="mb-1 text-xs text-mut">Formation</div>
               <div className="flex flex-wrap gap-1">
-                {FORMATION_LIST.map((f) => (
+                {formationChoices(game, side.tactics.formation).map((f) => (
                   <button
-                    key={f}
-                    aria-pressed={side.tactics.formation === f}
-                    onClick={() => liveTactics({ ...side.tactics, formation: f })}
-                    className={`min-h-10 rounded-lg px-3 text-sm font-semibold num ${side.tactics.formation === f ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+                    key={f.value}
+                    aria-pressed={side.tactics.formation === f.value}
+                    onClick={() => liveTactics({ ...side.tactics, formation: f.value })}
+                    className={`min-h-10 max-w-[12rem] truncate rounded-lg px-3 text-sm font-semibold ${f.custom ? '' : 'num'} ${side.tactics.formation === f.value ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
                   >
-                    {f}
+                    {f.label}
                   </button>
                 ))}
               </div>
@@ -492,7 +492,7 @@ function PausePanel({ title }: { title: string }) {
             </label>
             <p className="rounded-xl bg-panel2 px-3 py-2 text-sm">
               <span className="text-mut">Gegner: </span>
-              {opp.tactics.formation} · {opp.tactics.style} · Pressing {opp.tactics.pressing}
+              {formationLabel(opp.tactics.formation)} · {opp.tactics.style} · Pressing {opp.tactics.pressing}
               {instructionOf(opp.tactics) !== 'normal' && ` · ${INSTRUCTIONS[instructionOf(opp.tactics)].label}`}
             </p>
             <p className="text-xs text-mut">Änderungen wirken ab der nächsten Minute bis zum Abpfiff.</p>

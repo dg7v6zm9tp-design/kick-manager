@@ -3,7 +3,7 @@
 // Pressekonferenzen und Vertragsgespräche verändern sie. Sehr unzufriedene
 // Spieler bitten um ihre Freigabe.
 import type { GameState, Player } from '../types'
-import { FORMATIONS } from '../data/formations'
+import { formationSlots } from './formations'
 import { autoLineup, isAvailable, positionGroup } from './lineup'
 import { newsItem, playerName, squadOf, teamById } from './query'
 
@@ -49,7 +49,7 @@ export function moraleLevel(m: number): { label: string; tone: MoraleTone } {
  */
 export function squadRoles(state: Pick<GameState, 'players' | 'teams'>, teamId: string): Record<string, SquadRole> {
   const team = teamById(state, teamId)
-  const formation = FORMATIONS[team.tactics.formation]
+  const formation = formationSlots(team.tactics.formation)
   const squad = squadOf(state, teamId)
   const healthy = squad.map((p) => ({ ...p, injuredMatches: 0, suspendedMatches: 0, form: 5.5, fitness: undefined, morale: undefined }))
   const starters = new Set(autoLineup(healthy, team.tactics.formation).filter((id): id is string => id !== null))

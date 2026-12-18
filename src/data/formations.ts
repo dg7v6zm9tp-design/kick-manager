@@ -1,6 +1,6 @@
 // Formationen mit 11 Slots. x: 0 (links) – 100 (rechts),
 // y: 0 (gegnerisches Tor) – 100 (eigenes Tor).
-import type { Formation, Position } from '../types'
+import type { Position, StandardFormation } from '../types'
 
 export interface Slot {
   pos: Position
@@ -8,7 +8,7 @@ export interface Slot {
   y: number
 }
 
-export const FORMATIONS: Record<Formation, Slot[]> = {
+export const FORMATIONS: Record<StandardFormation, Slot[]> = {
   '4-4-2': [
     { pos: 'TW', x: 50, y: 92 },
     { pos: 'AV', x: 14, y: 72 },
@@ -76,7 +76,7 @@ export const FORMATIONS: Record<Formation, Slot[]> = {
   ],
 }
 
-export const FORMATION_LIST = Object.keys(FORMATIONS) as Formation[]
+export const FORMATION_LIST = Object.keys(FORMATIONS) as StandardFormation[]
 
 export const POSITION_LABEL: Record<Position, string> = {
   TW: 'Torwart',
