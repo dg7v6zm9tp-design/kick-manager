@@ -6,6 +6,7 @@ import type { SideMods } from './match'
 import { playerName, squadOf } from './query'
 import type { Rng } from './rng'
 import { coTraining, staffLevel } from './staff'
+import { trainingStage } from './facilities'
 import { marketValue } from './value'
 import { youthSquad } from './youth'
 
@@ -131,6 +132,13 @@ export function formChance(focus: TrainingFocus, p: Player): number {
   return def.form + (p.age >= VETERAN_AGE ? def.veteranForm : 0)
 }
 
+/** Zusätzliche Entwicklung durch das Trainingsgelände: nur bis 21 Jahre und mit Luft nach oben */
+export function groundGrowth(chance: number, p: Player): number {
+  const gap = p.potential - p.strength
+  if (chance <= 0 || gap <= 0 || p.age > 21) return 0
+  return chance * Math.min(1, gap / FULL_GAP)
+}
+
 /**
  * Eine Trainingswoche des eigenen Vereins (vor dem Ligaspieltag): Form,
  * Heilung und Entwicklung. Gibt die Spieler zurück, die stärker geworden sind.
@@ -139,7 +147,8 @@ export function formChance(focus: TrainingFocus, p: Player): number {
 export function applyTraining(state: GameState, rng: Rng): Player[] {
   const focus = state.training
   const def = TRAINING[focus]
-  const boost = coTraining(staffLevel(state, 'co'))
+  const ground = trainingStage(state)
+  const boost = coTraining(staffLevel(state, 'co')) * ground.training
   const improved: Player[] = []
   for (const p of squadOf(state, state.userTeamId)) {
     const f = formChance(focus, p) * boost
@@ -147,7 +156,7 @@ export function applyTraining(state: GameState, rng: Rng): Player[] {
     if (def.healing > 0 && p.injuredMatches > 0 && rng.chance(def.healing)) p.injuredMatches--
   }
   for (const p of [...squadOf(state, state.userTeamId), ...youthSquad(state)]) {
-    const g = growthChance(focus, p) * boost
+    const g = growthChance(focus, p) * boost + groundGrowth(ground.growth, p)
     if (g > 0 && rng.chance(g)) {
       p.strength++
       p.marketValue = marketValue(p.strength, p.age, p.potential)

@@ -4,6 +4,7 @@ import { DEFAULT_REGION } from '../data/regions'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { holdFanDay } from '../engine/fans'
+import { downgradeFacility, upgradeFacility } from '../engine/facilities'
 import { createCupMatch, nextFixture } from '../engine/cup'
 import { createEuroMatch, EURO_DATES } from '../engine/euro'
 import { acceptJob } from '../engine/jobs'
@@ -28,7 +29,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -56,8 +57,9 @@ export type Screen =
   | 'verein'
   | 'statistik'
   | 'museum'
+  | 'gelaende'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 
@@ -159,6 +161,8 @@ export interface GameStore {
   setYouthScouting: (level: number) => TransferFeedback
   /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
   changeAcademy: (dir: 1 | -1) => TransferFeedback
+  /** Trainingsgelände oder Fanshop aus- (1) oder zurückbauen (-1) */
+  changeFacility: (kind: FacilityKind, dir: 1 | -1) => TransferFeedback
   /** Gehaltsbudget umschichten (Jahresbetrag; + = vom Konto ins Budget) */
   shiftSalaryBudget: (amount: number) => TransferFeedback
   scout: (playerId: string) => TransferFeedback
@@ -414,6 +418,7 @@ export const useGame = create<GameStore>((set, get) => ({
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
+  changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),
   shiftSalaryBudget: (amount) => applyTransfer(set, get, (g) => shiftBudget(g, amount)),
   scout: (playerId) => applyTransfer(set, get, (g) => startScouting(g, playerId)),
 }))

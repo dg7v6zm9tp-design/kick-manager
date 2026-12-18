@@ -149,7 +149,11 @@ export interface Team {
   country?: string
   /** Ausbaustufe der Jugendakademie (0–4); fehlt = Standard der Spielklasse */
   academy?: number
+  /** Ausbaustufen von Trainingsgelände und Fanshop (0–4); fehlt = Standard der Spielklasse */
+  facilities?: Partial<Record<FacilityKind, number>>
 }
+
+export type FacilityKind = 'training' | 'shop'
 
 export interface Stadium {
   name: string
@@ -320,6 +324,8 @@ export type LedgerKind =
   | 'akademie'
   | 'umbuchung'
   | 'fans'
+  | 'fanartikel'
+  | 'anlagen'
 
 export interface LedgerEntry {
   season: number

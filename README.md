@@ -12,7 +12,8 @@ jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1�
 im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,
 mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mit
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
-Talente aus der eigenen U19 hochziehen, die Jugendakademie auf bis zu 50 Plätze ausbauen,
+Talente aus der eigenen U19 hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
+Trainingsgelände, Jugendakademie (bis zu 50 Plätze) und Fanshop ausbauen,
 fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
@@ -45,7 +46,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote,
   Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
-  Stadion und Sponsor, Fans, Spielergesichter,
+  Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter,
   Statistik, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage

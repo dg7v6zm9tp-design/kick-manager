@@ -85,3 +85,11 @@ export const IconLock = ({ className }: P) => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </svg>
 )
+export const IconGrounds = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M3 21h18" />
+    <path d="M5 21V10l5-3v14" />
+    <path d="M10 21V4l9 4v13" />
+    <path d="M13 11h3M13 15h3" />
+  </svg>
+)

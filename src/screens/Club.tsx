@@ -40,7 +40,7 @@ export function Club() {
   )
 }
 
-function StadiumCard({ game }: { game: GameState }) {
+export function StadiumCard({ game }: { game: GameState }) {
   const build = useGame((s) => s.buildStadium)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   const team = teamById(game, game.userTeamId)
@@ -123,7 +123,7 @@ function StadiumCard({ game }: { game: GameState }) {
   )
 }
 
-function TicketCard({ game }: { game: GameState }) {
+export function TicketCard({ game }: { game: GameState }) {
   const setTicket = useGame((s) => s.setTicketLevel)
   const level = userLeague(game).level
   return (
@@ -187,7 +187,7 @@ function DealFacts({ deal, rounds }: { deal: SponsorDeal; rounds: number }) {
   )
 }
 
-function SponsorCard({ game }: { game: GameState }) {
+export function SponsorCard({ game }: { game: GameState }) {
   const pick = useGame((s) => s.pickSponsor)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   const rounds = userLeague(game).matchdays.length
@@ -231,7 +231,7 @@ function SponsorCard({ game }: { game: GameState }) {
 }
 
 /** Trainerstab: je Rolle Stufe 0–3 mit Gehalt und Wirkung */
-function StaffCard({ game }: { game: GameState }) {
+export function StaffCard({ game }: { game: GameState }) {
   const total = staffPayroll(game)
   return (
     <Card className="grid gap-3">

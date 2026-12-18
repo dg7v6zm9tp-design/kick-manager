@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { userLeague } from '../engine/query'
 import { useGame, type Screen } from '../store/game'
 import { Crest } from './Crest'
-import { IconBoard, IconHome, IconMenu, IconShirt, IconSwap, IconTable } from './Icons'
+import { IconBoard, IconGrounds, IconHome, IconMenu, IconShirt, IconSwap, IconTable } from './Icons'
 
 const NAV: { id: Screen; label: string; Icon: (p: { className?: string }) => ReactNode }[] = [
   { id: 'uebersicht', label: 'Übersicht', Icon: IconHome },
@@ -10,6 +10,7 @@ const NAV: { id: Screen; label: string; Icon: (p: { className?: string }) => Rea
   { id: 'taktik', label: 'Taktik', Icon: IconBoard },
   { id: 'liga', label: 'Liga', Icon: IconTable },
   { id: 'markt', label: 'Markt', Icon: IconSwap },
+  { id: 'gelaende', label: 'Verein', Icon: IconGrounds },
 ]
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -47,9 +48,14 @@ export function Layout({ children }: { children: ReactNode }) {
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         aria-label="Hauptnavigation"
       >
-        <div className="mx-auto grid max-w-5xl grid-cols-5">
+        <div className="mx-auto grid max-w-5xl grid-cols-6">
           {NAV.map(({ id, label, Icon }) => {
-            const active = screen === id || (id === 'markt' && (screen === 'finanzen' || screen === 'verein')) || (id === 'kader' && screen === 'jugend') || (id === 'liga' && (screen === 'statistik' || screen === 'museum'))
+            const active =
+              screen === id ||
+              (id === 'markt' && screen === 'finanzen') ||
+              (id === 'gelaende' && (screen === 'verein' || screen === 'museum')) ||
+              (id === 'kader' && screen === 'jugend') ||
+              (id === 'liga' && screen === 'statistik')
             return (
               <button
                 key={id}

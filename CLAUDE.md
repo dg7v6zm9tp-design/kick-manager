@@ -85,6 +85,20 @@ Transfers, Live-Ticker.
   gehört zum Verein. Beim Start rund 90 % der Plätze belegt; jährlich kommt etwa ein
   Viertel der Plätze neu (nach einem Ausbau mindestens die Hälfte der freien), nie mehr
   als frei ist. Ein Ausbau besetzt sofort 40 % der neuen Plätze.
+- Vereinsgelände (Reiter „Verein“, src/screens/Grounds.tsx, Zeichnung src/components/GroundsMap.tsx):
+  Stadion, Trainingsgelände, Jugendakademie, Fanshop, Geschäftsstelle (Sponsor, Trainerstab)
+  und Museum zum Antippen; die Zeichnung wächst mit Plätzen und Ausbaustufen.
+- Anlagen (src/engine/facilities.ts), je fünf Stufen, sofort fertig, Rückbau kostenlos, die
+  Stufe gehört zum Verein (Team.facilities). Trainingsgelände: Ascheplatz, Rasenplatz mit
+  Flutlicht, Trainingszentrum, Profi-Trainingszentrum, Hightech-Campus; Trainingswirkung
+  +0/15/30/45/60 %, Verletzungsrisiko −0/6/12/18/24 %, Spieler bis 21 mit Luft nach oben je
+  Ligaspieltag 0/0,4/0,8/1,2/1,6 % Chance auf +1 Stärke; Ausbau 4/8/15/25 %, Unterhalt
+  0,4/0,8/1,5/2,5 % des Gehaltsbudgets. Fanshop: Verkaufsstand, Fanshop, Fanshop mit
+  Onlineshop, Fanwelt, Megastore; Umsatz je Saison 0,5/3/6/9,5/13 % des Gehaltsbudgets,
+  verteilt auf die Heimspiele der Liga, mal Fanstimmung (1 + (Stimmung − 60)/100, 0,5–1,4;
+  Protest ×0,85); Ausbau 4/8/14/22 %, Unterhalt 0,5/1/1,5/2 %. Mitgebrachte Stufen:
+  Trainingsgelände 1./2. Liga 3, 3. Liga 2, Regionalliga/Oberliga 1, sonst 0; Fanshop 1./2. Liga
+  2, 3. Liga/Regionalliga 1, sonst 0. Unterhalt zum Saisonstart.
 - Gehaltsbudget umschichten (src/engine/budget.ts): Gehaltsrahmen = Gehaltsbudget +
   Umschichtung der Saison. Konto → Budget (höchstens +50 %): Anteil je Spieltag mal
   restliche Spieltage geht sofort vom Konto, je Ligaspieltag fließt der Anteil zurück.

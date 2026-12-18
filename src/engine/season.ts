@@ -28,6 +28,7 @@ import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
+import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
 // ---------------------------------------------------------------- Abfragen
@@ -166,7 +167,7 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
     // Trainerstab: Co-Trainer, Torwarttrainer, Physiotherapeut
     mods.cohesion = (mods.cohesion ?? 1) * coCohesion(staffLevel(state, 'co'))
     mods.keeper = (mods.keeper ?? 1) * keeperBoost(staffLevel(state, 'torwart'))
-    mods.injury = (mods.injury ?? 1) * physioInjury(staffLevel(state, 'physio'))
+    mods.injury = (mods.injury ?? 1) * physioInjury(staffLevel(state, 'physio')) * trainingStage(state).injury
     // Volles Haus trägt die Mannschaft
     if (isHome && fullHouse(state, teamId, opponentId)) mods.cohesion = (mods.cohesion ?? 1) * FULL_HOUSE_BONUS
     return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods, ...(team.roles ? { roles: team.roles } : {}) }
@@ -283,6 +284,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     const grades = matchGrades(ms)
     applyMatchFitness(state, ms)
     applyMatchFinances(state, home.id, away.id, res.homeGoals, res.awayGoals, res.attendance)
+    if (home.id === state.userTeamId) bookShopSales(state, away.shortName)
     m.result = {
       homeGoals: res.homeGoals,
       awayGoals: res.awayGoals,

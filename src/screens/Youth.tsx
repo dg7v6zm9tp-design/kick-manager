@@ -137,7 +137,7 @@ export function Youth() {
 
       {tab === 'akademie' && (
         <>
-          <Academy game={game} />
+          <AcademyCard game={game} />
           <YouthScouting game={game} />
         </>
       )}
@@ -179,7 +179,7 @@ function YouthActions({ game, player }: { game: GameState; player: Player }) {
 }
 
 /** Ausbaustufe der Jugendakademie */
-function Academy({ game }: { game: GameState }) {
+export function AcademyCard({ game }: { game: GameState }) {
   const change = useGame((s) => s.changeAcademy)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   const club = teamById(game, game.userTeamId)

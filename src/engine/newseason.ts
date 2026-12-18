@@ -18,6 +18,7 @@ import { updateLegends } from './museum'
 import { FAVORITE_FREE, fanFavorite, fansAfterSeason, shiftFans } from './fans'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
+import { payFacilityUpkeep } from './facilities'
 import { aiMarket, trimTicker } from './market'
 import { settleMorale } from './morale'
 import { objectiveFor } from './season'
@@ -349,6 +350,7 @@ export function startNewSeason(prev: GameState): GameState {
   const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
+  const facilityNews = payFacilityUpkeep(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
   openSponsorTalks(state, rng)
   state.potm = []
@@ -377,6 +379,7 @@ export function startNewSeason(prev: GameState): GameState {
   for (const text of youthNews) push(text, 'info')
   if (scoutNews) push(scoutNews, 'vorstand')
   if (academyNews) push(academyNews, 'vorstand')
+  if (facilityNews) push(facilityNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
 
