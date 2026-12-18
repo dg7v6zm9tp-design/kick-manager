@@ -125,6 +125,8 @@ export interface Team {
   half?: 'Nord' | 'Süd'
   /** Jugendmannschaft (U19) eines Vereins */
   youthOf?: string
+  /** Europäischer Verein (nur Europapokal): Länderkürzel */
+  country?: string
 }
 
 export interface Stadium {
@@ -292,6 +294,7 @@ export type LedgerKind =
   | 'stadion'
   | 'strafe'
   | 'personal'
+  | 'europa'
 
 export interface LedgerEntry {
   season: number
@@ -354,6 +357,8 @@ export interface SeasonSummary {
   move?: 'auf' | 'ab' | null
   /** erreichte Pokalrunde */
   cup?: string
+  /** Abschneiden im Europapokal, z. B. "Meisterpokal: Viertelfinale" */
+  euro?: string
   /** Trainer wurde entlassen bzw. Vertrag endete */
   dismissed?: boolean
   /** Entlassung während der Saison nach so vielen Spieltagen */
@@ -433,6 +438,10 @@ export interface ManagerStats {
   giantKills: number
   promotedYouth: number
   cupWins: number
+  /** Europapokalspiele und -titel (ganze Karriere) */
+  euroMatches: number
+  euroTitles: number
+  meisterTitles: number
 }
 
 /** Ewige Tabelle: [Name, Saisons, Siege, Unentschieden, Niederlagen, Tore, Gegentore, Meisterschaften] */
@@ -468,6 +477,34 @@ export interface Cup {
   name: string
   rounds: CupRound[]
   /** Index der nächsten Runde (= rounds.length, wenn der Pokal entschieden ist) */
+  current: number
+  winnerId?: string
+}
+
+export type EuroKind = 'meister' | 'europa' | 'konferenz'
+
+/** K.-o.-Duell im Europapokal: Hin- und Rückspiel, das Finale als einzelnes Spiel */
+export interface EuroTie {
+  id: string
+  /** in der Ligaphase besser platziert: Rückspiel zu Hause */
+  seedId: string
+  otherId: string
+  legs: CupTie[]
+  winnerId?: string
+}
+
+/** Europapokal-Wettbewerb einer Saison (36 Vereine, Ligaphase mit 8 Spielen, dann K.-o.) */
+export interface EuroComp {
+  kind: EuroKind
+  name: string
+  teamIds: string[]
+  /** Ligaphase: 8 Spieltage mit je 18 Spielen */
+  league: CupTie[][]
+  /** K.-o.-Runden: Play-offs, Achtelfinale, Viertelfinale, Halbfinale, Finale (leer, solange nicht ausgelost) */
+  ko: EuroTie[][]
+  /** Termine (gespielte Liga-Spieltage der eigenen Liga) der 17 Spieltage */
+  at: number[]
+  /** nächster Termin (= at.length, wenn entschieden) */
   current: number
   winnerId?: string
 }
@@ -656,4 +693,8 @@ export interface GameState {
   transferLog: TransferRecord[]
   /** Gerüchte vor den Transferfenstern */
   rumors: TransferRumor[]
+  /** Europapokal-Wettbewerbe der Saison */
+  euro: EuroComp[]
+  /** Titelträger der Vorsaison (Startplätze für die nächste) */
+  euroWinners: Partial<Record<EuroKind, string>>
 }

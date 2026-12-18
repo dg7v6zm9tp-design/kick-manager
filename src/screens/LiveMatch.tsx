@@ -135,7 +135,7 @@ function Scoreboard({ st, home, away, title }: { st: MatchState; home: Team; awa
   }, [total])
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-night/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <header className="sticky top-0 z-20 overflow-x-clip border-b border-line bg-night/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       {title && <div className="truncate px-4 pt-2 text-center text-xs font-semibold text-mut">{title}</div>}
       <div className="relative mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-3">
         <div className="flex min-w-0 items-center justify-end gap-2">
@@ -149,6 +149,11 @@ function Scoreboard({ st, home, away, title }: { st: MatchState; home: Team; awa
           {st.shootout && (
             <div className="mt-1 text-sm font-semibold num" aria-live="polite">
               Elfmeter {st.shootout.score[0]}:{st.shootout.score[1]}
+            </div>
+          )}
+          {st.aggregate && (
+            <div className="mt-1 text-xs font-semibold text-mut num">
+              Gesamt {st.score[0] + st.aggregate[0]}:{st.score[1] + st.aggregate[1]}
             </div>
           )}
           <div className="mt-1 text-sm font-semibold text-club num">

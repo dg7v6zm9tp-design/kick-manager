@@ -6,6 +6,7 @@ import { Card, Empty, Tabs } from '../components/ui'
 import { leagueTable, playerName, topScorers, userLeague, winterBreak } from '../engine/season'
 import { senior } from '../engine/world'
 import { CupView } from './CupView'
+import { EuroView } from './EuroView'
 import { useGame, type LigaTab } from '../store/game'
 import type { GameState, League as LeagueT, Match } from '../types'
 
@@ -26,14 +27,16 @@ export function League() {
         { id: 'spielplan', label: 'Spielplan' },
         { id: 'torschuetzen', label: 'Tore' },
         { id: 'pokal', label: 'Pokal' },
+        { id: 'europa', label: 'Europa' },
       ]}
+      fit
     />
   )
-  if (tab === 'pokal') {
+  if (tab === 'pokal' || tab === 'europa') {
     return (
       <div className="grid gap-4">
         {tabs}
-        <CupView game={game} />
+        {tab === 'pokal' ? <CupView game={game} /> : <EuroView game={game} />}
       </div>
     )
   }

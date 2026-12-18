@@ -144,6 +144,8 @@ export interface MatchState {
   knockout: boolean
   extraTime: boolean
   neutral?: boolean
+  /** Rückspiel: Tore aus dem Hinspiel aus Sicht dieser Partie [Heim, Gast] */
+  aggregate?: [number, number]
   /** laufendes bzw. beendetes Elfmeterschießen */
   shootout?: Shootout
 }
@@ -302,6 +304,8 @@ export interface CreateMatchOptions {
   knockout?: boolean
   /** neutraler Ort: kein Heimvorteil */
   neutral?: boolean
+  /** Rückspiel eines K.-o.-Duells: Tore aus dem Hinspiel aus Sicht dieser Partie [Heim, Gast] */
+  aggregate?: [number, number]
 }
 
 /** Bereitet ein Spiel vor (Anpfiff noch nicht erfolgt). */
@@ -327,6 +331,7 @@ export function createMatch(home: MatchSide, away: MatchSide, seed: number, opts
     knockout: opts.knockout ?? false,
     extraTime: false,
     ...(opts.neutral ? { neutral: true } : {}),
+    ...(opts.aggregate ? { aggregate: [...opts.aggregate] as [number, number] } : {}),
   }
   state.events.push({ minute: 0, type: 'kickoff', side: null, score: [0, 0] })
   state.rngState = rng.getState()
@@ -698,7 +703,8 @@ export function advance(state: MatchState): MatchState {
   simulateMinute(state, rng)
   if (state.minute === 45) pushEvent(state, { minute: 45, type: 'halftime', side: null })
   if (state.minute >= endMinute(state)) {
-    const level = state.score[0] === state.score[1]
+    const [h, a] = totalScore(state)
+    const level = h === a
     if (!state.knockout || !level) finish(state)
     else if (!state.extraTime) {
       state.extraTime = true
@@ -707,6 +713,12 @@ export function advance(state: MatchState): MatchState {
   }
   state.rngState = rng.getState()
   return state
+}
+
+/** Spielstand einschließlich Hinspiel (ohne Hinspiel = aktueller Spielstand) */
+export function totalScore(state: Pick<MatchState, 'score' | 'aggregate'>): [number, number] {
+  const agg = state.aggregate ?? [0, 0]
+  return [state.score[0] + agg[0], state.score[1] + agg[1]]
 }
 
 /** Unveränderliche Variante für die UI: liefert einen neuen Zustand. */
@@ -735,13 +747,14 @@ export function matchStats(state: MatchState): MatchStats {
 export type FullResult = MatchResult & { events: MatchEvent[]; stats: MatchStats; attendance: number; played: [string[], string[]] }
 
 export function toResult(state: MatchState, attendance = 0): FullResult {
+  const [h, a] = totalScore(state)
   const winner = state.shootout
     ? state.shootout.score[0] > state.shootout.score[1]
       ? state.home.teamId
       : state.away.teamId
-    : state.score[0] === state.score[1]
+    : h === a
       ? undefined
-      : state.score[0] > state.score[1]
+      : h > a
         ? state.home.teamId
         : state.away.teamId
   return {

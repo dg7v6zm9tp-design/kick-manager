@@ -1,5 +1,5 @@
 // Tabellen aller Ligen.
-import type { GameState, League, Objective, TableRow } from '../types'
+import type { GameState, League, Match, Objective, TableRow } from '../types'
 import { leagueOf, userLeague } from './query'
 
 /** Saisonziel in der untersten Klasse (dort gibt es keinen Abstieg) */
@@ -26,7 +26,11 @@ export function compareRows(a: TableRow, b: TableRow, nameOf: (id: string) => st
 }
 
 /** Tabelle einer Liga (bis einschließlich Spieltag `upTo`) */
-export function leagueTable(state: Pick<GameState, 'teams'>, league: League, upTo = league.matchdays.length): TableRow[] {
+export function leagueTable(
+  state: Pick<GameState, 'teams'>,
+  league: Pick<League, 'teamIds'> & { matchdays: Pick<Match, 'homeId' | 'awayId' | 'result'>[][] },
+  upTo = league.matchdays.length,
+): TableRow[] {
   const rows = new Map(league.teamIds.map((id) => [id, emptyRow(id)]))
   for (const md of league.matchdays.slice(0, upTo)) {
     for (const m of md) {

@@ -44,6 +44,8 @@ export interface PlayerSpec {
   age: number
   teamId: string | null
   shirt: number
+  /** Namensliste (sonst deutschsprachige Namen) */
+  names?: { first: readonly string[]; last: readonly string[] }
 }
 
 export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Player {
@@ -53,8 +55,8 @@ export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Playe
   const potential = clamp(strength + growth, strength, 96)
   return {
     id: ids.next('p'),
-    firstName: rng.pick(FIRST_NAMES),
-    lastName: rng.pick(LAST_NAMES),
+    firstName: rng.pick(spec.names?.first ?? FIRST_NAMES),
+    lastName: rng.pick(spec.names?.last ?? LAST_NAMES),
     position: spec.position,
     strength,
     potential,
@@ -101,7 +103,7 @@ export function defaultTactics(players: Player[]): Tactics {
 }
 
 /** Kader eines Vereins rund um eine Grundstärke (22 Spieler nach Vorlage) */
-export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: number): Player[] {
+export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: number, names?: PlayerSpec['names']): Player[] {
   const specs: { pos: Position; strength: number; offset: number }[] = []
   for (const group of SQUAD_TEMPLATE) {
     for (const off of group.offsets) {
@@ -116,6 +118,7 @@ export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: num
       age: randomAge(rng, s.offset),
       teamId,
       shirt: shirts[k],
+      ...(names ? { names } : {}),
     }),
   )
 }

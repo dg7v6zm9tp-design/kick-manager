@@ -31,6 +31,9 @@ export function emptyStats(startLevel: number): ManagerStats {
     giantKills: 0,
     promotedYouth: 0,
     cupWins: 0,
+    euroMatches: 0,
+    euroTitles: 0,
+    meisterTitles: 0,
   }
 }
 

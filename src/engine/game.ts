@@ -5,6 +5,7 @@ import { createIdSource } from './generator'
 import { createRng } from './rng'
 import { openSponsorTalks } from './club'
 import { createCups, cupDrawNews } from './cup'
+import { createEuro, firstSeasonEntrants } from './euro'
 import { NORMAL_TICKET } from './finance'
 import { setupYouth } from './youth'
 import { objectiveFor } from './season'
@@ -84,6 +85,8 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     staff: {},
     transferLog: [],
     rumors: [],
+    euro: [],
+    euroWinners: {},
   }
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)
@@ -91,6 +94,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   state.season.objective = objectiveFor(state, userTeamId)
   state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level
   createCups(state, rng)
+  const euroNews = createEuro(state, firstSeasonEntrants(state), rng)
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   openSponsorTalks(state, rng)
   state.rngState = rng.getState()
@@ -105,6 +109,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   })
   const draw = cupDrawNews(state)
   if (draw) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text: draw })
+  for (const text of euroNews) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text })
   state.news.push({
     id: `n${state.nextId++}`,
     season: 1,

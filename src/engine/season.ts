@@ -3,6 +3,7 @@
 import type { GameState, Match, MatchEvent, Objective, Player, PlayStyle, SeasonSummary, Team, Transition } from '../types'
 import { aiLineup, aiStyle, aiTactics, squadStrength } from './ai'
 import { cupResultText, finishCups, playDueCups } from './cup'
+import { euroResultText, finishEuro, playDueEuro } from './euro'
 import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
 import { unlockAchievements } from './achievements'
 import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, SOLD_OUT, ticketFactor, usableCapacity } from './finance'
@@ -227,13 +228,13 @@ export function updateForm(form: number, outcome: 'S' | 'U' | 'N', goals: number
 export { newsItem }
 
 /** Zuschauerzahl eines Heimspiels */
-export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng): number {
+export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng, boost = 1): number {
   const league = leagueOf(state, home.id)
   const size = league?.teamIds.length ?? 18
   const place = (league && league.played > 0 && tablePlace(state, home.id)) || size / 2
   // Nachfrage (mit Preis des Gastgebers) schwankt etwas; mehr als das Stadion fasst, kommen nicht
   const demand = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation, price: ticketFactor(state, home.id), capacity: Infinity })
-  const fans = Math.min(usableCapacity(state, home), demand * Math.max(0.5, 1 + rng.normal(0, 0.08)))
+  const fans = Math.min(usableCapacity(state, home), demand * boost * Math.max(0.5, 1 + rng.normal(0, 0.08)))
   return fans >= 1000 ? Math.round(fans / 10) * 10 : Math.round(fans)
 }
 
@@ -427,6 +428,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   if (!md || state.seasonEnded) return
   // Fällige Pokalrunden zuerst; ein eigenes Pokalspiel ist ein eigener Schritt
   if (playDueCups(state, finished, rng)) return
+  if (playDueEuro(state, finished, rng)) return
   const firstNews = state.news.length
   state.press = null
   const signed = ensureSponsor(state)
@@ -487,6 +489,7 @@ export function endSeason(state: GameState, rng: Rng): void {
     else advanceLeague(state, l, l.matchdays.length, rng)
   }
   finishCups(state, rng)
+  finishEuro(state, rng)
   recordAllTime(state)
   const transition = computeTransition(state, rng)
   state.transition = transition
@@ -557,6 +560,7 @@ export function seasonSummary(state: GameState, transition: Transition | null = 
     objectiveMet: objectiveMet(objective, place, move),
     move,
     cup: cupResultText(state),
+    euro: euroResultText(state),
     dismissedAt: state.season.sackedAt,
     teamOfSeason: teamOfSeason(state),
     ownTopScorer: ownTopScorer(state),

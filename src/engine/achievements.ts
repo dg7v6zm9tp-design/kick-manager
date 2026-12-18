@@ -4,7 +4,7 @@ import type { GameState, SeasonSummary } from '../types'
 import { userLeague } from './query'
 import { LAST_PLACE_GOAL } from './table'
 
-export type AchievementGroup = 'Spiele' | 'Saison' | 'Pokal' | 'Karriere' | 'Verein'
+export type AchievementGroup = 'Spiele' | 'Saison' | 'Pokal' | 'Europa' | 'Karriere' | 'Verein'
 
 export interface Achievement {
   id: string
@@ -14,7 +14,7 @@ export interface Achievement {
   done: (s: GameState) => boolean
 }
 
-export const ACHIEVEMENT_GROUPS: AchievementGroup[] = ['Spiele', 'Saison', 'Pokal', 'Karriere', 'Verein']
+export const ACHIEVEMENT_GROUPS: AchievementGroup[] = ['Spiele', 'Saison', 'Pokal', 'Europa', 'Karriere', 'Verein']
 
 /** Saisons, die der Trainer bis zum Ende betreut hat */
 function managed(s: GameState): SeasonSummary[] {
@@ -124,6 +124,16 @@ export const ACHIEVEMENTS: Achievement[] = [
     done: (s) => s.stats.giantKills >= 1,
   },
   { id: 'nervenstark', group: 'Pokal', title: 'Nervenstark', text: 'Gewinne ein Elfmeterschießen.', done: (s) => s.stats.shootoutWins >= 1 },
+  // Europa
+  { id: 'europareise', group: 'Europa', title: 'Europareise', text: 'Bestreite ein Spiel im Europapokal.', done: (s) => s.stats.euroMatches >= 1 },
+  {
+    id: 'europas-krone',
+    group: 'Europa',
+    title: 'Europas Krone',
+    text: 'Gewinne einen europäischen Wettbewerb.',
+    done: (s) => s.stats.euroTitles >= 1,
+  },
+  { id: 'koenigsklasse', group: 'Europa', title: 'Königsklasse', text: 'Gewinne den Meisterpokal.', done: (s) => s.stats.meisterTitles >= 1 },
   // Karriere
   { id: 'oberhaus', group: 'Karriere', title: 'Oberhaus', text: 'Trainiere einen Verein in der Bundesliga.', done: reachedBundesliga },
   {

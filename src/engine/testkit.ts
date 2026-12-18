@@ -2,6 +2,7 @@
 import type { BezirkId } from '../data/germany'
 import type { GameState, Player, Position, Tactics } from '../types'
 import { dueCupTie } from './cup'
+import { dueEuroMatch } from './euro'
 import { createLeagueSetup, startCareer } from './game'
 import { createIdSource, generateSquad, setupTeam, SQUAD_TEMPLATE } from './generator'
 import { autoLineup, chooseBench } from './lineup'
@@ -79,10 +80,10 @@ export function makeCareer(seed = 1, level = 8, pick = 0, bezirk: BezirkId = 'ob
   return startCareer(setup, teams[pick].id, 'Test')
 }
 
-/** Fällige eigene Pokalspiele abarbeiten (je ein Schritt) */
+/** Fällige eigene Pokal- und Europapokalspiele abarbeiten (je ein Schritt) */
 export function skipCups(g: GameState): GameState {
   let s = g
-  while (dueCupTie(s)) s = playMatchday(s)
+  while (dueCupTie(s) || dueEuroMatch(s)) s = playMatchday(s)
   return s
 }
 

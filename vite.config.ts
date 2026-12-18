@@ -41,6 +41,14 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), serviceWorker()],
+  build: {
+    rollupOptions: {
+      output: {
+        // React und Zustand ändern sich selten: eigenes Paket, das im Cache bleibt
+        manualChunks: { vendor: ['react', 'react-dom', 'zustand'] },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

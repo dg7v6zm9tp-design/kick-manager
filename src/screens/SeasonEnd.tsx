@@ -8,6 +8,7 @@ import { leagueById, leagueOf } from '../engine/query'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { formatMoney } from '../engine/value'
 import { describeCupResult } from '../engine/cup'
+import { describeEuroResult } from '../engine/euro'
 import { MAX_SQUAD } from '../engine/transfers'
 import { leavingYouth } from '../engine/youth'
 import { bezirkById } from '../engine/world'
@@ -80,6 +81,12 @@ export function SeasonEnd() {
           <div className="col-span-2 rounded-xl bg-panel2 px-3 py-2 text-sm sm:col-span-4">
             <span className="text-mut">Pokal: </span>
             <span className="font-semibold">{describeCupResult(summary.cup)}</span>
+          </div>
+        )}
+        {summary.euro && (
+          <div className="col-span-2 rounded-xl bg-panel2 px-3 py-2 text-sm sm:col-span-4">
+            <span className="text-mut">Europa: </span>
+            <span className="font-semibold">{describeEuroResult(summary.euro)}</span>
           </div>
         )}
       </Card>

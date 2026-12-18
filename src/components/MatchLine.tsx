@@ -9,13 +9,16 @@ export interface Pairing {
   result?: MatchResult
 }
 
-/** Eine Spielzeile: Heim – Ergebnis – Gast; bei Pokalspielen mit "n. V." bzw. Elfmeterschießen */
-export function MatchLine({ game, match, onClick }: { game: GameState; match: Pairing; onClick?: () => void }) {
+/**
+ * Eine Spielzeile: Heim – Ergebnis – Gast; bei Pokalspielen mit "n. V." bzw.
+ * Elfmeterschießen. `note` ersetzt diesen Zusatz (z. B. Gesamtstand im Rückspiel).
+ */
+export function MatchLine({ game, match, onClick, note }: { game: GameState; match: Pairing; onClick?: () => void; note?: string }) {
   const home = game.teams.find((t) => t.id === match.homeId)!
   const away = game.teams.find((t) => t.id === match.awayId)!
   const user = match.homeId === game.userTeamId || match.awayId === game.userTeamId
   const r = match.result
-  const extra = r?.penalties ? `i. E. ${r.penalties[0]}:${r.penalties[1]}` : r?.extraTime ? 'n. V.' : ''
+  const extra = note ?? (r?.penalties ? `i. E. ${r.penalties[0]}:${r.penalties[1]}` : r?.extraTime ? 'n. V.' : '')
   const winner = r?.winnerId
   const Tag = onClick ? 'button' : 'div'
   const nameClass = (id: string) =>

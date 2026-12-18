@@ -4,6 +4,7 @@ import type { BezirkId } from '../data/germany'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { createCupMatch, nextFixture } from '../engine/cup'
+import { createEuroMatch, EURO_DATES } from '../engine/euro'
 import { acceptJob } from '../engine/jobs'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
@@ -55,7 +56,7 @@ export type Screen =
 
 export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik']
 
-export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal'
+export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 
 export type Speed = 1 | 2 | 5
 
@@ -277,16 +278,16 @@ export const useGame = create<GameStore>((set, get) => ({
     const next = nextFixture(repaired)
     if (!next) return
     const base = { speed: 1 as Speed, paused: false, halftimeShown: false, extraTimeShown: false, shootoutShown: false, done: false }
-    if (next.kind === 'pokal') {
-      const { tie, cup, round } = next
-      const { match, guests } = createCupMatch(repaired, tie)
+    if (next.kind === 'pokal' || next.kind === 'europa') {
+      const tie = next.tie
+      const { match, guests } = next.kind === 'pokal' ? createCupMatch(repaired, tie) : createEuroMatch(repaired, next)
       return set({
         game: repaired,
         screen: 'spiel',
         live: {
           ...base,
           kind: 'pokal',
-          title: `${cup.name} · ${round.name}`,
+          title: next.kind === 'pokal' ? `${next.cup.name} · ${next.round.name}` : `${next.comp.name} · ${EURO_DATES[next.index].name}`,
           fixtures: [{ id: tie.id, homeId: tie.homeId, awayId: tie.awayId }],
           states: { [tie.id]: match },
           order: [tie.id],

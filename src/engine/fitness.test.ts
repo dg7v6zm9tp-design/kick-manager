@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageRecovery, applyMatchFitness, EXHAUSTED, fitnessLevel, fitnessOf, recoverLeague, recoverPlayer, refreshAll, TIRED, tiredStarters } from './fitness'
+import { ageRecovery, applyMatchFitness, EXHAUSTED, fitnessLevel, fitnessOf, QUICK_MATCH_DRAIN, quickMatchFatigue, recoverLeague, recoverPlayer, refreshAll, TIRED, tiredStarters } from './fitness'
 import { autoLineup, effectiveStrength, fitnessFactor } from './lineup'
 import { createMatch, injuryRisk, runToEnd, sideRatings } from './match'
 import { userLeague } from './query'
@@ -129,5 +129,22 @@ describe('Frische über die Saison', () => {
     g.players[a].fitness = 50
     g.players[b].fitness = TIRED - 5
     expect(tiredStarters(g).map((p) => p.id)).toEqual([a, b])
+  })
+})
+
+describe('Belastung durch schnell simulierte Spiele', () => {
+  it('KI-Startelf verliert Kraft, der eigene Verein bleibt unberührt', () => {
+    const g = makeCareer(2, 8)
+    const league = userLeague(g)
+    const ai = g.teams.find((t) => league.teamIds.includes(t.id) && t.id !== g.userTeamId)!
+    const starters = ai.lineup.filter((id): id is string => !!id).map((id) => g.players[id])
+    expect(starters.length).toBe(11)
+    quickMatchFatigue(g, ai.id)
+    for (const p of starters) expect(fitnessOf(p)).toBe(100 - QUICK_MATCH_DRAIN)
+    quickMatchFatigue(g, ai.id, 80)
+    for (const p of starters) expect(fitnessOf(p)).toBe(EXHAUSTED - 10)
+    const own = g.teams.find((t) => t.id === g.userTeamId)!
+    quickMatchFatigue(g, own.id)
+    for (const id of own.lineup) if (id) expect(fitnessOf(g.players[id])).toBe(100)
   })
 })

@@ -11,6 +11,7 @@ import { applyTransition } from './promotion'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
+import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, resetSeasonStats } from './stats'
 import { renewYouthScout, setupYouth } from './youth'
@@ -122,6 +123,9 @@ export function startNewSeason(prev: GameState): GameState {
   const sameClub = lastSummary?.teamId === userId
   const userMove = sameClub ? (state.transition?.userMove ?? null) : null
 
+  // Europapokal-Starter aus der Abschlusstabelle der Bundesliga und dem DFB-Pokal
+  const euroEntrants = germanEntrants(state)
+
   // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen; volle Ränge steigern das Ansehen
   const crowd = sameClub ? homeCrowdStats(state) : null
   for (const l of senior(state)) {
@@ -159,13 +163,15 @@ export function startNewSeason(prev: GameState): GameState {
   // 4. Vereine ohne Kader: Stärke schwankt und nähert sich dem Niveau der Klasse
   const withSquad = new Set(Object.values(state.players).map((p) => p.teamId))
   for (const team of state.teams) {
-    if (team.youthOf || withSquad.has(team.id)) continue
+    if (team.youthOf || team.country || withSquad.has(team.id)) continue
     const league = leagueById(state, team.leagueId)
     const mean = league ? levelMean(league.level) : team.leagueId === POOL_EXTERN ? 54 : 46
     team.rating = clamp(Math.round(team.rating + rng.normal(0, 1.2) + (mean - team.rating) * 0.12), 5, 92)
     team.salaryBudget = budgetFor(team.rating)
     team.balance = roundMoney(team.salaryBudget * (0.3 + rng.random() * 0.5))
   }
+
+  driftEuroRatings(state, rng)
 
   // 5. Karrieredaten sichern, dann Entwicklung und Karriereende
   closeCareerSeason(state)
@@ -312,6 +318,7 @@ export function startNewSeason(prev: GameState): GameState {
   state.season.objective = objectiveFor(state, userId)
   rememberCupWinners(state)
   createCups(state, rng)
+  const euroNews = createEuro(state, euroEntrants, rng)
   const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   const scoutNews = renewYouthScout(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
@@ -333,6 +340,7 @@ export function startNewSeason(prev: GameState): GameState {
   for (const n of userNews) push(n.text, n.kind)
   const draw = cupDrawNews(state)
   if (draw) push(draw, 'info')
+  for (const text of euroNews) push(text, 'info')
   for (const text of youthNews) push(text, 'info')
   if (scoutNews) push(scoutNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')

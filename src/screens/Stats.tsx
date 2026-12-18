@@ -6,6 +6,7 @@ import { PlayerSheet } from '../components/PlayerSheet'
 import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, seasonsAtClub } from '../engine/achievements'
 import { describeCupResult } from '../engine/cup'
+import { describeEuroResult } from '../engine/euro'
 import { formatGrade } from '../engine/grades'
 import { userLeague } from '../engine/query'
 import { allTimeSeasons, allTimeTable, potmLine, squadLeaders, teamOfSeason } from '../engine/stats'
@@ -320,6 +321,7 @@ function SeasonRow({ game, h }: { game: GameState; h: SeasonSummary }) {
           <Fact label="Meister">{h.champion}</Fact>
           <Fact label="Bester eigener Torschütze">{h.ownTopScorer ? `${h.ownTopScorer.name} (${h.ownTopScorer.goals})` : '–'}</Fact>
           <Fact label="Pokal">{h.cup ? describeCupResult(h.cup) : '–'}</Fact>
+          {h.euro && <Fact label="Europa">{describeEuroResult(h.euro)}</Fact>}
           <div className="col-span-2">
             <Fact label="In der Elf der Saison">{own.length > 0 ? own.map((x) => x.name).join(', ') : 'niemand'}</Fact>
           </div>

@@ -8,6 +8,7 @@ import { leagueTable } from './table'
 import { finishSeason, makeCareer } from './testkit'
 import { leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_BAYERN, POOL_EXTERN, senior } from './world'
 import { YOUTH_LEAGUE_ID, youthIdOf } from './youth'
+import { POOL_EUROPA } from './euro'
 
 /** Ergebnisse der eigenen Liga so setzen, dass der eigene Verein alles gewinnt bzw. verliert */
 function rig(state: GameState, win: boolean): GameState {
@@ -90,7 +91,7 @@ describe('Auf- und Abstieg', () => {
         expect(teamById(next, id).leagueId).toBe(l.id)
       }
     }
-    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_BAYERN, YOUTH_LEAGUE_ID]).toContain(t.leagueId)
+    for (const t of next.teams) expect([...senior(next).map((l) => l.id), POOL_EXTERN, POOL_BAYERN, POOL_EUROPA, YOUTH_LEAGUE_ID]).toContain(t.leagueId)
     for (const [id, to] of Object.entries(end.transition!.moves)) {
       if (to === OUT) expect(next.teams.some((t) => t.id === id)).toBe(false)
       else expect(teamById(next, id).leagueId).toBe(to)

@@ -48,6 +48,19 @@ Transfers, Live-Ticker.
   (64 Teams), Toto-Pokal (32, Bayern), Bezirkspokal (64, Landesliga bis
   A-Klasse). Bezirkssieger spielt Toto-Pokal, Toto-Sieger DFB-Pokal.
   Zweite Mannschaften sind nicht startberechtigt.
+- Europapokal (src/engine/euro.ts): Meisterpokal, Europapokal, Konferenzpokal (eigene
+  Namen) mit je 36 Vereinen. Ligaphase mit 8 Spielen (vier Töpfe nach Stärke, je zwei
+  Gegner pro Topf, 4 Heim-/4 Auswärtsspiele, keine Duelle desselben Landes), Platz 1–8
+  direkt ins Achtelfinale, 9–24 Play-offs, danach Hin- und Rückspiel (Rückspiel beim
+  besser Platzierten, Verlängerung und Elfmeterschießen nach Gesamtstand), Finale auf
+  neutralem Platz. Termine zwischen den Ligaspieltagen (Finale vor dem letzten).
+  Deutsche Plätze: Bundesliga 1–4 Meisterpokal, Platz 5 und DFB-Pokal-Sieger
+  Europapokal (sonst rückt der Nächste nach), nächster Platz Konferenzpokal;
+  Titelverteidiger: Meister- und Europapokal-Sieger im Meisterpokal,
+  Konferenzpokal-Sieger im Europapokal. Europäische Vereine echt (Teilnehmer 2025/26
+  plus einige weitere), Länderkontingente wie 2025/26, Spieler erfunden. Prämien,
+  höhere Zuschauerzahl und Eintrittspreise; KI-Vereine der eigenen Liga verlieren
+  nach Europapokalspielen Kraft.
 - Eigene U19 (15–18 Jahre, 18 Spieler) spielt parallel in einer Jugendliga
   mit 10 Teams (U19 von Vereinen der eigenen Liga), Schnellsimulation mit
   Torschützen. Hochziehen = Profivertrag über 3 Saisons; wer 19 wird und nicht

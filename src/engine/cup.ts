@@ -6,7 +6,7 @@
 import type { Cup, CupKind, CupRound, CupTie, GameState, Match, MatchResult, Player, Team } from '../types'
 import { book, gatePrice } from './finance'
 import { generateSquad, type IdSource } from './generator'
-import { createMatch, runToEnd, toResult, type MatchState } from './match'
+import { createMatch, runToEnd, toResult, type FullResult, type MatchState } from './match'
 import { leagueById, squadOf, teamById, userLeague } from './query'
 import { penaltyShootout, quickScore } from './quicksim'
 import { createRng, type Rng } from './rng'
@@ -15,6 +15,8 @@ import { recordUserMatch } from './stats'
 import { applyMatchFitness, MIDWEEK_RECOVERY, recoverLeague } from './fitness'
 import { matchGrades } from './grades'
 import { bezirkById, POOL_BAYERN, POOL_EXTERN, teamRating } from './world'
+import { namePool } from '../data/europe'
+import { dueEuroMatch, type EuroFixture } from './euro'
 
 export const CUP_ORDER: CupKind[] = ['dfb', 'toto', 'bezirk']
 
@@ -81,9 +83,9 @@ export function leagueNameOf(state: Pick<GameState, 'leagues' | 'bezirk'>, team:
   return leagueById(state, team.leagueId)?.name ?? 'unbekannte Liga'
 }
 
-/** Zweite Mannschaften und Jugendteams dürfen nicht teilnehmen */
+/** Zweite Mannschaften, Jugendteams und europäische Vereine dürfen nicht teilnehmen */
 export function cupEligible(team: Team): boolean {
-  return !team.reserve && !team.youthOf
+  return !team.reserve && !team.youthOf && !team.country
 }
 
 /**
@@ -245,12 +247,14 @@ export function dueCupTie(state: Pick<GameState, 'cups' | 'userTeamId' | 'season
   return next && next.round.at <= state.season.played ? next : undefined
 }
 
-export type NextFixture = { kind: 'liga'; match: Match } | ({ kind: 'pokal' } & CupFixture)
+export type NextFixture = { kind: 'liga'; match: Match } | ({ kind: 'pokal' } & CupFixture) | ({ kind: 'europa' } & EuroFixture)
 
-/** Das nächste Spiel des eigenen Vereins: zuerst ein fälliges Pokalspiel, sonst die Liga */
+/** Das nächste Spiel des eigenen Vereins: zuerst ein fälliges Pokalspiel, dann der Europapokal, sonst die Liga */
 export function nextFixture(state: GameState): NextFixture | undefined {
   const cup = dueCupTie(state)
   if (cup) return { kind: 'pokal', ...cup }
+  const euro = dueEuroMatch(state)
+  if (euro) return { kind: 'europa', ...euro }
   const match = nextMatchFor(state, state.userTeamId)
   return match ? { kind: 'liga', match } : undefined
 }
@@ -303,7 +307,7 @@ export function guestSquad(state: GameState, tie: CupTie, teamId: string): Playe
   const rng = createRng(matchSeed(state, tie) ^ 0x2545f491)
   let n = 0
   const ids: IdSource = { next: (prefix) => `g${tie.id}-${prefix}${n++}` }
-  return generateSquad(rng, ids, teamId, teamRating(state, teamId))
+  return generateSquad(rng, ids, teamId, teamRating(state, teamId), namePool(teamById(state, teamId).country))
 }
 
 export interface CupMatch {
@@ -312,8 +316,15 @@ export interface CupMatch {
   guests: Record<string, Player>
 }
 
-/** Bereitet ein Pokalspiel mit der Match-Engine vor */
-export function createCupMatch(state: GameState, tie: CupTie, userAutoSubs = false): CupMatch {
+export interface CupMatchOptions {
+  /** K.-o.-Spiel mit Verlängerung und Elfmeterschießen (Standard: ja) */
+  knockout?: boolean
+  /** Rückspiel: Tore aus dem Hinspiel aus Sicht dieser Partie */
+  aggregate?: [number, number]
+}
+
+/** Bereitet ein Pokalspiel (auch Europapokal) mit der Match-Engine vor */
+export function createCupMatch(state: GameState, tie: CupTie, userAutoSubs = false, opts: CupMatchOptions = {}): CupMatch {
   const seed = matchSeed(state, tie)
   const rng = createRng(seed ^ 0x5bd1e995)
   const guests: Record<string, Player> = {}
@@ -327,8 +338,9 @@ export function createCupMatch(state: GameState, tie: CupTie, userAutoSubs = fal
   const away = side(tie.awayId, tie.homeId, false)
   const managing = !state.gameOver
   const match = createMatch(home, away, seed, {
-    knockout: true,
+    knockout: opts.knockout ?? true,
     neutral: tie.neutral,
+    ...(opts.aggregate ? { aggregate: opts.aggregate } : {}),
     autoSubsHome: !(managing && tie.homeId === state.userTeamId) || userAutoSubs,
     autoSubsAway: !(managing && tie.awayId === state.userTeamId) || userAutoSubs,
   })
@@ -353,19 +365,19 @@ export function quickTie(state: Pick<GameState, 'players' | 'teams'>, tie: CupTi
   return result
 }
 
-/** Pokalspiel des eigenen Vereins übernehmen: Ergebnis, Geld, Verletzungen, Form, Vorstand */
-function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: MatchState | undefined, rng: Rng): void {
-  const ms = done?.finished ? done : runToEnd(createCupMatch(state, tie, true).match)
-  const home = teamById(state, tie.homeId)
-  const away = teamById(state, tie.awayId)
-  const attendance = tie.neutral ? FINAL_ATTENDANCE : attendanceFor(state, home, away, rng)
+/**
+ * Fertiges K.-o.-Spiel des eigenen Vereins übernehmen (Pokal und Europapokal):
+ * Ergebnis mit Noten, Kraft, Verletzungen und Form. Karten zählen nur im
+ * Wettbewerb und verfallen hier.
+ */
+export function settleUserKnockout(state: GameState, tie: CupTie, ms: MatchState, attendance: number, rng: Rng): FullResult {
   const res = toResult(ms, attendance)
   tie.result = {
     homeGoals: res.homeGoals,
     awayGoals: res.awayGoals,
     ...(res.extraTime ? { extraTime: true } : {}),
     ...(res.penalties ? { penalties: res.penalties } : {}),
-    winnerId: res.winnerId,
+    ...(res.winnerId ? { winnerId: res.winnerId } : {}),
     events: res.events,
     stats: res.stats,
     attendance,
@@ -374,6 +386,35 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
   // Kraft nach dem Spiel; bis zum Ligaspiel bleibt nur eine kurze Erholung
   applyMatchFitness(state, ms)
   recoverLeague(state, MIDWEEK_RECOVERY)
+  applyCards(state, res.events.filter((e) => e.type === 'injury'), rng)
+  const sides = [
+    { teamId: tie.homeId, played: res.played[0] },
+    { teamId: tie.awayId, played: res.played[1] },
+  ]
+  for (const s of sides) {
+    const own = s.teamId === tie.homeId ? res.homeGoals : res.awayGoals
+    const other = s.teamId === tie.homeId ? res.awayGoals : res.homeGoals
+    // K.-o.: Weiterkommen zählt als Sieg, Ausscheiden nach Remis (Elfmeterschießen) als Unentschieden
+    const outcome = res.winnerId === s.teamId ? 'S' : res.winnerId ? (own === other ? 'U' : 'N') : own > other ? 'S' : own < other ? 'N' : 'U'
+    for (const id of s.played) {
+      const p = state.players[id]
+      if (!p) continue
+      const goals = res.events.filter((e) => e.type === 'goal' && e.playerId === id).length
+      const assists = res.events.filter((e) => e.type === 'goal' && e.assistId === id).length
+      const red = res.events.some((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === id)
+      p.form = updateForm(p.form, outcome, goals, assists, red, rng)
+    }
+  }
+  return res
+}
+
+/** Pokalspiel des eigenen Vereins übernehmen: Ergebnis, Geld, Verletzungen, Form, Vorstand */
+function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: MatchState | undefined, rng: Rng): void {
+  const ms = done?.finished ? done : runToEnd(createCupMatch(state, tie, true).match)
+  const home = teamById(state, tie.homeId)
+  const away = teamById(state, tie.awayId)
+  const attendance = tie.neutral ? FINAL_ATTENDANCE : attendanceFor(state, home, away, rng)
+  const res = settleUserKnockout(state, tie, ms, attendance, rng)
   const userId = state.userTeamId
   const user = teamById(state, userId)
   const round = cup.rounds[ri]
@@ -388,25 +429,6 @@ function playUserTie(state: GameState, cup: Cup, ri: number, tie: CupTie, done: 
     book(state, userId, Math.round(attendance * gatePrice(state, userId, level)), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer im ${cup.name} gegen ${opp.shortName}`)
   }
   if (won && ri === n - 1) book(state, userId, CUP_PRIZES[cup.kind].winner, 'pokal', `${cup.name}: Siegprämie`)
-
-  // Verletzungen und Form (Karten zählen nur im Pokal und verfallen hier)
-  applyCards(state, res.events.filter((e) => e.type === 'injury'), rng)
-  const sides = [
-    { teamId: tie.homeId, played: res.played[0] },
-    { teamId: tie.awayId, played: res.played[1] },
-  ]
-  for (const s of sides) {
-    const winner = res.winnerId === s.teamId
-    const outcome = winner ? 'S' : res.homeGoals === res.awayGoals ? 'U' : 'N'
-    for (const id of s.played) {
-      const p = state.players[id]
-      if (!p) continue
-      const goals = res.events.filter((e) => e.type === 'goal' && e.playerId === id).length
-      const assists = res.events.filter((e) => e.type === 'goal' && e.assistId === id).length
-      const red = res.events.some((e) => (e.type === 'red' || e.type === 'secondYellow') && e.playerId === id)
-      p.form = updateForm(p.form, outcome, goals, assists, red, rng)
-    }
-  }
 
   if (state.gameOver) return
   const atHome = tie.homeId === userId

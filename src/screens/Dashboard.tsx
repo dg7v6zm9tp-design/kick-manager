@@ -6,6 +6,8 @@ import { MatchLine } from '../components/MatchLine'
 import { PressCard } from '../components/PressCard'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
+import { EURO_DATES, nextEuroMatch } from '../engine/euro'
+import { COUNTRY_NAMES } from '../data/europe'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { playerName } from '../engine/query'
 import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, squadOf, teamById, userLeague } from '../engine/season'
@@ -27,6 +29,7 @@ export function Dashboard() {
   const row = table[place - 1]
   const next = nextFixture(game)
   const cupTie = nextCupTie(game)
+  const euroMatch = nextEuroMatch(game)
   const last = playedMatchesOf(game, team.id).slice(-5).reverse()
   const guide = last.map((m) => outcomeFor(m, team.id)!).reverse()
   const potm = game.potm.at(-1)
@@ -81,6 +84,14 @@ export function Dashboard() {
               <Card className="text-sm">
                 <span className="font-semibold">{cupTie.cup.name}, {cupTie.round.name}:</span>{' '}
                 {teamById(game, cupTie.tie.homeId).shortName} – {teamById(game, cupTie.tie.awayId).shortName}, vor dem {cupTie.round.at + 1}. Spieltag
+              </Card>
+            )}
+            {next.kind !== 'europa' && euroMatch && (
+              <Card className="text-sm">
+                <span className="font-semibold">
+                  {euroMatch.comp.name}, {EURO_DATES[euroMatch.index].name}:
+                </span>{' '}
+                {teamById(game, euroMatch.tie.homeId).shortName} – {teamById(game, euroMatch.tie.awayId).shortName}, vor dem {euroMatch.comp.at[euroMatch.index] + 1}. Spieltag
               </Card>
             )}
           </>
@@ -185,21 +196,26 @@ export function Dashboard() {
     const away = teamById(game, m.awayId)
     const opp = m.homeId === team.id ? away : home
     const oppPlace = table.findIndex((r) => r.teamId === opp.id) + 1
-    const neutral = f.kind === 'pokal' && f.tie.neutral
+    const neutral = f.kind !== 'liga' && !!f.tie.neutral
     const where = neutral ? 'Endspiel' : m.homeId === team.id ? 'Heimspiel' : 'Auswärtsspiel'
-    const venue = neutral ? FINAL_VENUE : home.stadium.name
+    const venue = neutral ? (f.kind === 'pokal' ? FINAL_VENUE : 'neutraler Ort') : home.stadium.name
+    const first = f.kind === 'europa' && f.aggregate ? (m.homeId === team.id ? f.aggregate : [f.aggregate[1], f.aggregate[0]]) : null
     const info =
       f.kind === 'pokal'
         ? `Gegner: ${leagueNameOf(game, opp)}`
-        : game.season.played > 0
-          ? `Gegner steht auf Platz ${oppPlace}`
-          : 'Erster Spieltag der Saison'
+        : f.kind === 'europa'
+          ? `Gegner aus ${COUNTRY_NAMES[opp.country ?? 'GER'] ?? opp.country}${first ? ` · Hinspiel ${first[0]}:${first[1]}` : ''}`
+          : game.season.played > 0
+            ? `Gegner steht auf Platz ${oppPlace}`
+            : 'Erster Spieltag der Saison'
+    const label = f.kind === 'pokal' ? `${f.cup.name} · ${f.round.name}` : f.kind === 'europa' ? `${f.comp.name} · ${EURO_DATES[f.index].name}` : `Spieltag ${f.match.matchday}`
+    const bg = f.kind === 'pokal' ? 'bg-[#5a4a12]' : f.kind === 'europa' ? 'bg-[#182a63]' : 'bg-grass-dark'
     const oppStyle = expectedStyle(game, opp.id, m.homeId === opp.id && !neutral)
     return (
-      <section className={`overflow-hidden rounded-2xl ${f.kind === 'pokal' ? 'bg-[#5a4a12]' : 'bg-grass-dark'}`}>
+      <section className={`overflow-hidden rounded-2xl ${bg}`}>
         <div className="bg-[repeating-linear-gradient(90deg,rgba(255,255,255,.05)_0_40px,transparent_40px_80px)] p-4">
           <div className="text-sm font-semibold text-white/80">
-            {f.kind === 'pokal' ? `${f.cup.name} · ${f.round.name}` : `Spieltag ${f.match.matchday}`} · {where} · {venue}
+            {label} · {where} · {venue}
           </div>
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-white">
             <div className="flex flex-col items-center gap-2 text-center">

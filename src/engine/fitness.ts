@@ -50,6 +50,23 @@ export function refreshAll(state: GameState): void {
   for (const p of Object.values(state.players)) delete p.fitness
 }
 
+/** Kraftverlust der Startelf nach einem schnell simulierten Spiel unter der Woche */
+export const QUICK_MATCH_DRAIN = 18
+
+/**
+ * Schnell simuliertes Spiel (z. B. Europapokal) eines KI-Vereins der eigenen
+ * Liga: Die Startelf verliert Kraft, damit auch die KI rotieren muss.
+ */
+export function quickMatchFatigue(state: GameState, teamId: string, drain = QUICK_MATCH_DRAIN): void {
+  if (teamId === state.userTeamId) return
+  const team = state.teams.find((t) => t.id === teamId)
+  if (!team) return
+  for (const id of team.lineup) {
+    const p = id ? state.players[id] : undefined
+    if (p && p.teamId === teamId) p.fitness = Math.max(EXHAUSTED - 10, fitnessOf(p) - drain)
+  }
+}
+
 /** Kraft am Spielende in den Spielstand übernehmen */
 export function applyMatchFitness(state: GameState, ms: MatchState): void {
   for (const side of [ms.home, ms.away]) {
