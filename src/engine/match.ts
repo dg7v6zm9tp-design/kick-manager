@@ -5,6 +5,7 @@ import { FORMATIONS } from '../data/formations'
 import type {
   Formation,
   MatchEvent,
+  MatchEventType,
   MatchResult,
   MatchStats,
   Player,
@@ -13,10 +14,26 @@ import type {
   SetPiece,
   Side,
   Tactics,
+  TraitId,
 } from '../types'
 import { captainBonus, freekickSkill, instructionEffect, penaltySkill as rolePenaltySkill, resolveRoles } from './instructions'
 import { autoLineup, fitnessFactor, formFactor, moraleFactor, positionFit, positionGroup } from './lineup'
 import { createRng, type Rng } from './rng'
+import {
+  assistWeight,
+  cardWeight,
+  drainWeight,
+  eventTrait,
+  finishing,
+  freekickBonus,
+  injuryWeight,
+  leaderBoost,
+  penaltyKeeperMalus,
+  ratingMods,
+  shooterWeight,
+  traitsOf,
+  wingWeight,
+} from './traits'
 
 export const MAX_SUBS = 5
 export const MATCH_MINUTES = 90
@@ -52,6 +69,8 @@ export interface PlayerSnapshot {
   fitness?: number
   /** Moral (fehlt = 60) */
   morale?: number
+  /** Eigenschaften (fehlt = keine) */
+  traits?: TraitId[]
 }
 
 /** Einflüsse von außen (Training): Faktoren, 1 = neutral */
@@ -213,8 +232,16 @@ function snapshot(p: Player): PlayerSnapshot {
     form: p.form,
     ...(p.fitness !== undefined && p.fitness < 100 ? { fitness: p.fitness } : {}),
     ...(p.morale !== undefined && p.morale !== 60 ? { morale: p.morale } : {}),
+    ...withTraits(p),
   }
 }
+
+function withTraits(p: Player): { traits?: TraitId[] } {
+  const t = traitsOf(p)
+  return t.length > 0 ? { traits: t } : {}
+}
+
+const traitsIn = (state: Pick<MatchState, 'roster'>, id: string | undefined): TraitId[] | undefined => (id ? state.roster[id]?.traits : undefined)
 
 function effective(state: MatchState, side: SideState, op: OnPitch): number {
   const p = state.roster[op.playerId]
@@ -231,13 +258,17 @@ function effective(state: MatchState, side: SideState, op: OnPitch): number {
 export function sideRatings(state: MatchState, which: Side): Ratings {
   const side = state[which]
   const r = { att: 0, mid: 0, def: 0, gk: 0 }
+  let leaders = 0
   for (const op of side.onPitch) {
     const eff = effective(state, side, op)
     const w = WEIGHTS[op.pos]
-    r.att += eff * w.att
-    r.mid += eff * w.mid
-    r.def += eff * w.def
-    r.gk += eff * w.gk
+    const traits = traitsIn(state, op.playerId)
+    const t = ratingMods(traits)
+    if (traits?.includes('fuehrung')) leaders++
+    r.att += eff * w.att * t.att
+    r.mid += eff * w.mid * t.mid
+    r.def += eff * w.def * t.def
+    r.gk += eff * w.gk * t.gk
   }
   // Ohne Torwart steht notdürftig ein Feldspieler im Tor
   if (r.gk === 0) r.gk = 20
@@ -246,7 +277,7 @@ export function sideRatings(state: MatchState, which: Side): Ratings {
   const pr = PRESSING_MOD[side.tactics.pressing]
   const home = which === 'home' && !state.neutral ? TUNING.homeAdvantage : 1
   const captain = side.roles.captain && side.onPitch.some((o) => o.playerId === side.roles.captain) ? side.captainBoost : 1
-  const k = home * side.dayForm * (side.mods?.cohesion ?? 1) * captain
+  const k = home * side.dayForm * (side.mods?.cohesion ?? 1) * captain * leaderBoost(leaders)
   // Anweisung: Ballbesitz kostet oder bringt Mittelfeldstärke
   const ins = instructionEffect({ own: side.tactics, opp: state[other(which)].tactics, wings: 0, attVsDef: 1 })
   return {
@@ -345,6 +376,12 @@ function pushEvent(state: MatchState, e: Omit<MatchEvent, 'score'>) {
   state.events.push({ ...e, score: [state.score[0], state.score[1]] })
 }
 
+/** Eigenschaft für den Ticker an ein Ereignis hängen */
+function traitTag(state: MatchState, type: MatchEventType, playerId: string, setPiece?: SetPiece, keeperId?: string): { trait?: TraitId } {
+  const t = eventTrait(type, traitsIn(state, playerId), state.minute, setPiece, traitsIn(state, keeperId))
+  return t ? { trait: t } : {}
+}
+
 function removeFromPitch(side: SideState, playerId: string): OnPitch | undefined {
   const i = side.onPitch.findIndex((o) => o.playerId === playerId)
   if (i < 0) return undefined
@@ -420,7 +457,7 @@ export function changeTactics(state: MatchState, which: Side, tactics: Tactics):
 function chooseShooter(state: MatchState, side: SideState, rng: Rng): OnPitch {
   return rng.weighted(side.onPitch, (o) => {
     const w = WEIGHTS[o.pos].att + (o.pos === 'TW' ? 0 : 0.03)
-    return w * w * state.roster[o.playerId].strength
+    return w * w * state.roster[o.playerId].strength * shooterWeight(traitsIn(state, o.playerId))
   })
 }
 
@@ -429,14 +466,14 @@ function chooseAssist(state: MatchState, side: SideState, shooter: string, rng: 
   if (candidates.length === 0 || !rng.chance(0.74)) return undefined
   return rng.weighted(candidates, (o) => {
     const w = WEIGHTS[o.pos]
-    return (w.mid * 0.6 + w.att) * state.roster[o.playerId].strength
+    return (w.mid * 0.6 + w.att) * state.roster[o.playerId].strength * assistWeight(traitsIn(state, o.playerId))
   }).playerId
 }
 
-function chooseOffender(side: SideState, rng: Rng): OnPitch | undefined {
+function chooseOffender(state: MatchState, side: SideState, rng: Rng): OnPitch | undefined {
   const field = side.onPitch.filter((o) => o.pos !== 'TW')
   if (field.length === 0) return undefined
-  return rng.weighted(field, (o) => 0.4 + WEIGHTS[o.pos].def + WEIGHTS[o.pos].mid * 0.6)
+  return rng.weighted(field, (o) => (0.4 + WEIGHTS[o.pos].def + WEIGHTS[o.pos].mid * 0.6) * cardWeight(traitsIn(state, o.playerId)))
 }
 
 function sendOff(state: MatchState, which: Side, playerId: string) {
@@ -452,7 +489,7 @@ function wingStrength(state: MatchState, side: SideState): number {
   if (field.length === 0) return 0
   const eff = field.map((o) => ({ o, v: effective(state, side, o) }))
   const avg = eff.reduce((s, x) => s + x.v, 0) / eff.length
-  return eff.filter((x) => x.o.pos === 'FL' || x.o.pos === 'AV').reduce((s, x) => s + x.v, 0) / Math.max(1, avg)
+  return eff.filter((x) => x.o.pos === 'FL' || x.o.pos === 'AV').reduce((s, x) => s + x.v * wingWeight(traitsIn(state, x.o.playerId)), 0) / Math.max(1, avg)
 }
 
 /** Schütze für einen Elfmeter oder Freistoß: der bestimmte, sonst der Beste auf dem Platz */
@@ -460,7 +497,7 @@ function takerOnPitch(state: MatchState, side: SideState, kind: SetPiece): OnPit
   const chosen = side.roles[kind]
   const own = chosen ? side.onPitch.find((o) => o.playerId === chosen) : undefined
   if (own) return own
-  const skill = kind === 'penalty' ? rolePenaltySkill : freekickSkill
+  const skill = (p: PlayerSnapshot) => (kind === 'penalty' ? rolePenaltySkill(p) : freekickSkill(p) + freekickBonus(p.traits))
   return side.onPitch.reduce((best, o) => {
     const a = state.roster[o.playerId]
     const b = state.roster[best.playerId]
@@ -475,25 +512,29 @@ export function setPieceChance(state: Pick<MatchState, 'roster'>, kind: SetPiece
   const gk = keeper ? keeper.strength : 30
   if (kind === 'penalty') {
     const skill = shooter ? rolePenaltySkill(shooter) - 8 : 50
-    return Math.max(0.55, Math.min(0.92, (0.76 + (skill - gk) * 0.003) * (1 + (mod - 1) * 0.3)))
+    return Math.max(0.5, Math.min(0.92, (0.76 + (skill - gk) * 0.003) * (1 + (mod - 1) * 0.3) - penaltyKeeperMalus(keeper?.traits)))
   }
-  const skill = shooter ? freekickSkill(shooter) - 8 : 50
+  const skill = shooter ? freekickSkill(shooter) + freekickBonus(shooter.traits) - 8 : 50
   return Math.max(0.03, Math.min(0.18, (0.075 + (skill - gk) * 0.002) * mod))
 }
 
 /** Durchschnittliches Verletzungsrisiko der Spieler auf dem Feld */
-function sideInjuryRisk(side: SideState): number {
+function sideInjuryRisk(state: MatchState, side: SideState): number {
   if (side.onPitch.length === 0) return 1
-  return side.onPitch.reduce((s, o) => s + injuryRisk(side.condition[o.playerId] ?? 100), 0) / side.onPitch.length
+  return side.onPitch.reduce((s, o) => s + playerInjuryRisk(state, side, o), 0) / side.onPitch.length
+}
+
+function playerInjuryRisk(state: MatchState, side: SideState, o: OnPitch): number {
+  return injuryRisk(side.condition[o.playerId] ?? 100) * injuryWeight(traitsIn(state, o.playerId))
 }
 
 function handleInjury(state: MatchState, which: Side, rng: Rng) {
   const side = state[which]
   // Müde Spieler verletzen sich eher
-  const victim = side.onPitch.length > 0 ? rng.weighted(side.onPitch, (o) => injuryRisk(side.condition[o.playerId] ?? 100)) : undefined
+  const victim = side.onPitch.length > 0 ? rng.weighted(side.onPitch, (o) => playerInjuryRisk(state, side, o)) : undefined
   if (!victim) return
   side.injured.push(victim.playerId)
-  pushEvent(state, { minute: state.minute, type: 'injury', side: which, playerId: victim.playerId })
+  pushEvent(state, { minute: state.minute, type: 'injury', side: which, playerId: victim.playerId, ...traitTag(state, 'injury', victim.playerId) })
   // Verletzte werden immer ausgewechselt, solange Wechsel übrig sind
   const replacement = bestBenchFor(state, side, victim.pos)
   if (side.subsUsed < MAX_SUBS && replacement) {
@@ -541,7 +582,7 @@ function simulateMinute(state: MatchState, rng: Rng) {
     const side = state[which]
     const drain = TUNING.conditionDrain * PRESSING_MOD[side.tactics.pressing].drain * (side.mods?.drain ?? 1)
     for (const op of side.onPitch) {
-      side.condition[op.playerId] = Math.max(0, (side.condition[op.playerId] ?? 100) - drain * (0.85 + rng.random() * 0.3))
+      side.condition[op.playerId] = Math.max(0, (side.condition[op.playerId] ?? 100) - drain * drainWeight(traitsIn(state, op.playerId)) * (0.85 + rng.random() * 0.3))
     }
   }
 
@@ -575,21 +616,21 @@ function simulateMinute(state: MatchState, rng: Rng) {
       pGoal = setPieceChance(state, setPiece, shooter.playerId, gkOp ? gkOp.playerId : undefined, side.mods?.setPieces ?? 1)
     } else {
       const shooterEff = effective(state, side, shooter)
-      pGoal = Math.min(0.75, TUNING.goalBase * insAtt.goal * (shooterEff / Math.max(10, rd1.gk)) ** TUNING.goalExp)
+      pGoal = Math.min(0.75, TUNING.goalBase * insAtt.goal * finishing(traitsIn(state, shooter.playerId)) * (shooterEff / Math.max(10, rd1.gk)) ** TUNING.goalExp)
     }
     const sp = setPiece ? { setPiece } : {}
     if (rng.random() < pGoal) {
       state.onTarget[idx(att)]++
       state.score[idx(att)]++
       const assistId = setPiece ? undefined : chooseAssist(state, side, shooter.playerId, rng)
-      pushEvent(state, { minute, type: 'goal', side: att, playerId: shooter.playerId, ...(assistId ? { assistId } : {}), ...sp })
+      pushEvent(state, { minute, type: 'goal', side: att, playerId: shooter.playerId, ...(assistId ? { assistId } : {}), ...sp, ...traitTag(state, 'goal', shooter.playerId, setPiece) })
     } else {
       const r = rng.random()
       // Elfmeter: meist hält der Torwart; Freistöße landen öfter in der Mauer bzw. daneben
       const [save, post, chance] = setPiece === 'penalty' ? [0.6, 0.72, 0.72] : setPiece === 'freekick' ? [0.35, 0.43, 0.43] : [0.38, 0.44, 0.62]
       if (r < save) {
         state.onTarget[idx(att)]++
-        pushEvent(state, { minute, type: 'save', side: att, playerId: shooter.playerId, assistId: gkOp?.playerId, ...sp })
+        pushEvent(state, { minute, type: 'save', side: att, playerId: shooter.playerId, assistId: gkOp?.playerId, ...sp, ...traitTag(state, 'save', shooter.playerId, setPiece, gkOp?.playerId) })
       } else if (r < post) {
         pushEvent(state, { minute, type: 'post', side: att, playerId: shooter.playerId, ...sp })
       } else if (r < chance) {
@@ -607,29 +648,29 @@ function simulateMinute(state: MatchState, rng: Rng) {
     const side = state[which]
     const k = PRESSING_MOD[side.tactics.pressing].cards * (which === def ? 1.3 : 0.7)
     if (rng.random() < TUNING.yellowPerMinute * k) {
-      const off = chooseOffender(side, rng)
+      const off = chooseOffender(state, side, rng)
       if (off) {
         if (side.booked.includes(off.playerId)) {
           // Verwarnte Spieler halten sich meist zurück
           if (rng.chance(0.3)) {
             state.yellow[idx(which)]++
-            pushEvent(state, { minute, type: 'secondYellow', side: which, playerId: off.playerId })
+            pushEvent(state, { minute, type: 'secondYellow', side: which, playerId: off.playerId, ...traitTag(state, 'secondYellow', off.playerId) })
             sendOff(state, which, off.playerId)
           }
         } else {
           side.booked.push(off.playerId)
           state.yellow[idx(which)]++
-          pushEvent(state, { minute, type: 'yellow', side: which, playerId: off.playerId })
+          pushEvent(state, { minute, type: 'yellow', side: which, playerId: off.playerId, ...traitTag(state, 'yellow', off.playerId) })
         }
       }
     } else if (rng.random() < TUNING.redPerMinute * k) {
-      const off = chooseOffender(side, rng)
+      const off = chooseOffender(state, side, rng)
       if (off) {
-        pushEvent(state, { minute, type: 'red', side: which, playerId: off.playerId })
+        pushEvent(state, { minute, type: 'red', side: which, playerId: off.playerId, ...traitTag(state, 'red', off.playerId) })
         sendOff(state, which, off.playerId)
       }
     }
-    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute * (side.mods?.injury ?? 1) * sideInjuryRisk(side)) handleInjury(state, which, rng)
+    if (side.onPitch.length > 0 && rng.random() < TUNING.injuryPerMinute * (side.mods?.injury ?? 1) * sideInjuryRisk(state, side)) handleInjury(state, which, rng)
     aiSubstitutions(state, which, rng)
   }
 }
@@ -682,7 +723,7 @@ function penaltyKick(state: MatchState, rng: Rng) {
   const keeper = state[other(which)].onPitch.find((op) => op.pos === 'TW') ?? state[other(which)].onPitch[0]
   const shooter = state.roster[takerId]?.strength ?? 50
   const gk = keeper ? (state.roster[keeper.playerId]?.strength ?? 50) : 30
-  const p = Math.max(0.55, Math.min(0.92, 0.76 + (shooter - gk) * 0.003))
+  const p = Math.max(0.5, Math.min(0.92, 0.76 + (shooter - gk) * 0.003 - penaltyKeeperMalus(traitsIn(state, keeper?.playerId))))
   const scored = rng.chance(p)
   if (scored) so.score[i]++
   so.kicks++

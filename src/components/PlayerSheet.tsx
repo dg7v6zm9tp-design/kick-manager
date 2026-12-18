@@ -12,7 +12,7 @@ import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
-import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
+import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar, TraitList } from './PlayerBits'
 import { PlayerFace } from './Face'
 import { GrowthChart } from './GrowthChart'
 import { Feedback } from './TransferActions'
@@ -95,6 +95,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   : `noch ${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`}
           </Item>
         </dl>
+        <TraitList player={p} />
         {p.teamId === game.userTeamId && !youth && !game.gameOver && <MoraleBox game={game} player={p} />}
         <div className="grid grid-cols-6 gap-1 rounded-2xl bg-panel2 p-3 text-center text-sm">
           <Item label="Spiele">{p.stats.apps}</Item>

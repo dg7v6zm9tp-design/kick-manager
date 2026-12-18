@@ -3,6 +3,7 @@ import { fitnessLevel } from '../engine/fitness'
 import { formatGrade, gradeTone } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { moraleLevel } from '../engine/morale'
+import { TRAITS, traitsOf, type TraitId } from '../engine/traits'
 import type { Player, Position } from '../types'
 import { IconClose } from './Icons'
 
@@ -106,6 +107,43 @@ export function FavoriteMark() {
     <span className="inline-flex shrink-0 text-draw" title="Publikumsliebling" aria-label="Publikumsliebling" role="img">
       <HeartIcon />
     </span>
+  )
+}
+
+/** Eigenschaft als Chip; Schwächen in der Farbe für Niederlagen */
+export function TraitChip({ id }: { id: TraitId }) {
+  const t = TRAITS[id]
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+        t.negative ? 'bg-loss/15 text-loss' : 'bg-panel2 text-ink ring-1 ring-line'
+      }`}
+    >
+      {t.negative && <span className="sr-only">Schwäche: </span>}
+      {t.label}
+    </span>
+  )
+}
+
+/** Eigenschaften eines Spielers mit Erklärung */
+export function TraitList({ player }: { player: Pick<Player, 'id' | 'position'> }) {
+  const traits = traitsOf(player)
+  return (
+    <div>
+      <div className="mb-1.5 text-xs text-mut">Eigenschaften</div>
+      {traits.length === 0 ? (
+        <p className="text-sm text-mut">Keine besonderen Eigenschaften.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {traits.map((id) => (
+            <li key={id} className="grid justify-items-start gap-0.5 text-sm">
+              <TraitChip id={id} />
+              <span className="text-mut">{TRAITS[id].text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

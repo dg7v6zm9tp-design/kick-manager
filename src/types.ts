@@ -236,7 +236,27 @@ export interface MatchEvent {
   pens?: [number, number]
   /** Abschluss nach Elfmeter oder direktem Freistoß */
   setPiece?: SetPiece
+  /** Eigenschaft, die das Ereignis geprägt hat (Ticker) */
+  trait?: TraitId
 }
+
+/** Spielereigenschaften (src/engine/traits.ts) */
+export type TraitId =
+  | 'kopfball'
+  | 'schnell'
+  | 'techniker'
+  | 'torjaeger'
+  | 'spielmacher'
+  | 'zweikampf'
+  | 'fuehrung'
+  | 'standard'
+  | 'ausdauer'
+  | 'robust'
+  | 'fleissig'
+  | 'reflexe'
+  | 'elfmeterkiller'
+  | 'anfaellig'
+  | 'heissporn'
 
 export interface MatchStats {
   /** Ballbesitz in Prozent */

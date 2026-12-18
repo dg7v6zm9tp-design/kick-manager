@@ -201,6 +201,15 @@ Transfers, Live-Ticker.
   mit dem Alter kommen Bart (unter 18 keiner, mit 18 höchstens Stoppeln), graue Haare
   (ab 30–42), Geheimratsecken und Falten (ab 30). Trikot in den Vereinsfarben.
   Neue Merkmale in faceOf nur hinten anhängen, sonst ändern sich alle Gesichter.
+- Spielereigenschaften (src/engine/traits.ts): 0–2 je Spieler (etwa 55 % haben mindestens
+  eine), fest aus ID und Position, nichts davon im Speicherstand; neue Eigenschaften nur
+  hinten anhängen. Kopfballstark, Schnell, Techniker, Torjäger, Spielmacher, Zweikampfstark,
+  Führungsspieler, Standardspezialist, Ausdauernd, Robust, Trainingsfleißig, Glanzparaden und
+  Elfmeterkiller (nur Torhüter), Schwächen Verletzungsanfällig und Heißsporn. Wirkung in der
+  Match-Engine (Mannschaftsteile bis +6 % je Spieler, Schützen- und Vorlagengewicht,
+  Abschluss, Karten ×2, Verletzungen ×2,2 bzw. ×0,45, Kraftverlust ×0,8, Führung +1 % für
+  höchstens zwei, Freistoß +10, Elfmeter −8 Prozentpunkte gegen Elfmeterkiller), beim
+  Training (Fleißig ×1,5 Entwicklung) und im Ticker (eigene Sätze ohne Zufall).
 - Spielerwerte: Stärke 1–100, Alter 17–36 (U19 ab 15), Form 1–10, Potenzial,
   Marktwert in Euro, Vertragslaufzeit in Saisons
 - Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2

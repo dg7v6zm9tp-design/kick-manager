@@ -1,6 +1,6 @@
 // Tickertexte. Platzhalter: {spieler} {team} {gegner} {vorlage} {torwart}
 // {rein} {raus} {stand} {heim} {gast} {stadion} {runde}
-import type { MatchEventType, SetPiece } from '../types'
+import type { MatchEventType, SetPiece, TraitId } from '../types'
 
 export const COMMENTARY: Record<MatchEventType, string[]> = {
   kickoff: [
@@ -274,3 +274,71 @@ export const ASSIST_SUFFIX = [
   '{vorlage} mit dem feinen Pass.',
   'Klasse Zuspiel von {vorlage}.',
 ]
+
+/** Ticker zu Ereignissen, die eine Spielereigenschaft geprägt hat */
+export const TRAIT_COMMENTARY: Partial<Record<TraitId, Partial<Record<MatchEventType, string[]>>>> = {
+  kopfball: {
+    goal: [
+      'Flanke, {spieler} steigt am höchsten – Kopfball, Tor! {stand}.',
+      'Kopfballungeheuer {spieler}! Wuchtig ins Netz – {stand}.',
+      '{spieler} schraubt sich hoch und nickt ein. {stand}!',
+      'Ecke, Kopfball {spieler} – unhaltbar! {stand}.',
+    ],
+  },
+  torjaeger: {
+    goal: [
+      'Typisch {spieler}: eine Chance, ein Tor. {stand}!',
+      'Der Torjäger schlägt zu – {spieler} trifft zum {stand}.',
+      '{spieler} riecht den Braten und staubt ab. {stand}.',
+      'Knipser {spieler} lässt sich das nicht nehmen – {stand}!',
+    ],
+  },
+  schnell: {
+    goal: [
+      '{spieler} lässt alle stehen und vollendet zum {stand}!',
+      'Tempo! {spieler} ist auf und davon – {stand}.',
+      'Steilpass, {spieler} sprintet allen davon und trifft. {stand}!',
+    ],
+  },
+  techniker: {
+    goal: [
+      'Feine Technik: {spieler} tanzt zwei Gegner aus und trifft – {stand}.',
+      'Mit links, mit rechts, Tor! {spieler} zaubert zum {stand}.',
+      '{spieler} lupft den Ball über den Torwart – {stand}!',
+    ],
+  },
+  standard: {
+    goal: [
+      'Freistoßspezialist {spieler} zirkelt den Ball ins Eck – {stand}!',
+      'Wie gemalt! {spieler} verwandelt den Freistoß zum {stand}.',
+      'Über die Mauer, ins Tor: {spieler} kann es einfach. {stand}.',
+    ],
+  },
+  reflexe: {
+    save: [
+      'Glanzparade! {torwart} fischt den Schuss von {spieler} aus dem Winkel.',
+      'Was für Reflexe von {torwart} gegen {spieler}!',
+      '{torwart} fliegt und pariert – {spieler} fasst sich an den Kopf.',
+    ],
+  },
+  elfmeterkiller: {
+    save: [
+      'Elfmeterkiller {torwart}! Er ahnt die Ecke und hält gegen {spieler}.',
+      '{torwart} hat es wieder getan – Elfmeter von {spieler} gehalten!',
+      '{spieler} läuft an, {torwart} bleibt stehen und pariert. Der Elfmeterkiller!',
+    ],
+  },
+  heissporn: {
+    yellow: [
+      'Heißsporn {spieler} kann sich nicht beherrschen – Gelb.',
+      '{spieler} rauscht wieder mal zu spät rein. Gelb!',
+      'Gelb für {spieler}, der schon wieder mit dem Schiedsrichter diskutiert.',
+    ],
+    secondYellow: ['Heißsporn {spieler} fliegt mit Gelb-Rot – das musste ja kommen.', '{spieler} verliert die Nerven: Gelb-Rot!'],
+    red: ['Rot für Heißsporn {spieler}! Völlig überzogen.', '{spieler} sieht glatt Rot – das hat sich angebahnt.'],
+  },
+  anfaellig: {
+    injury: ['{spieler} greift sich an den Oberschenkel – nicht schon wieder!', 'Die nächste Verletzung für {spieler}. Bitter.', '{spieler} muss raus – die Verletzungssorgen reißen nicht ab.'],
+  },
+}
+

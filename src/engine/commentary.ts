@@ -1,5 +1,5 @@
 // Erzeugt abwechslungsreiche Tickertexte aus Match-Ereignissen.
-import { ASSIST_SUFFIX, COMMENTARY, SET_PIECE_COMMENTARY, type SetPieceOutcome } from '../data/commentary'
+import { ASSIST_SUFFIX, COMMENTARY, SET_PIECE_COMMENTARY, TRAIT_COMMENTARY, type SetPieceOutcome } from '../data/commentary'
 import type { MatchEvent, MatchEventType } from '../types'
 import { createRng, hashSeed } from './rng'
 
@@ -62,7 +62,12 @@ export function buildTicker(events: MatchEvent[], ctx: TickerContext, seed: numb
       runde: ctx.round,
     }
     const setPiece = e.setPiece ? SET_PIECE_COMMENTARY[e.setPiece][e.type as SetPieceOutcome] : undefined
-    let text = setPiece ? fill(choose(`${e.setPiece}:${e.type}`, setPiece), values) : fill(choose(e.type, COMMENTARY[e.type]), values)
+    const trait = e.trait ? TRAIT_COMMENTARY[e.trait]?.[e.type] : undefined
+    let text = trait
+      ? fill(choose(`${e.trait}:${e.type}`, trait), values)
+      : setPiece
+        ? fill(choose(`${e.setPiece}:${e.type}`, setPiece), values)
+        : fill(choose(e.type, COMMENTARY[e.type]), values)
     if (e.type === 'goal' && e.assistId) text += ' ' + fill(choose('assist', ASSIST_SUFFIX), values)
     return text
   })
