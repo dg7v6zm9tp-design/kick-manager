@@ -1,22 +1,24 @@
 // Nachwuchs: Die U19 des eigenen Vereins spielt in einer eigenen Jugendliga
 // (Schnellsimulation mit Torschützen). Jedes Jahr kommen neue Talente (15–16 Jahre),
 // wer 19 wird, muss hochgezogen werden oder verlässt den Verein. Das
-// Jugendscouting verbessert die Qualität der Neuzugänge.
+// Jugendscouting verbessert die Qualität der Neuzugänge, die Jugendakademie
+// (src/engine/academy.ts) bestimmt Plätze, Zahl der Zugänge und Entwicklung.
 import type { GameState, League, MatchEvent, Player, Position, Team } from '../types'
 import { unlockAchievements } from './achievements'
+import { ACADEMY_LEVELS, academyBuildCost, academyCapacity, academyLevel, MAX_ACADEMY, theAcademy, toAcademy } from './academy'
 import { careerLine } from './stats'
 import { book } from './finance'
 import { generatePlayer, type IdSource } from './generator'
 import { squadOf, teamById, userLeague } from './query'
 import { quickScore, ratingsOf } from './quicksim'
-import type { Rng } from './rng'
+import { createRng, type Rng } from './rng'
 import { MAX_SQUAD, nextShirt, type TransferResult } from './transfers'
 import { levelMean } from './world'
 import { roundMoney, salaryFor, marketValue } from './value'
 
 export const YOUTH_LEAGUE_ID = 'jugend'
 export const YOUTH_LEAGUE_SIZE = 10
-/** Größe des U19-Kaders zu Saisonbeginn */
+/** Größe des U19-Kaders zu Saisonbeginn (kleinste Akademie) */
 export const YOUTH_SQUAD = 18
 /** Mit 19 ist man zu alt für die U19 */
 export const YOUTH_MAX_AGE = 18
@@ -27,6 +29,8 @@ export const YOUTH_SCOUT_LABELS = ['Kein Scouting', 'Region', 'Bayern', 'Deutsch
 const POSITIONS: Position[] = ['TW', 'TW', 'IV', 'IV', 'IV', 'AV', 'AV', 'AV', 'ZM', 'ZM', 'ZM', 'OM', 'OM', 'FL', 'FL', 'ST', 'ST', 'ST']
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
+/** erster Buchstabe groß */
+const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 export function youthIdOf(teamId: string): string {
   return `y-${teamId}`
@@ -118,6 +122,16 @@ function youthCopy(club: Team, rating: number): Team {
   }
 }
 
+/**
+ * Neue Talente zu Saisonbeginn: etwa ein Viertel der Plätze (mehr mit gutem
+ * Scouting), nach einem Ausbau mindestens die Hälfte der freien Plätze – nie mehr als frei sind.
+ */
+export function youthIntake(rng: Rng, capacity: number, current: number, scout: number): number {
+  const free = Math.max(0, capacity - current)
+  const base = rng.int(Math.round((capacity * 4) / 18), Math.round((capacity * 5) / 18)) + (scout >= 2 ? Math.max(1, Math.round(capacity / 18)) : 0)
+  return Math.min(free, Math.max(base, Math.ceil(free / 2)))
+}
+
 export interface YouthNews {
   text: string
 }
@@ -135,6 +149,10 @@ export function setupYouth(state: GameState, rng: Rng, ids: IdSource, schedule: 
   const level = userLeague(state).level
   const ownId = youthIdOf(club.id)
   let own = state.teams.find((t) => t.id === ownId)
+  // Die Akademie gehört zum Verein: Stufe beim ersten Mal festhalten
+  const academy = (club.academy ??= academyLevel(state))
+  const capacity = academyCapacity(academy)
+  const keepers = capacity >= 32 ? 3 : 2
 
   // fremde Jugendteams (Gegner der Vorsaison, alter Verein) samt Spielern entfernen
   const drop = new Set(state.teams.filter((t) => t.youthOf && t.id !== ownId).map((t) => t.id))
@@ -145,10 +163,11 @@ export function setupYouth(state: GameState, rng: Rng, ids: IdSource, schedule: 
   if (!own) {
     own = youthCopy(club, youthLevelStrength(level))
     state.teams.push(own)
-    POSITIONS.forEach((pos, i) => {
-      const p = createYouthPlayer(rng, ids, own!.id, level, 15 + (i % 4), pos, state.youthScout)
+    const size = Math.max(YOUTH_SQUAD, Math.round(capacity * 0.9))
+    for (let i = 0; i < size; i++) {
+      const p = createYouthPlayer(rng, ids, own.id, level, 15 + (i % 4), POSITIONS[i % POSITIONS.length], state.youthScout)
       state.players[p.id] = p
-    })
+    }
   } else {
     // Vereinsdaten (Farben, Wappen) aktuell halten
     Object.assign(own, { ...youthNames(club), colors: club.colors, crest: club.crest })
@@ -160,7 +179,8 @@ export function setupYouth(state: GameState, rng: Rng, ids: IdSource, schedule: 
         p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
       }
     }
-    const intake = rng.int(4, 5) + (state.youthScout >= 2 ? 1 : 0)
+    const intake = youthIntake(rng, capacity, squadOf(state, own.id).length, state.youthScout)
+    if (intake === 0) news.push(`${cap1(theAcademy(ACADEMY_LEVELS[academy]))} ist voll – in diesem Jahr kommen keine neuen Talente. Ziehe Spieler hoch, gib welche ab oder baue aus.`)
     const fresh: Player[] = []
     for (let i = 0; i < intake; i++) {
       const p = createYouthPlayer(rng, ids, own.id, level, rng.int(15, 16), rng.pick(POSITIONS), state.youthScout)
@@ -170,7 +190,7 @@ export function setupYouth(state: GameState, rng: Rng, ids: IdSource, schedule: 
     const best = fresh.sort((a, b) => b.potential - a.potential)[0]
     if (best) news.push(`${fresh.length} Talente kommen in die U19 – das größte: ${best.firstName} ${best.lastName} (${best.position}, ${best.age} J., Potenzial ${best.potential}).`)
     // Torhüter sichern
-    while (squadOf(state, own.id).filter((p) => p.position === 'TW').length < 2) {
+    while (squadOf(state, own.id).filter((p) => p.position === 'TW').length < keepers) {
       const p = createYouthPlayer(rng, ids, own.id, level, rng.int(15, 17), 'TW', state.youthScout)
       state.players[p.id] = p
     }
@@ -369,4 +389,58 @@ export function renewYouthScout(state: GameState): string | null {
   const changed = level !== state.youthScout
   state.youthScout = level
   return changed ? `Das Geld reicht nicht – das Jugendscouting wird auf „${YOUTH_SCOUT_LABELS[level]}“ zurückgestuft.` : null
+}
+
+/**
+ * Jugendakademie um eine Stufe ausbauen. Ein Teil der neuen Plätze wird sofort
+ * mit Talenten besetzt, der Rest füllt sich mit den nächsten Jahrgängen.
+ */
+export function upgradeAcademy(prev: GameState): TransferResult {
+  const current = academyLevel(prev)
+  if (prev.gameOver) return { state: prev, outcome: 'fehler', message: 'Ohne Verein lässt sich nichts ausbauen.' }
+  if (current >= MAX_ACADEMY) return { state: prev, outcome: 'fehler', message: 'Die Jugendakademie ist schon voll ausgebaut.' }
+  const team = teamById(prev, prev.userTeamId)
+  const next = current + 1
+  const cost = academyBuildCost(team, next)
+  if (cost > team.balance) return { state: prev, outcome: 'fehler', message: `Dafür fehlt das Geld (${cost.toLocaleString('de-DE')} €).` }
+  const state = structuredClone(prev)
+  const club = teamById(state, state.userTeamId)
+  const def = ACADEMY_LEVELS[next]
+  if (cost > 0) book(state, club.id, -cost, 'akademie', `Ausbau ${toAcademy(def)}`)
+  club.academy = next
+  const own = youthTeam(state)
+  let added = 0
+  if (own) {
+    const rng = createRng(state.rngState)
+    const ids: IdSource = { next: (prefix) => `${prefix}${state.nextId++}` }
+    const level = userLeague(state).level
+    const room = Math.max(0, def.capacity - squadOf(state, own.id).length)
+    added = Math.min(room, Math.round((def.capacity - academyCapacity(current)) * 0.4))
+    for (let i = 0; i < added; i++) {
+      const p = createYouthPlayer(rng, ids, own.id, level, rng.int(15, 16), rng.pick(POSITIONS), state.youthScout)
+      state.players[p.id] = p
+    }
+    state.rngState = rng.getState()
+  }
+  unlockAchievements(state)
+  const text = `${cap1(theAcademy(def))} ist eröffnet: ${def.capacity} Plätze für Talente${added > 0 ? `, ${added} neue Talente sind sofort dabei` : ''}.`
+  state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'info' })
+  return { state, outcome: 'angenommen', message: text }
+}
+
+/** Jugendakademie um eine Stufe zurückbauen: spart Unterhalt ab der nächsten Saison, kein Geld zurück */
+export function downgradeAcademy(prev: GameState): TransferResult {
+  const current = academyLevel(prev)
+  if (prev.gameOver) return { state: prev, outcome: 'fehler', message: 'Ohne Verein lässt sich nichts zurückbauen.' }
+  if (current <= 0) return { state: prev, outcome: 'fehler', message: 'Kleiner geht es nicht.' }
+  const state = structuredClone(prev)
+  const club = teamById(state, state.userTeamId)
+  club.academy = current - 1
+  const def = ACADEMY_LEVELS[current - 1]
+  const over = youthSquad(state).length - def.capacity
+  return {
+    state,
+    outcome: 'angenommen',
+    message: `Zurückgebaut ${toAcademy(def)} (${def.capacity} Plätze).${over > 0 ? ` ${over} Talente zu viel: Bis wieder Platz ist, kommen keine neuen.` : ''}`,
+  }
 }

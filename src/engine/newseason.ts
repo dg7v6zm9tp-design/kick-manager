@@ -14,13 +14,14 @@ import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
 import { closeCareerSeason, resetSeasonStats } from './stats'
-import { renewYouthScout, setupYouth } from './youth'
+import { renewYouthScout, setupYouth, youthIdOf } from './youth'
+import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { aiMarket, trimTicker } from './market'
 import { settleMorale } from './morale'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
-import { marketValue, roundMoney, salaryFor } from './value'
+import { formatMoney, marketValue, roundMoney, salaryFor } from './value'
 import { budgetFor, levelDef, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -175,8 +176,18 @@ export function startNewSeason(prev: GameState): GameState {
 
   // 5. Karrieredaten sichern, dann Entwicklung und Karriereende
   closeCareerSeason(state)
+  const ownYouth = youthIdOf(userId)
+  const academy = academyLevel(state)
   for (const p of Object.values(state.players)) {
     developPlayer(p, rng)
+    if (p.teamId === ownYouth && academy > 0) {
+      // Talente der Jugendakademie entwickeln sich schneller
+      const extra = Math.min(academyGrowth(academy, rng), Math.max(0, p.potential - p.strength))
+      if (extra > 0) {
+        p.strength += extra
+        p.marketValue = marketValue(p.strength, p.age, p.potential)
+      }
+    }
     if (rng.chance(retirementChance(p.age, p.teamId !== null))) {
       if (p.teamId === userId) userNews.push({ text: retireOrLeaveText(p), kind: 'info' })
       delete state.players[p.id]
@@ -290,18 +301,26 @@ export function startNewSeason(prev: GameState): GameState {
   const [levelLow, levelHigh] = levelDef(league.level).strength
   for (const team of detailed) {
     const squad = squadOf(state, team.id)
-    const pay = payroll(state, team.id)
+    const total = payroll(state, team.id)
+    // Gehälter, die nur über eine Umschichtung vom Konto möglich waren, wachsen nicht ins Budget hinein
+    const pay = team.id === userId && sameClub && state.budgetShift > 0 ? Math.min(total, team.salaryBudget) : total
     if (team.id === userId) {
       if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * 1.08, budgetFor(team.rating)))
       else if (userMove === 'auf') team.salaryBudget = roundMoney(Math.max(pay * 1.1, team.salaryBudget * 1.25, budgetFor(levelLow + 2)))
       else if (userMove === 'ab') {
         team.salaryBudget = roundMoney(Math.max(budgetFor(levelHigh), team.salaryBudget * 0.7))
-        if (pay > team.salaryBudget) {
+        if (total > team.salaryBudget) {
           userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
         }
       } else {
         const factor = lastSummary?.objectiveMet ? 1.06 : 0.98
         team.salaryBudget = roundMoney(Math.max(pay * 1.05, team.salaryBudget * factor))
+      }
+      if (sameClub && userMove !== 'ab' && total > team.salaryBudget) {
+        userNews.push({
+          text: `Die Gehälter liegen ${formatMoney(total - team.salaryBudget)} über dem Gehaltsbudget – schichte Geld vom Konto um oder gib Spieler ab, bevor du neue holst.`,
+          kind: 'vorstand',
+        })
       }
       team.lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     } else {
@@ -319,8 +338,10 @@ export function startNewSeason(prev: GameState): GameState {
   rememberCupWinners(state)
   createCups(state, rng)
   const euroNews = createEuro(state, euroEntrants, rng)
+  state.budgetShift = 0
   const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   const scoutNews = renewYouthScout(state)
+  const academyNews = payAcademyUpkeep(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
   openSponsorTalks(state, rng)
   state.potm = []
@@ -343,6 +364,7 @@ export function startNewSeason(prev: GameState): GameState {
   for (const text of euroNews) push(text, 'info')
   for (const text of youthNews) push(text, 'info')
   if (scoutNews) push(scoutNews, 'vorstand')
+  if (academyNews) push(academyNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
 

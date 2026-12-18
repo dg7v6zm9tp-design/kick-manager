@@ -1,7 +1,7 @@
 // Transfermarkt: Kaufen, Verkaufen, Gegenangebote, KI-Angebote, Transferfenster.
 import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } from '../types'
 import { aiLineup } from './ai'
-import { book, payroll } from './finance'
+import { book, payroll, salaryCap } from './finance'
 import { autoLineup, repairLineup } from './lineup'
 import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { createRng, hashSeed, type Rng } from './rng'
@@ -74,7 +74,7 @@ export function buyBlocker(state: GameState, p: Player, cost: number): string | 
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
-  if (payroll(state, user.id) + newSalary(p) > user.salaryBudget) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  if (payroll(state, user.id) + newSalary(p) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
   if (p.teamId && squadOf(state, p.teamId).length <= MIN_SQUAD) return 'Der Verein hat zu wenige Spieler und verkauft nicht.'
   return null
 }
@@ -410,7 +410,7 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
   if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
   const user = teamById(state, state.userTeamId)
   const pay = salary ?? contractAsk(state, p, years)
-  if (payroll(state, user.id) - p.salary + pay > user.salaryBudget) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
+  if (payroll(state, user.id) - p.salary + pay > salaryCap(state, user)) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
   return null
 }
 

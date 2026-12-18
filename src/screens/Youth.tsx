@@ -8,6 +8,7 @@ import { Feedback } from '../components/TransferActions'
 import { Button, Card, Empty, Tabs, Title } from '../components/ui'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { MAX_SQUAD } from '../engine/transfers'
+import { ACADEMY_LEVELS, academyBuildCost, academyLevel, academyUpkeep, MAX_ACADEMY, toAcademy } from '../engine/academy'
 import { formatMoney } from '../engine/value'
 import {
   YOUTH_MAX_AGE,
@@ -23,13 +24,15 @@ import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Match, Player } from '../types'
 import { sortPlayers } from './Squad'
 
-type Tab = 'kader' | 'tabelle' | 'spiele'
+type Tab = 'kader' | 'akademie' | 'tabelle' | 'spiele'
+type AgeFilter = 'alle' | 15 | 16 | 17 | 18
 
 export function Youth() {
   const game = useGame((s) => s.game)!
   const go = useGame((s) => s.go)
   const [tab, setTab] = useState<Tab>('kader')
   const [openId, setOpenId] = useState<string | null>(null)
+  const [age, setAge] = useState<AgeFilter>('alle')
   const team = youthTeam(game)
   const league = youthLeague(game)
   const club = teamById(game, game.userTeamId)
@@ -46,7 +49,9 @@ export function Youth() {
     )
   }
 
-  const squad = sortPlayers(youthSquad(game), 'position')
+  const all = youthSquad(game)
+  const squad = sortPlayers(age === 'alle' ? all : all.filter((p) => Math.min(p.age, YOUTH_MAX_AGE) === age), 'position')
+  const capacity = ACADEMY_LEVELS[academyLevel(game)].capacity
   const table = leagueTable(game, league)
   const place = table.findIndex((r) => r.teamId === team.id) + 1
   const row = table[place - 1]
@@ -59,7 +64,7 @@ export function Youth() {
         <div className="min-w-0 flex-1">
           <Title>{team.name}</Title>
           <p className="text-sm text-mut num">
-            {league.name} · {row.played > 0 ? `Platz ${place} · ${row.points} Punkte` : `${league.matchdays.length} Spieltage`}
+            {league.name} · {row.played > 0 ? `Platz ${place} · ${row.points} Punkte` : `${league.matchdays.length} Spieltage`} · {all.length}/{capacity} Plätze
           </p>
         </div>
       </Card>
@@ -70,8 +75,10 @@ export function Youth() {
       <Tabs<Tab>
         value={tab}
         onChange={setTab}
+        fit
         options={[
-          { id: 'kader', label: `Spieler (${squad.length})` },
+          { id: 'kader', label: `Spieler (${all.length})` },
+          { id: 'akademie', label: 'Akademie' },
           { id: 'tabelle', label: 'Tabelle' },
           { id: 'spiele', label: 'Spiele' },
         ]}
@@ -83,6 +90,22 @@ export function Youth() {
             <p className="px-2 pb-2 text-xs text-mut">
               Potenzial in Klammern. Wer {YOUTH_MAX_AGE} ist, spielt seine letzte U19-Saison – hol ihn rechtzeitig in den Kader.
             </p>
+            <div className="flex flex-wrap gap-1 px-2 pb-2" role="group" aria-label="Jahrgang">
+              {(['alle', 18, 17, 16, 15] as const).map((a) => {
+                const n = a === 'alle' ? all.length : all.filter((p) => Math.min(p.age, YOUTH_MAX_AGE) === a).length
+                return (
+                  <button
+                    key={a}
+                    aria-pressed={age === a}
+                    onClick={() => setAge(a)}
+                    className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${age === a ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+                  >
+                    {a === 'alle' ? 'Alle' : `${a} J.`} <span className="num opacity-75">{n}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {squad.length === 0 && <Empty>Kein Spieler in diesem Jahrgang.</Empty>}
             <ul className="grid gap-1">
               {squad.map((p) => (
                 <li key={p.id}>
@@ -109,6 +132,12 @@ export function Youth() {
               ))}
             </ul>
           </Card>
+        </>
+      )}
+
+      {tab === 'akademie' && (
+        <>
+          <Academy game={game} />
           <YouthScouting game={game} />
         </>
       )}
@@ -146,6 +175,62 @@ function YouthActions({ game, player }: { game: GameState; player: Player }) {
       </Button>
       <Feedback fb={fb} />
     </div>
+  )
+}
+
+/** Ausbaustufe der Jugendakademie */
+function Academy({ game }: { game: GameState }) {
+  const change = useGame((s) => s.changeAcademy)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const club = teamById(game, game.userTeamId)
+  const level = academyLevel(game)
+  const def = ACADEMY_LEVELS[level]
+  const next = ACADEMY_LEVELS[level + 1]
+  const cost = next ? academyBuildCost(club, level + 1) : 0
+  const players = youthSquad(game).length
+  return (
+    <Card className="grid gap-3">
+      <div>
+        <Title>Jugendakademie</Title>
+        <p className="mt-1 text-sm text-mut">
+          Mehr Plätze bringen jedes Jahr mehr Talente, bessere Anlagen lassen sie schneller wachsen. Der Unterhalt wird zum Saisonstart fällig.
+        </p>
+      </div>
+      <ol className="grid gap-1" aria-label="Ausbaustufen">
+        {ACADEMY_LEVELS.map((l, i) => (
+          <li
+            key={l.name}
+            aria-current={i === level ? 'step' : undefined}
+            className={`rounded-xl px-3 py-2 text-sm ${i === level ? 'bg-club text-club-ink' : i < level ? 'bg-panel2' : 'bg-panel2 text-mut'}`}
+          >
+            <span className="block hyphens-auto break-words font-semibold">{l.name}</span>
+            <span className="block text-xs num opacity-80">
+              {l.capacity} Plätze{l.growth > 0 ? ` · +${l.growth.toLocaleString('de-DE')} Stärke/Saison` : ''} ·{' '}
+              {l.upkeep > 0 ? `Unterhalt ${formatMoney(academyUpkeep(club, i))}/Saison` : 'kein Unterhalt'}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm num">
+        Belegt: <b>{players}</b> von {def.capacity} Plätzen
+        {players > def.capacity && <span className="text-loss"> – zu viele, bis wieder Platz ist, kommen keine Talente</span>}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {next && (
+          <Button disabled={cost > club.balance || game.gameOver} onClick={() => setFb(change(1))}>
+            Ausbau {toAcademy(next)} · {formatMoney(cost)}
+          </Button>
+        )}
+        {level > 0 && (
+          <Button variant="ghost" onClick={() => setFb(change(-1))}>
+            Zurückbauen
+          </Button>
+        )}
+      </div>
+      {next && cost > club.balance && <p className="text-xs text-mut">Für den Ausbau fehlen {formatMoney(cost - club.balance)}.</p>}
+      {level === MAX_ACADEMY && <p className="text-xs text-mut">Voll ausgebaut.</p>}
+      <Feedback fb={fb} />
+    </Card>
   )
 }
 

@@ -11,7 +11,8 @@ import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from
 import { startNewSeason } from '../engine/newseason'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
-import { promoteYouth, releaseYouth, setYouthScout } from '../engine/youth'
+import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, upgradeAcademy } from '../engine/youth'
+import { shiftBudget } from '../engine/budget'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
 import { setStaff } from '../engine/staff'
@@ -152,6 +153,10 @@ export interface GameStore {
   promote: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
   setYouthScouting: (level: number) => TransferFeedback
+  /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
+  changeAcademy: (dir: 1 | -1) => TransferFeedback
+  /** Gehaltsbudget umschichten (Jahresbetrag; + = vom Konto ins Budget) */
+  shiftSalaryBudget: (amount: number) => TransferFeedback
   scout: (playerId: string) => TransferFeedback
 }
 
@@ -403,6 +408,8 @@ export const useGame = create<GameStore>((set, get) => ({
   promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
+  changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
+  shiftSalaryBudget: (amount) => applyTransfer(set, get, (g) => shiftBudget(g, amount)),
   scout: (playerId) => applyTransfer(set, get, (g) => startScouting(g, playerId)),
 }))
 

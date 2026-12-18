@@ -6,7 +6,7 @@ import { BuyActions } from '../components/TransferActions'
 import { TransferTicker } from '../components/TransferTicker'
 import { Button, Card, Empty, Stat, Tabs } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
-import { payroll } from '../engine/finance'
+import { payroll, salaryCap } from '../engine/finance'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { askingPrice, MAX_SQUAD, signingFee, transferWindow } from '../engine/transfers'
 import { formatMoney } from '../engine/value'
@@ -34,7 +34,7 @@ export function Market() {
   const user = teamById(game, game.userTeamId)
   const window = transferWindow(game)
   const squadSize = squadOf(game, user.id).length
-  const salaryRoom = user.salaryBudget - payroll(game, user.id)
+  const salaryRoom = salaryCap(game, user) - payroll(game, user.id)
   const openOffers = game.offers.filter((o) => o.status === 'offen')
 
   const rows = useMemo(() => {

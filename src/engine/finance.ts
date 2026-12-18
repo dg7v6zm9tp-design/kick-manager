@@ -22,12 +22,22 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   strafe: 'Strafen',
   personal: 'Mitarbeiter',
   europa: 'Europapokal',
+  akademie: 'Jugendakademie',
+  umbuchung: 'Umschichtung Gehaltsbudget',
 }
 
 export function payroll(state: Pick<GameState, 'players'>, teamId: string): number {
   let sum = 0
   for (const p of Object.values(state.players)) if (p.teamId === teamId) sum += p.salary
   return sum
+}
+
+/**
+ * Gehaltsrahmen: Gehaltsbudget plus Umschichtung der laufenden Saison (nur eigener
+ * Verein). Einnahmen und Kosten richten sich weiter nach dem Gehaltsbudget allein.
+ */
+export function salaryCap(state: Pick<GameState, 'userTeamId' | 'budgetShift'>, team: Team): number {
+  return team.salaryBudget + (team.id === state.userTeamId ? (state.budgetShift ?? 0) : 0)
 }
 
 /** Anteil des Gehaltsbudgets, den Zuschauer, Fernsehgeld und Sponsoren zusammen decken */

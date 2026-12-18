@@ -89,6 +89,7 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.press = null
   state.scouting = {}
   state.youthScout = 0
+  state.budgetShift = 0
   settleBuildOnLeave(state)
   state.ticket = NORMAL_TICKET
   state.sponsor = null

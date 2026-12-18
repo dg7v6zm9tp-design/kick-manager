@@ -85,6 +85,7 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     jobOffers: [],
     scouting: {},
     youthScout: 0,
+    budgetShift: 0,
     training: 'ausgewogen',
     ticket: NORMAL_TICKET,
     stadiumBuild: null,

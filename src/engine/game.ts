@@ -69,6 +69,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     jobOffers: [],
     scouting: {},
     youthScout: 0,
+    budgetShift: 0,
     training: 'ausgewogen',
     ticket: NORMAL_TICKET,
     stadiumBuild: null,

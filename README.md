@@ -11,11 +11,12 @@ jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1�
 im Pokal (DFB-, Toto- und Bezirkspokal) bis ins Elfmeterschießen zittern,
 mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mit
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
-Talente aus der eigenen U19 hochziehen, fremde Spieler scouten, das Stadion
+Talente aus der eigenen U19 hochziehen, die Jugendakademie auf bis zu 50 Plätze ausbauen,
+fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen
 und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
-Spieltags, Karrieredaten) und 29 Erfolge halten die Karriere fest. Vereinsnamen und
+Spieltags, Karrieredaten) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden.
 Läuft komplett im Browser, Spielstände liegen im localStorage
 (3 Speicherplätze, Export/Import als JSON). Als PWA installierbar.
@@ -36,10 +37,10 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/europe.ts` – europäische Vereine (Teilnehmer 2025/26) und Namenslisten nach Ländern
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote,
-  Spielanweisungen und Rollen, U19 und Jugendliga, Scouting, Training, Kondition, Noten,
+  Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
   Stadion und Sponsor,
-  Statistik und Erfolge, Transfers, Finanzen,
+  Statistik und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

@@ -61,11 +61,25 @@ Transfers, Live-Ticker.
   plus einige weitere), Länderkontingente wie 2025/26, Spieler erfunden. Prämien,
   höhere Zuschauerzahl und Eintrittspreise; KI-Vereine der eigenen Liga verlieren
   nach Europapokalspielen Kraft.
-- Eigene U19 (15–18 Jahre, 18 Spieler) spielt parallel in einer Jugendliga
+- Eigene U19 (15–18 Jahre) spielt parallel in einer Jugendliga
   mit 10 Teams (U19 von Vereinen der eigenen Liga), Schnellsimulation mit
   Torschützen. Hochziehen = Profivertrag über 3 Saisons; wer 19 wird und nicht
-  hochgezogen ist, verlässt den Verein. Jährlich 4–6 neue Talente, Jugendscouting
-  (Region/Bayern/Deutschland) verbessert Stärke und Potenzial.
+  hochgezogen ist, verlässt den Verein. Jugendscouting (Region/Bayern/Deutschland)
+  verbessert Stärke und Potenzial der Neuzugänge.
+- Jugendakademie (src/engine/academy.ts): Stufen Jugendabteilung, Nachwuchszentrum,
+  Leistungszentrum, Nachwuchsleistungszentrum, Jugendakademie mit 18/25/32/40/50 Plätzen
+  und +0/0,4/0,8/1,2/1,6 Stärke je Saison für Talente. Ausbau einmalig 5/10/18/30 % des
+  Gehaltsbudgets, Unterhalt je Saison 0,5/1/2/3 %, Rückbau kostenlos. Vereine bringen eine
+  Stufe nach Klasse mit (1./2. Liga 3, 3. Liga 2, Regionalliga 1, sonst 0); die Stufe
+  gehört zum Verein. Beim Start rund 90 % der Plätze belegt; jährlich kommt etwa ein
+  Viertel der Plätze neu (nach einem Ausbau mindestens die Hälfte der freien), nie mehr
+  als frei ist. Ein Ausbau besetzt sofort 40 % der neuen Plätze.
+- Gehaltsbudget umschichten (src/engine/budget.ts): Gehaltsrahmen = Gehaltsbudget +
+  Umschichtung der Saison. Konto → Budget (höchstens +50 %): Anteil je Spieltag mal
+  restliche Spieltage geht sofort vom Konto, je Ligaspieltag fließt der Anteil zurück.
+  Budget → Konto: nur ungenutztes Budget, sofort als Vorschuss, je Spieltag verrechnet.
+  Unterm Strich entsteht kein Geld; Einnahmen und Kosten hängen am Gehaltsbudget allein.
+  Zur neuen Saison verfällt die Umschichtung, Gehälter darüber wachsen nicht ins Budget.
 - Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
   nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
   gleichzeitig) verrät den genauen Wert.

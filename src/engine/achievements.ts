@@ -1,6 +1,7 @@
 // Erfolge: werden nach jedem Spieltag, zum Saisonstart, beim Jobwechsel und
 // beim Hochziehen von Talenten geprüft und bleiben dauerhaft freigeschaltet.
 import type { GameState, SeasonSummary } from '../types'
+import { MAX_ACADEMY } from './academy'
 import { userLeague } from './query'
 import { LAST_PLACE_GOAL } from './table'
 
@@ -168,6 +169,13 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: 'Bauherr',
     text: 'Schließe einen Stadionausbau ab.',
     done: (s) => (s.teams.find((t) => t.id === s.userTeamId)?.stadium.built ?? 0) > 0,
+  },
+  {
+    id: 'jugendakademie',
+    group: 'Verein',
+    title: 'Nachwuchsfabrik',
+    text: 'Baue die Jugendakademie auf die höchste Stufe aus.',
+    done: (s) => s.teams.find((t) => t.id === s.userTeamId)?.academy === MAX_ACADEMY,
   },
 ]
 

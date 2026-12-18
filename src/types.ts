@@ -127,6 +127,8 @@ export interface Team {
   youthOf?: string
   /** Europäischer Verein (nur Europapokal): Länderkürzel */
   country?: string
+  /** Ausbaustufe der Jugendakademie (0–4); fehlt = Standard der Spielklasse */
+  academy?: number
 }
 
 export interface Stadium {
@@ -295,6 +297,8 @@ export type LedgerKind =
   | 'strafe'
   | 'personal'
   | 'europa'
+  | 'akademie'
+  | 'umbuchung'
 
 export interface LedgerEntry {
   season: number
@@ -662,6 +666,11 @@ export interface GameState {
   scouting: Record<string, ScoutReport>
   /** Jugendscouting-Stufe 0–3 */
   youthScout: number
+  /**
+   * Umschichtung zwischen Kontostand und Gehaltsbudget in der laufenden Saison
+   * (Jahresbetrag in Euro; positiv = vom Konto ins Budget, negativ = Vorschuss aufs Konto)
+   */
+  budgetShift: number
   /** Trainingsschwerpunkt des eigenen Vereins */
   training: TrainingFocus
   /** Preisstufe der Eintrittskarten (Index in TICKET_LEVELS, 2 = normal) */
