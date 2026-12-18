@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
-import { PosBadge } from '../components/PlayerBits'
+import { PlayerAvatar } from '../components/Face'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { Feedback } from '../components/TransferActions'
 import { Button, Card, Empty, Tabs, Title } from '../components/ui'
@@ -111,9 +111,9 @@ export function Youth() {
                 <li key={p.id}>
                   <button
                     onClick={() => setOpenId(p.id)}
-                    className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2"
+                    className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_4.5rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2"
                   >
-                    <PosBadge pos={p.position} />
+                    <PlayerAvatar player={p} />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{playerName(p)}</span>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mut num">

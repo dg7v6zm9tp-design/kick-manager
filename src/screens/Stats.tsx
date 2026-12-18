@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Crest } from '../components/Crest'
+import { FaceCrest } from '../components/Face'
 import { IconLock, IconTable } from '../components/Icons'
 import { Pitch } from '../components/Pitch'
 import { PlayerSheet } from '../components/PlayerSheet'
@@ -87,7 +88,7 @@ function SeasonTab() {
                     className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left ${own ? 'bg-club/15' : 'hover:bg-panel2'}`}
                   >
                     <span className="w-7 shrink-0 text-xs text-mut num">{e.matchday}.</span>
-                    {team && <Crest team={team} size={22} />}
+                    <FaceCrest player={game.players[e.playerId]} team={team} size={34} />
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate font-semibold ${own ? 'text-club' : ''}`}>{e.name}</span>
                       <span className="block text-xs text-mut">
@@ -131,7 +132,7 @@ export function XiPitch({ game, xi, onPick }: { game: GameState; xi: XiEntry[]; 
               className={`absolute flex w-[23%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-white ${own ? 'bg-club/40 ring-2 ring-club' : 'bg-night/45'}`}
               style={{ left: `${left}%`, top: `${row.y}%` }}
             >
-              {team && <Crest team={team} size={22} />}
+              <FaceCrest player={game.players[x.playerId]} team={team} size={30} />
               <span className="w-full truncate text-[11px] font-bold leading-tight">{x.name.split(' ').slice(-1)[0]}</span>
               <span className="w-full truncate text-[10px] leading-tight text-white/80 num">
                 {x.grade !== undefined ? `Ø ${formatGrade(x.grade, 2)}` : `${x.apps} Sp`}

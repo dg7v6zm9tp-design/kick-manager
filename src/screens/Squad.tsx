@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { FitnessBar, FormMeter, GradeText, MoraleText, PosBadge, StatusTag } from '../components/PlayerBits'
+import { PlayerAvatar } from '../components/Face'
+import { FitnessBar, FormMeter, GradeText, MoraleText, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
@@ -119,7 +120,7 @@ export function Squad() {
       </div>
 
       <Card className="p-2">
-        <div className="hidden grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
+        <div className="hidden grid-cols-[2.75rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem] gap-2 px-2 pb-2 text-xs text-mut sm:grid">
           <span>Pos</span>
           <span>Name</span>
           <span className="text-center">Stärke</span>
@@ -136,9 +137,9 @@ export function Squad() {
             <li key={p.id}>
               <button
                 onClick={() => setOpenId(p.id)}
-                className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.5rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem]"
+                className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2 sm:grid-cols-[2.75rem_minmax(0,1fr)_4rem_4rem_3.5rem_3.5rem_3.5rem_6rem]"
               >
-                <PosBadge pos={p.position} />
+                <PlayerAvatar player={p} />
                 <span className="min-w-0">
                   <span className="flex items-center gap-2">
                     <span className="truncate font-semibold">{playerName(p)}</span>

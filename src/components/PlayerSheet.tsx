@@ -12,6 +12,7 @@ import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { FitnessBar, FitnessText, FormMeter, GradeText, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
+import { PlayerFace } from './Face'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 
@@ -27,22 +28,25 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
     <Sheet
       onClose={onClose}
       title={
-        <>
-          <div className="flex items-center gap-2">
-            <PosBadge pos={p.position} />
-            <span className="text-sm text-mut">{POSITION_LABEL[p.position]}</span>
-            <StatusTag p={p} />
-            {roles.map((r) => (
-              <span key={r} className="rounded bg-club/20 px-1.5 py-0.5 text-[11px] font-semibold text-club">
-                {r}
-              </span>
-            ))}
+        <div className="flex items-center gap-3">
+          <PlayerFace player={p} size={72} className="ring-2 ring-line" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <PosBadge pos={p.position} />
+              <span className="text-sm text-mut">{POSITION_LABEL[p.position]}</span>
+              <StatusTag p={p} />
+              {roles.map((r) => (
+                <span key={r} className="rounded bg-club/20 px-1.5 py-0.5 text-[11px] font-semibold text-club">
+                  {r}
+                </span>
+              ))}
+            </div>
+            <h3 className="mt-1 font-display text-3xl font-bold leading-tight">
+              {p.shirt > 0 && <span className="text-mut">{p.shirt} </span>}
+              {playerName(p)}
+            </h3>
           </div>
-          <h3 className="mt-1 font-display text-3xl font-bold leading-tight">
-            {p.shirt > 0 && <span className="text-mut">{p.shirt} </span>}
-            {playerName(p)}
-          </h3>
-        </>
+        </div>
       }
     >
       <div className="grid gap-4">

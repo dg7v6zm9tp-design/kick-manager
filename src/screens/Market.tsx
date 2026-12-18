@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Crest } from '../components/Crest'
-import { PosBadge, StatusTag } from '../components/PlayerBits'
+import { PlayerAvatar } from '../components/Face'
+import { StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { BuyActions } from '../components/TransferActions'
 import { TransferTicker } from '../components/TransferTicker'
@@ -118,8 +119,8 @@ export function Market() {
                 const team = p.teamId ? teamById(game, p.teamId) : null
                 return (
                   <li key={p.id}>
-                    <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)_4rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
-                      <PosBadge pos={p.position} />
+                    <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_4rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
+                      <PlayerAvatar player={p} />
                       <span className="min-w-0">
                         <span className="flex items-center gap-2">
                           <span className="truncate font-semibold">{playerName(p)}</span>

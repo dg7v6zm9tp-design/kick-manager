@@ -13,9 +13,10 @@ const GROUP_COLOR = {
   Sturm: 'bg-rose-400 text-night',
 }
 
-export function PosBadge({ pos, className = '' }: { pos: Position; className?: string }) {
+export function PosBadge({ pos, small = false, className = '' }: { pos: Position; small?: boolean; className?: string }) {
+  const sizing = small ? 'h-4 min-w-6 rounded text-[10px] leading-none' : 'h-6 min-w-8 rounded-md text-xs'
   return (
-    <span className={`inline-grid h-6 min-w-8 place-items-center rounded-md px-1 text-xs font-bold ${GROUP_COLOR[positionGroup(pos)]} ${className}`}>
+    <span className={`inline-grid place-items-center px-1 font-bold ${sizing} ${GROUP_COLOR[positionGroup(pos)]} ${className}`}>
       {pos}
     </span>
   )

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Crest } from '../components/Crest'
+import { FaceCrest } from '../components/Face'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
@@ -176,7 +177,7 @@ export function Dashboard() {
           </button>
         </div>
         <div className="flex items-center gap-3">
-          {club && <Crest team={club} size={36} />}
+          <FaceCrest player={game.players[e.playerId]} team={club} size={48} />
           <div className="min-w-0">
             <div className={`truncate font-semibold ${own ? 'text-club' : ''}`}>{e.name}</div>
             <div className="truncate text-sm text-mut">

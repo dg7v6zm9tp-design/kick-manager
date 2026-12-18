@@ -159,6 +159,12 @@ Transfers, Live-Ticker.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST
+- Gesichter (src/engine/face.ts, Zeichnung in src/components/Face.tsx): jeder Spieler
+  hat ein erfundenes, gezeichnetes Gesicht aus ID und Name (nichts davon im Speicherstand).
+  Hautton, Kopfform, Augen, Nase, Mund, Frisur und Haarfarbe bleiben ein Leben lang gleich;
+  mit dem Alter kommen Bart (unter 18 keiner, mit 18 höchstens Stoppeln), graue Haare
+  (ab 30–42), Geheimratsecken und Falten (ab 30). Trikot in den Vereinsfarben.
+  Neue Merkmale in faceOf nur hinten anhängen, sonst ändern sich alle Gesichter.
 - Spielerwerte: Stärke 1–100, Alter 17–36 (U19 ab 15), Form 1–10, Potenzial,
   Marktwert in Euro, Vertragslaufzeit in Saisons
 - Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2

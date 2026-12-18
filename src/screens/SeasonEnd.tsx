@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
-import { PosBadge } from '../components/PlayerBits'
+import { PlayerAvatar } from '../components/Face'
 import { ContractActions } from '../components/TransferActions'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { leagueById, leagueOf } from '../engine/query'
@@ -106,8 +106,8 @@ export function SeasonEnd() {
               <ul className="grid gap-2">
                 {expiring.map((p) => (
                   <li key={p.id} className="grid gap-2 rounded-xl bg-panel2 p-3">
-                    <div className="flex items-center gap-2">
-                      <PosBadge pos={p.position} />
+                    <div className="flex items-center gap-3">
+                      <PlayerAvatar player={p} ring="ring-panel2" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{playerName(p)}</span>
                         <span className="block text-xs text-mut num">
@@ -211,8 +211,8 @@ function YouthLeaving({ game }: { game: GameState }) {
       <p className="text-sm text-mut">Diese Spieler sind zu alt für die U19. Wer nicht in den Kader rückt, verlässt den Verein.</p>
       <ul className="grid gap-2">
         {leaving.map((p) => (
-          <li key={p.id} className="flex items-center gap-2 rounded-xl bg-panel2 p-3">
-            <PosBadge pos={p.position} />
+          <li key={p.id} className="flex items-center gap-3 rounded-xl bg-panel2 p-3">
+            <PlayerAvatar player={p} ring="ring-panel2" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{playerName(p)}</span>
               <span className="block text-xs text-mut num">
