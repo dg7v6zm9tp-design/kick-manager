@@ -9,6 +9,7 @@ import {
   allTimeTable,
   careerRows,
   clubTotals,
+  growthRows,
   emptyStats,
   matchScore,
   maxDeficit,
@@ -213,6 +214,35 @@ describe('Saisonverlauf', () => {
     const leaders = squadLeaders(next)
     expect(leaders.apps.length).toBeGreaterThan(0)
     expect(leaders.apps[0].value).toBeGreaterThanOrEqual(leaders.apps.at(-1)!.value)
+  })
+
+  it('hält Stärke und Marktwert zum Saisonende fest', () => {
+    const g = finishSeason(makeCareer(9))
+    const next = startNewSeason(g)
+    let checked = 0
+    for (const p of Object.values(g.players)) {
+      const q = next.players[p.id]
+      if (!q) continue
+      expect(q.growth).toEqual([[g.season.number, p.strength, p.marketValue]])
+      const rows = growthRows(next, q)
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toEqual({ season: g.season.label, age: p.age, strength: p.strength, value: p.marketValue, current: false })
+      expect(rows[1]).toMatchObject({ season: next.season.label, age: q.age, strength: q.strength, value: q.marketValue, current: true })
+      checked++
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+
+  it('rechnet das Alter der Entwicklungskurve zurück', () => {
+    const g = makeCareer(10)
+    const p = { ...Object.values(g.players)[0], age: 21, strength: 61, marketValue: 900_000, growth: [[g.season.number - 2, 50, 200_000], [g.season.number - 1, 56, 450_000]] as [number, number, number][] }
+    const rows = growthRows(g, p)
+    expect(rows.map((r) => [r.age, r.strength, r.value, r.current])).toEqual([
+      [19, 50, 200_000, false],
+      [20, 56, 450_000, false],
+      [21, 61, 900_000, true],
+    ])
+    expect(growthRows(g, { ...p, growth: undefined })).toHaveLength(1)
   })
 
   it('übernimmt U19-Einsätze beim Hochziehen in die Karriere', () => {

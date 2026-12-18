@@ -25,9 +25,14 @@ export function Club() {
       <div className="grid content-start gap-4">
         <SponsorCard game={game} />
         <StaffCard game={game} />
-        <Button variant="ghost" onClick={() => go('finanzen')}>
-          Zu den Finanzen
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" onClick={() => go('finanzen')}>
+            Zu den Finanzen
+          </Button>
+          <Button variant="ghost" onClick={() => go('museum')}>
+            Vereinsmuseum
+          </Button>
+        </div>
       </div>
     </div>
   )

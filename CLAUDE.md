@@ -121,6 +121,14 @@ Transfers, Live-Ticker.
   Gleichstand Tore und Vorlagen), Elf der Saison (4-3-3, Notenschnitt, mindestens 40 % der Spiele),
   ewige Tabellen aller Ligen seit Spielbeginn, Karrieredaten je Spieler
   (Saison, Verein, Einsätze, Tore, Vorlagen, Notenschnitt; U19 eingeschlossen).
+- Entwicklungskurve: zum Saisonwechsel werden Stärke und Marktwert jedes Spielers
+  festgehalten (Player.growth, vor Entwicklung und Alterung); die Spielerkarte zeigt
+  Stärke oder Marktwert als Linie (nie zwei Achsen) mit dem aktuellen Stand und eine Tabelle.
+- Vereinsmuseum (src/engine/museum.ts) für jeden Verein, den der Spieler trainiert hat:
+  Titel (Meisterschaft, Pokal, Europapokal) und Aufstiege aus den Saisonbilanzen (ohne
+  Saisons mit Entlassung), Chronik, Vereinslegenden nach Ligaeinsätzen und Toren. Legenden
+  werden zum Saisonwechsel aus den Karrieredaten fortgeschrieben (je Verein die 30 mit den
+  meisten Einsätzen und die 15 besten Torschützen) und bleiben nach dem Karriereende erhalten.
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.

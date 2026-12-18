@@ -17,7 +17,8 @@ fremde Spieler scouten, Geld zwischen Konto und Gehaltsbudget umschichten, das S
 ausbauen, Eintrittspreise festlegen, einen Hauptsponsor wählen
 und sich über Aufstiege und Jobangebote nach oben arbeiten. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
-Spieltags, Karrieredaten) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
+Spieltags, Karrieredaten, Entwicklungskurve je Spieler), ein Vereinsmuseum (Titel,
+Aufstiege, Chronik, Vereinslegenden) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – jeder mit eigenem
 gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt.
 Läuft komplett im Browser, Spielstände liegen im localStorage
@@ -44,7 +45,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker,
   Stadion und Sponsor, Spielergesichter,
-  Statistik und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
+  Statistik, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

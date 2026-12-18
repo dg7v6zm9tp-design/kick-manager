@@ -13,7 +13,8 @@ import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
-import { closeCareerSeason, resetSeasonStats } from './stats'
+import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
+import { updateLegends } from './museum'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { aiMarket, trimTicker } from './market'
@@ -174,8 +175,10 @@ export function startNewSeason(prev: GameState): GameState {
 
   driftEuroRatings(state, rng)
 
-  // 5. Karrieredaten sichern, dann Entwicklung und Karriereende
+  // 5. Karrieredaten, Entwicklungskurve und Vereinslegenden sichern, dann Entwicklung und Karriereende
   closeCareerSeason(state)
+  closeGrowthSeason(state)
+  updateLegends(state)
   const ownYouth = youthIdOf(userId)
   const academy = academyLevel(state)
   for (const p of Object.values(state.players)) {

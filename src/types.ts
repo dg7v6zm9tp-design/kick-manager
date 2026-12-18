@@ -65,6 +65,26 @@ export interface Player {
   stats: PlayerSeasonStats
   /** abgeschlossene Saisons mit Einsätzen */
   career?: CareerLine[]
+  /** Stärke und Marktwert am Ende jeder abgeschlossenen Saison */
+  growth?: GrowthPoint[]
+}
+
+/** Entwicklung eines Spielers: [Saison-Nummer, Stärke, Marktwert in Euro] am Saisonende */
+export type GrowthPoint = [number, number, number]
+
+/** Vereinslegende: Einsätze und Tore für einen Verein (bleibt nach Karriereende erhalten) */
+export interface Legend {
+  id: string
+  firstName: string
+  lastName: string
+  position: Position
+  /** Alter beim letzten Stand (für das Gesicht) */
+  age: number
+  apps: number
+  goals: number
+  /** erste und letzte Saison mit Einsätzen für den Verein */
+  from: number
+  to: number
 }
 
 /** Karriere-Zeile eines Spielers: [Saison-Nummer, Vereins-ID, Einsätze, Tore, Vorlagen, Notenschnitt × 100] */
@@ -706,4 +726,6 @@ export interface GameState {
   euro: EuroComp[]
   /** Titelträger der Vorsaison (Startplätze für die nächste) */
   euroWinners: Partial<Record<EuroKind, string>>
+  /** Vereinsmuseum: Team-ID → Rekordspieler aller Vereine, die du trainiert hast */
+  legends?: Record<string, Legend[]>
 }

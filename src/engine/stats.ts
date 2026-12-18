@@ -396,6 +396,33 @@ export function closeCareerSeason(state: GameState): void {
   }
 }
 
+/** Stärke und Marktwert aller Spieler zum Saisonende festhalten (vor Entwicklung und Alterung) */
+export function closeGrowthSeason(state: GameState): void {
+  for (const p of Object.values(state.players)) (p.growth ??= []).push([state.season.number, p.strength, p.marketValue])
+}
+
+export interface GrowthRow {
+  season: string
+  age: number
+  strength: number
+  value: number
+  /** aktueller Stand statt Saisonende */
+  current: boolean
+}
+
+/** Entwicklungskurve: Werte am Ende jeder abgeschlossenen Saison, zuletzt der aktuelle Stand */
+export function growthRows(state: Pick<GameState, 'season'>, p: Player): GrowthRow[] {
+  const rows: GrowthRow[] = (p.growth ?? []).map(([n, strength, value]) => ({
+    season: seasonLabel(n),
+    age: p.age - (state.season.number - n),
+    strength,
+    value,
+    current: false,
+  }))
+  rows.push({ season: state.season.label, age: p.age, strength: p.strength, value: p.marketValue, current: true })
+  return rows
+}
+
 export interface CareerRow {
   season: string
   team: string

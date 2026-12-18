@@ -6,13 +6,14 @@ import { resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
 import { moraleOf, SQUAD_ROLE_LABEL, squadRoles } from '../engine/morale'
 import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/scouting'
 import { playerName } from '../engine/season'
-import { careerRows } from '../engine/stats'
+import { careerRows, growthRows } from '../engine/stats'
 import { formatMoney } from '../engine/value'
 import { isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { FitnessBar, FitnessText, FormMeter, GradeText, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar } from './PlayerBits'
 import { PlayerFace } from './Face'
+import { GrowthChart } from './GrowthChart'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 
@@ -99,6 +100,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
           </Item>
           <Item label="Rot">{p.stats.red}</Item>
         </div>
+        <GrowthChart rows={growthRows(game, p)} potential={pot.exact ? pot.value : undefined} />
         <Career game={game} player={p} />
         {actions}
       </div>

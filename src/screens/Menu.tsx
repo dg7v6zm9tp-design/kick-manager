@@ -54,8 +54,11 @@ export function Menu() {
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="ghost" className="col-span-2" onClick={() => go('statistik')}>
+          <Button variant="ghost" onClick={() => go('statistik')}>
             Statistik &amp; Erfolge · {unlocked}/{ACHIEVEMENTS.length}
+          </Button>
+          <Button variant="ghost" onClick={() => go('museum')}>
+            Vereinsmuseum
           </Button>
           {!game.gameOver && (
             <>

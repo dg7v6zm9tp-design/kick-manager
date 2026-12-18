@@ -44,15 +44,18 @@ export function Tabs<T extends string>({
   options,
   onChange,
   fit = false,
+  inset = false,
 }: {
   value: T
   options: { id: T; label: string }[]
   onChange: (v: T) => void
   /** Breite nach Inhalt statt gleich breiter Tabs (einzeilig) */
   fit?: boolean
+  /** innerhalb einer Karte: abgesetzter Hintergrund */
+  inset?: boolean
 }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-panel p-1" role="tablist">
+    <div className={`flex gap-1 rounded-xl p-1 ${inset ? 'bg-panel2' : 'bg-panel'}`} role="tablist">
       {options.map((o) => (
         <button
           key={o.id}

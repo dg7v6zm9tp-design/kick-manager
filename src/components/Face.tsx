@@ -377,3 +377,22 @@ export function FaceCrest({ player, team, size = 40 }: { player?: Player; team?:
     </span>
   )
 }
+
+/** Gesicht ohne Spielerobjekt (z. B. für Vereinslegenden nach dem Karriereende) */
+export function PersonFace({
+  person,
+  colors,
+  size = 36,
+}: {
+  person: Pick<Player, 'id' | 'firstName' | 'lastName' | 'age'>
+  colors: TeamColors
+  size?: number
+}) {
+  const { id, firstName, lastName, age } = person
+  const face = useMemo(() => faceOf({ id, firstName, lastName, age }), [id, firstName, lastName, age])
+  return (
+    <span className="inline-block shrink-0 overflow-hidden rounded-full bg-panel2" style={{ width: size, height: size }}>
+      <FaceSvg face={face} colors={colors} size={size} />
+    </span>
+  )
+}
