@@ -18,6 +18,7 @@ import { expectedPoints, LAST_PLACE_GOAL, leagueTable, tablePlace } from './tabl
 import { deliverScoutReports } from './scouting'
 import { applyMatchFitness, recoverLeague, refreshAll, WEEK_RECOVERY } from './fitness'
 import { addGrade, matchGrades, minutesPlayed } from './grades'
+import { recordDevelopment } from './development'
 import { applyMatchMorale, settleMorale, type MoraleMatch } from './morale'
 import { resolvePromises, schedulePress, type PromiseMatch } from './press'
 import { aiMarket, closeRumors, rumorsDue, spreadRumors } from './market'
@@ -375,6 +376,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     const keepers = keeperNews(keeperTraining(state, rng))
     if (keepers) state.news.push(newsItem(state, keepers, 'info'))
     payStaff(state)
+    recordDevelopment(state, league.played + 1, userGame?.grades)
   }
   settleBudgetShift(state)
   recoverLeague(state, WEEK_RECOVERY)

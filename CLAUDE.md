@@ -143,6 +143,14 @@ Transfers, Live-Ticker.
 - Entwicklungskurve: zum Saisonwechsel werden Stärke und Marktwert jedes Spielers
   festgehalten (Player.growth, vor Entwicklung und Alterung); die Spielerkarte zeigt
   Stärke oder Marktwert als Linie (nie zwei Achsen) mit dem aktuellen Stand und eine Tabelle.
+- Spielerentwicklung (src/engine/development.ts, src/components/DevelopmentCard.tsx): eigener Kader und U19
+  werden nach jedem Ligaspieltag festgehalten (Player.dev = [Spieltag, Stärke, Marktwert, Form, Moral,
+  Note oder 0], nur laufende Saison, Spieltag 0 = Saisonstart nach der Sommerentwicklung; zum Saisonstart
+  für alle gelöscht und neu begonnen, entlassen wird nichts geschrieben). Spielerkarte → Entwicklung:
+  „Diese Saison“ (Stärke, Marktwert, Form, Moral, Note je Spieltag; U19 nur Stärke und Marktwert) oder
+  „Je Saison“ (Player.growth). Übersicht als Hantel-Diagramm (Ring = Start, Punkt = jetzt, eine Achse),
+  Profis/U19, Stärke/Marktwert, Tabelle: am Saisonende, in Statistik → Saison und zu Saisonbeginn bis
+  Spieltag 3 die Entwicklung im Sommer (Ende der Vorsaison laut Player.growth bis Spieltag 0).
 - Saisonvorschau (src/engine/preview.ts, src/components/PreviewCard.tsx): zum Karriere- und
   Saisonstart (nach dem Sommerfenster) gespeichert (GameState.preview) und als Meldung verkündet.
   Getippte Reihenfolge der eigenen Liga = Mannschaftsstärke + Zufall (Normalverteilung, σ 1,5,

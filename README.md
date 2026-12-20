@@ -22,7 +22,8 @@ und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der 
 desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste). Eine Saisonvorschau der Experten
 (Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
-Spieltags, Karrieredaten, Entwicklungskurve je Spieler, Saisonverlauf von Tabellenplatz,
+Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
+und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
 Aufstiege, Chronik, Vereinslegenden) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – jeder mit eigenem

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
-import { TREND_LABEL, trendOf, type Trend, type TrendKind } from '../engine/trends'
+import { PLAYER_TREND_LABEL, playerTrend, playerTrendKinds } from '../engine/development'
+import { formatGrade } from '../engine/grades'
+import { TREND_LABEL, trendOf, type PlayerTrendKind, type Trend, type TrendKind } from '../engine/trends'
 import { formatMoney } from '../engine/value'
-import type { GameState } from '../types'
+import type { GameState, Player } from '../types'
 import { moneyTick, niceTicks } from './chart'
 
 const KINDS: TrendKind[] = ['platz', 'konto', 'zuschauer', 'stimmung']
@@ -23,19 +25,25 @@ function useWidth<T extends HTMLElement>(): [RefObject<T>, number] {
   return [ref, width]
 }
 
+type Kind = Trend['kind']
+
 /** Wert lang (Tooltip, Tabelle) */
-function formatValue(kind: TrendKind, v: number): string {
+function formatValue(kind: Kind, v: number): string {
   if (kind === 'platz') return `Platz ${v}`
-  if (kind === 'konto') return formatMoney(v)
+  if (kind === 'konto' || kind === 'marktwert') return formatMoney(v)
   if (kind === 'zuschauer') return v.toLocaleString('de-DE')
+  if (kind === 'staerke') return `Stärke ${v}`
+  if (kind === 'form') return `Form ${v} / 10`
+  if (kind === 'note') return `Note ${formatGrade(v)}`
   return `${Math.round(v)} / 100`
 }
 
 /** Wert kurz (Achse, Endbeschriftung) */
-function tickValue(kind: TrendKind, v: number): string {
+function tickValue(kind: Kind, v: number): string {
   if (kind === 'platz') return `${v}.`
-  if (kind === 'konto') return v < 0 ? `−${moneyTick(-v)}` : moneyTick(v)
+  if (kind === 'konto' || kind === 'marktwert') return v < 0 ? `−${moneyTick(-v)}` : moneyTick(v)
   if (kind === 'zuschauer') return v >= 10_000 ? `${Math.round(v / 1000)} Tsd.` : v.toLocaleString('de-DE')
+  if (kind === 'note') return formatGrade(v)
   return String(Math.round(v))
 }
 
@@ -52,13 +60,21 @@ function axisTicks(t: Trend): number[] {
     }
     return ticks
   }
-  if (t.kind === 'stimmung') return niceTicks(0, 100)
+  if (t.kind === 'stimmung' || t.kind === 'moral') return niceTicks(0, 100)
+  if (t.kind === 'form') return [1, 4, 7, 10]
+  if (t.kind === 'note') return [1, 2, 3, 4, 5, 6]
   const values = t.points.map((p) => p.value)
   const ref = t.reference ? [t.reference.value] : []
   const min = Math.min(...values, ...ref)
   const max = Math.max(...values, ...ref)
-  // Konto: Ausschnitt um die Werte, damit Bewegungen sichtbar werden; Null nur, wenn sie nahe liegt
-  if (t.kind === 'konto' && min > 0.25 * max) {
+  // Stärke: ganze Punkte um die Werte, mindestens 6 Punkte Spanne
+  if (t.kind === 'staerke') {
+    const mid = (min + max) / 2
+    const half = Math.max(3, (max - min) / 2 + 1)
+    return niceTicks(Math.max(0, Math.floor(mid - half)), Math.min(100, Math.ceil(mid + half)))
+  }
+  // Konto und Marktwert: Ausschnitt um die Werte, damit Bewegungen sichtbar werden; Null nur, wenn sie nahe liegt
+  if ((t.kind === 'konto' || t.kind === 'marktwert') && min > 0.25 * max) {
     const pad = Math.max((max - min) * 0.15, max * 0.03, 1000)
     return niceTicks(min - pad, max + pad)
   }
@@ -97,6 +113,45 @@ export function SeasonTrends({ game, kinds = KINDS, initial = kinds[0] }: { game
       )}
       {trend.kind === 'stimmung' && trend.points.length === 1 && trend.points[0].matchday > 0 && (
         <p className="text-xs text-mut">Dieser Spielstand ist älter: Die Stimmung wird ab jetzt nach jedem Ligaspieltag mitgeschrieben.</p>
+      )}
+    </div>
+  )
+}
+
+/** Verlauf eines Spielers in der laufenden Saison: Stärke, Marktwert, Form, Moral, Note */
+export function PlayerTrends({ game, player }: { game: GameState; player: Player }) {
+  const kinds = playerTrendKinds(game, player)
+  const [kind, setKind] = useState<PlayerTrendKind>('staerke')
+  const [table, setTable] = useState(false)
+  const active = kinds.includes(kind) ? kind : kinds[0]
+  const trend = playerTrend(game, player, active)
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-1 rounded-xl bg-panel2 p-1" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }} role="tablist" aria-label="Wert wählen">
+        {kinds.map((k) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={active === k}
+            onClick={() => setKind(k)}
+            className={`min-h-9 truncate rounded-lg px-1 text-xs font-semibold ${active === k ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
+          >
+            {k === 'marktwert' ? 'Wert' : PLAYER_TREND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      <TrendHead trend={trend} table={table} onTable={setTable} />
+      {trend.points.length === 0 ? (
+        <p className="text-sm text-mut">
+          {active === 'note' ? 'Noten gibt es ab 30 Minuten Einsatz in der Liga.' : 'Der Verlauf beginnt mit dem nächsten Ligaspieltag.'}
+        </p>
+      ) : table ? (
+        <TrendTable trend={trend} />
+      ) : (
+        <TrendChart trend={trend} />
+      )}
+      {trend.points.length > 0 && trend.points[0].matchday > (active === 'note' ? 1 : 0) && active !== 'note' && (
+        <p className="text-xs text-mut">Aufgezeichnet ab Spieltag {trend.points[0].matchday} (Neuzugang oder älterer Spielstand).</p>
       )}
     </div>
   )
@@ -144,7 +199,7 @@ export function TrendChart({ trend }: { trend: Trend }) {
   }
   const y0 = ticks[0]
   const y1 = ticks[ticks.length - 1]
-  const xMin = trend.kind === 'platz' || trend.kind === 'zuschauer' ? 1 : 0
+  const xMin = trend.kind === 'platz' || trend.kind === 'zuschauer' || trend.kind === 'note' ? 1 : 0
   const xMax = Math.max(trend.rounds, xMin + 1)
   const plotW = width - PAD.left - PAD.right
   const plotH = HEIGHT - PAD.top - PAD.bottom
@@ -277,8 +332,8 @@ export function TrendTable({ trend }: { trend: Trend }) {
                 <td className="py-1.5">{p.matchday === 0 ? 'Start' : p.matchday}</td>
                 <td className="whitespace-nowrap py-1.5 text-right">
                   {formatValue(trend.kind, p.value)}
-                  {trend.kind === 'platz' && diff !== 0 && (
-                    <span className={`ml-1 text-xs ${good ? 'text-win' : 'text-loss'}`}>{good ? `▲${-diff}` : `▼${diff}`}</span>
+                  {(trend.kind === 'platz' || trend.kind === 'staerke') && diff !== 0 && (
+                    <span className={`ml-1 text-xs ${good ? 'text-win' : 'text-loss'}`}>{good ? `▲${Math.abs(diff)}` : `▼${Math.abs(diff)}`}</span>
                   )}
                 </td>
                 <td className="truncate py-1.5 pl-3 text-mut">{p.note ?? ''}</td>

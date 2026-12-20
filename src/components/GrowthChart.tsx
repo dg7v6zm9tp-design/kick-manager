@@ -30,12 +30,12 @@ function useWidth<T extends HTMLElement>(): [RefObject<T>, number] {
 }
 
 /** Entwicklung eines Spielers über die Saisons: Stärke oder Marktwert als Linie, dazu eine Tabelle */
-export function GrowthChart({ rows, potential }: { rows: GrowthRow[]; potential?: number }) {
+export function GrowthChart({ rows, potential, label = 'Entwicklung' }: { rows: GrowthRow[]; potential?: number; label?: string }) {
   const [view, setView] = useState<View>('staerke')
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="text-xs text-mut">Entwicklung</div>
+        <div className="text-xs text-mut">{label}</div>
         {rows.length >= 2 && (
           <div className="flex gap-1 rounded-lg bg-panel2 p-0.5" role="tablist" aria-label="Ansicht der Entwicklung">
             {VIEWS.map((v) => (

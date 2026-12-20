@@ -7,6 +7,7 @@ import { openSponsorTalks } from './club'
 import { createCups, cupDrawNews } from './cup'
 import { createEuro, firstSeasonEntrants } from './euro'
 import { recordMood } from './fans'
+import { recordDevelopment } from './development'
 import { makePreview, previewNews } from './preview'
 import { NORMAL_TICKET } from './finance'
 import { setupYouth } from './youth'
@@ -101,6 +102,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   openSponsorTalks(state, rng)
   recordMood(state, 0)
+  recordDevelopment(state, 0)
   state.preview = makePreview(state)
   state.rngState = rng.getState()
   const user = state.teams.find((t) => t.id === userTeamId)!

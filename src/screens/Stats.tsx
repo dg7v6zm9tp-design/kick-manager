@@ -5,6 +5,7 @@ import { IconLock, IconTable } from '../components/Icons'
 import { Pitch } from '../components/Pitch'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SeasonTrends } from '../components/TrendChart'
+import { DevelopmentCard } from '../components/DevelopmentCard'
 import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, seasonsAtClub } from '../engine/achievements'
 import { describeCupResult } from '../engine/cup'
@@ -61,6 +62,7 @@ function SeasonTab() {
         </div>
         <SeasonTrends game={game} />
       </Card>
+      {!game.gameOver && <DevelopmentCard game={game} mode="saison" className="md:col-span-2" />}
       <Card className="grid content-start gap-3">
         <div>
           <Title>Elf der Saison</Title>

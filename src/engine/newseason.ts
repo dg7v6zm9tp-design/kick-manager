@@ -17,6 +17,7 @@ import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
 import { updateLegends } from './museum'
 import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } from './fans'
 import { makePreview, previewNews } from './preview'
+import { resetDevelopment } from './development'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -366,6 +367,7 @@ export function startNewSeason(prev: GameState): GameState {
     fansAfterSeason(state, lastSummary)
   }
   recordMood(state, 0)
+  resetDevelopment(state)
   for (const id of Object.keys(state.scouting)) if (!state.players[id]) delete state.scouting[id]
 
   // 14. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen

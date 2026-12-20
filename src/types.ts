@@ -70,7 +70,15 @@ export interface Player {
   career?: CareerLine[]
   /** Stärke und Marktwert am Ende jeder abgeschlossenen Saison */
   growth?: GrowthPoint[]
+  /** Werte nach jedem Ligaspieltag der laufenden Saison (nur eigener Kader und U19) */
+  dev?: DevPoint[]
 }
+
+/**
+ * Stand eines Spielers nach einem Ligaspieltag:
+ * [Spieltag (0 = Saisonstart), Stärke, Marktwert in Euro, Form, Moral, Note (0 = keine)]
+ */
+export type DevPoint = [number, number, number, number, number, number]
 
 /** Entwicklung eines Spielers: [Saison-Nummer, Stärke, Marktwert in Euro] am Saisonende */
 export type GrowthPoint = [number, number, number]

@@ -15,6 +15,7 @@ import type { GameState, Player } from '../types'
 import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar, TraitList } from './PlayerBits'
 import { PlayerFace } from './Face'
 import { GrowthChart } from './GrowthChart'
+import { PlayerTrends } from './TrendChart'
 import { ComparePicker, CompareView } from './PlayerCompare'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
@@ -146,11 +147,39 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
         <Button variant="ghost" onClick={() => setMode({ kind: 'pick' })}>
           Mit anderem Spieler vergleichen
         </Button>
-        <GrowthChart rows={growthRows(game, p)} potential={pot.exact ? pot.value : undefined} />
+        <DevelopmentSection game={game} player={p} potential={pot.exact ? pot.value : undefined} />
         <Career game={game} player={p} />
         {actions}
       </div>
     </Sheet>
+  )
+}
+
+/** Entwicklung: diese Saison je Ligaspieltag (eigene Spieler und U19) oder je Saison */
+function DevelopmentSection({ game, player, potential }: { game: GameState; player: Player; potential?: number }) {
+  const hasSeason = (player.dev?.length ?? 0) > 0
+  const [view, setView] = useState<'saison' | 'karriere'>('saison')
+  if (!hasSeason) return <GrowthChart rows={growthRows(game, player)} potential={potential} />
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-semibold">Entwicklung</div>
+        <div className="flex gap-1 rounded-lg bg-panel2 p-0.5" role="tablist" aria-label="Zeitraum der Entwicklung">
+          {(['saison', 'karriere'] as const).map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={`min-h-9 rounded-md px-2.5 text-xs font-semibold ${view === v ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
+            >
+              {v === 'saison' ? 'Diese Saison' : 'Je Saison'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {view === 'saison' ? <PlayerTrends game={game} player={player} /> : <GrowthChart rows={growthRows(game, player)} potential={potential} label="Je Saison" />}
+    </div>
   )
 }
 

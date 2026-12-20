@@ -6,6 +6,8 @@ import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
 import { PressCard } from '../components/PressCard'
 import { PreviewCard } from '../components/PreviewCard'
+import { DevelopmentCard } from '../components/DevelopmentCard'
+import { summerDevelopment } from '../engine/development'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
 import { EURO_DATES, nextEuroMatch } from '../engine/euro'
@@ -159,6 +161,9 @@ export function Dashboard() {
               go('liga')
             }}
           />
+        )}
+        {game.season.number > 1 && game.season.played <= 3 && !game.seasonEnded && !game.gameOver && summerDevelopment(game).length > 0 && (
+          <DevelopmentCard game={game} mode="sommer" compact />
         )}
         <Card>
           <div className="flex items-center justify-between">

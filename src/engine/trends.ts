@@ -7,6 +7,8 @@ import { teamById, userLeague } from './query'
 import { leagueTable } from './table'
 
 export type TrendKind = 'platz' | 'konto' | 'zuschauer' | 'stimmung'
+/** Verläufe eines Spielers (src/engine/development.ts) */
+export type PlayerTrendKind = 'staerke' | 'marktwert' | 'form' | 'moral' | 'note'
 
 export interface TrendPoint {
   /** Ligaspieltag (0 = Saisonstart) */
@@ -17,7 +19,7 @@ export interface TrendPoint {
 }
 
 export interface Trend {
-  kind: TrendKind
+  kind: TrendKind | PlayerTrendKind
   label: string
   points: TrendPoint[]
   /** gestrichelte Bezugslinie */
@@ -38,7 +40,7 @@ export const TREND_LABEL: Record<TrendKind, string> = {
 }
 
 /** Spiel des eigenen Vereins an einem Ligaspieltag */
-function userMatch(state: GameState, matchday: number): Match | undefined {
+export function userMatch(state: GameState, matchday: number): Match | undefined {
   return userLeague(state).matchdays[matchday - 1]?.find((m) => m.homeId === state.userTeamId || m.awayId === state.userTeamId)
 }
 
