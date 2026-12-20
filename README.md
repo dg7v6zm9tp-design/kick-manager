@@ -32,6 +32,22 @@ Spiel und im Ticker wirken.
 Läuft komplett im Browser, Spielstände liegen im localStorage
 (3 Speicherplätze, Export/Import als JSON). Als PWA installierbar.
 
+## App
+
+Die App läuft unter **https://dg7v6zm9tp-design.github.io/kick-manager/** und lässt sich wie eine
+normale App installieren; danach startet sie vom Home-Bildschirm und läuft auch offline.
+
+- **iPhone/iPad:** Adresse in Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.
+- **Android:** Adresse in Chrome öffnen → Menü (⋮) → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **Computer:** In Chrome oder Edge das Installieren-Symbol in der Adressleiste antippen.
+
+Spielstände liegen auf dem Gerät (localStorage). Zum Umziehen auf ein anderes Gerät im Menü unter
+„Exportieren“ sichern und auf dem neuen Gerät unter „Importieren“ laden.
+
+Jeder Push auf `main` startet den Workflow `.github/workflows/pages.yml`: Tests, Build und
+Bereitstellung auf GitHub Pages. Ist das Gerät online, lädt die installierte App beim Start die
+neueste Version.
+
 ## Befehle
 
 ```bash
