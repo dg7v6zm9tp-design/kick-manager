@@ -37,6 +37,8 @@ export const AI_SQUAD_TARGET = 22
 export const MIN_KEEPERS = 2
 /** Höchstzahl vereinsloser Spieler */
 export const FREE_AGENT_MAX = 40
+/** Das Ansehen nähert sich jede Saison um diesen Anteil der tatsächlichen Stärke der Mannschaft an */
+export const REP_DRIFT = 0.25
 
 /** Mindestbesetzung je Position für Nachwuchs und KI-Einkäufe */
 const POSITION_NEEDS: Record<Position, number> = { TW: 2, IV: 4, AV: 3, ZM: 4, OM: 2, FL: 2, ST: 3 }
@@ -132,7 +134,8 @@ export function startNewSeason(prev: GameState): GameState {
   // Europapokal-Starter aus der Abschlusstabelle der Bundesliga und dem DFB-Pokal
   const euroEntrants = germanEntrants(state)
 
-  // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen; volle Ränge steigern das Ansehen
+  // 1. Platzierungsprämien und Ansehen nach den Abschlusstabellen; das Ansehen nähert sich der
+  //    Stärke der Mannschaft, volle Ränge steigern es
   const crowd = sameClub ? homeCrowdStats(state) : null
   for (const l of senior(state)) {
     const table = leagueTable(state, l)
@@ -145,7 +148,8 @@ export function startNewSeason(prev: GameState): GameState {
       const to = state.transition?.moves[team.id]
       const toLevel = to ? leagueById(state, to)?.level : undefined
       const moveBonus = to === undefined ? 0 : toLevel !== undefined && toLevel < l.level ? 2 : -2
-      team.reputation = clamp(team.reputation + clamp(Math.round((expected - place) / 3), -3, 3) + moveBonus, 1, 99)
+      const drift = Math.round((teamRating(state, team.id) - team.reputation) * REP_DRIFT)
+      team.reputation = clamp(team.reputation + clamp(Math.round((expected - place) / 3), -3, 3) + moveBonus + drift, 1, 99)
     })
   }
   if (crowd && crowd.games > 0 && crowd.occupancy >= FULL_HOUSE) {

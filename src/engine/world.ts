@@ -47,21 +47,23 @@ export interface LevelDef {
   capacity: number
   /** Zuschauernachfrage eines durchschnittlichen Vereins der Klasse */
   fans: number
+  /** So weit darf der eigene Verein in dieser Klasse sein Stadion ausbauen */
+  maxCapacity: number
   /** Profiliga mit Fernsehgeld */
   pro: boolean
 }
 
 export const LEVELS: LevelDef[] = [
-  { level: 1, size: 18, up: 0, playoff: false, strength: [70, 86], ticket: 32, capacity: 30000, fans: 45000, pro: true },
-  { level: 2, size: 18, up: 2, playoff: true, strength: [63, 71], ticket: 24, capacity: 20000, fans: 25000, pro: true },
-  { level: 3, size: 20, up: 2, playoff: true, strength: [56, 64], ticket: 16, capacity: 10000, fans: 9000, pro: true },
-  { level: 4, size: 18, up: 1, playoff: false, strength: [49, 57], ticket: 11, capacity: 4000, fans: 1800, pro: false },
-  { level: 5, size: 18, up: 2, playoff: false, strength: [43, 50], ticket: 8, capacity: 2500, fans: 700, pro: false },
-  { level: 6, size: 18, up: 2, playoff: false, strength: [37, 44], ticket: 6, capacity: 1500, fans: 350, pro: false },
-  { level: 7, size: 16, up: 2, playoff: false, strength: [31, 38], ticket: 5, capacity: 800, fans: 200, pro: false },
-  { level: 8, size: 14, up: 2, playoff: false, strength: [25, 32], ticket: 4, capacity: 500, fans: 120, pro: false },
-  { level: 9, size: 14, up: 2, playoff: false, strength: [19, 26], ticket: 3, capacity: 300, fans: 80, pro: false },
-  { level: 10, size: 14, up: 2, playoff: false, strength: [13, 21], ticket: 3, capacity: 200, fans: 60, pro: false },
+  { level: 1, size: 18, up: 0, playoff: false, strength: [70, 86], ticket: 32, capacity: 30000, fans: 45000, maxCapacity: 80000, pro: true },
+  { level: 2, size: 18, up: 2, playoff: true, strength: [63, 71], ticket: 24, capacity: 20000, fans: 25000, maxCapacity: 60000, pro: true },
+  { level: 3, size: 20, up: 2, playoff: true, strength: [56, 64], ticket: 16, capacity: 10000, fans: 9000, maxCapacity: 35000, pro: true },
+  { level: 4, size: 18, up: 1, playoff: false, strength: [49, 57], ticket: 11, capacity: 4000, fans: 1800, maxCapacity: 12000, pro: false },
+  { level: 5, size: 18, up: 2, playoff: false, strength: [43, 50], ticket: 8, capacity: 2500, fans: 700, maxCapacity: 5000, pro: false },
+  { level: 6, size: 18, up: 2, playoff: false, strength: [37, 44], ticket: 6, capacity: 1500, fans: 350, maxCapacity: 2500, pro: false },
+  { level: 7, size: 16, up: 2, playoff: false, strength: [31, 38], ticket: 5, capacity: 800, fans: 200, maxCapacity: 1500, pro: false },
+  { level: 8, size: 14, up: 2, playoff: false, strength: [25, 32], ticket: 4, capacity: 500, fans: 120, maxCapacity: 1000, pro: false },
+  { level: 9, size: 14, up: 2, playoff: false, strength: [19, 26], ticket: 3, capacity: 300, fans: 80, maxCapacity: 700, pro: false },
+  { level: 10, size: 14, up: 2, playoff: false, strength: [13, 21], ticket: 3, capacity: 200, fans: 60, maxCapacity: 500, pro: false },
 ]
 
 export const LOWEST_LEVEL = LEVELS.length

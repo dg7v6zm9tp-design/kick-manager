@@ -22,34 +22,50 @@ import type { Rng } from './rng'
 import { expectedPoints, tablePlace } from './table'
 import type { TransferResult } from './transfers'
 import { roundMoney } from './value'
+import { levelDef } from './world'
 
 // ---------------------------------------------------------------- Stadion
 
 export interface BuildOption {
   label: string
-  /** Ausbau im Verhältnis zur aktuellen Kapazität */
+  /** Ausbau mindestens in diesem Verhältnis zur aktuellen Kapazität … */
   share: number
+  /** … und mindestens in diesem Verhältnis zur Ausbaugrenze der Spielklasse */
+  limitShare: number
   /** Dauer in Ligaspieltagen */
   total: number
+  /** Faktor auf die Kosten je Platz */
+  costFactor: number
+  /** Neubau bis zur Ausbaugrenze: Das alte Stadion bleibt bis zum Umzug ganz nutzbar */
+  newStadium?: boolean
 }
 
 export const BUILD_OPTIONS: readonly BuildOption[] = [
-  { label: 'Zusatztribüne', share: 0.1, total: 3 },
-  { label: 'Neue Tribüne', share: 0.25, total: 6 },
-  { label: 'Großer Umbau', share: 0.5, total: 12 },
+  { label: 'Zusatztribüne', share: 0.1, limitShare: 0.04, total: 3, costFactor: 1 },
+  { label: 'Neue Tribüne', share: 0.25, limitShare: 0.1, total: 6, costFactor: 1 },
+  { label: 'Großer Umbau', share: 0.5, limitShare: 0.25, total: 12, costFactor: 1 },
+  { label: 'Stadionneubau', share: 0, limitShare: 1, total: 24, costFactor: 0.85, newStadium: true },
 ]
+/** Größtes Stadion überhaupt (Ausbaugrenze der Bundesliga) */
 export const MAX_CAPACITY = 80_000
 export const MIN_SEATS = 100
+/** Ein Neubau lohnt sich nur, wenn noch mindestens dieser Anteil bis zur Ausbaugrenze fehlt */
+export const NEW_STADIUM_GAP = 0.4
 /** Ein neuer Platz kostet so viele Eintrittskarten zum Normalpreis */
 export const SEAT_COST_FACTOR = 60
 /** Die Sommerpause zählt für den Bau so viele Spieltage */
 export const SUMMER_BUILD = 6
 
-/** Zusätzliche Plätze einer Ausbaustufe */
-export function buildSeats(capacity: number, share: number): number {
-  const raw = Math.max(MIN_SEATS, capacity * share)
+/** Bis zu dieser Größe darf der eigene Verein in einer Spielklasse ausbauen */
+export function capacityLimit(level: number): number {
+  return levelDef(level).maxCapacity
+}
+
+/** Zusätzliche Plätze einer Ausbaustufe, höchstens bis zur Ausbaugrenze */
+export function buildSeats(capacity: number, share: number, limit = MAX_CAPACITY, limitShare = 0): number {
+  const raw = Math.max(MIN_SEATS, capacity * share, limit * limitShare)
   const step = raw >= 5000 ? 500 : raw >= 1000 ? 100 : 50
-  return Math.max(0, Math.min(MAX_CAPACITY - capacity, Math.round(raw / step) * step))
+  return Math.max(0, Math.min(limit - capacity, Math.round(raw / step) * step))
 }
 
 /** Kosten eines neuen Platzes in dieser Spielklasse */
@@ -63,14 +79,26 @@ export interface BuildOffer extends BuildOption {
   cost: number
 }
 
-/** Ausbaustufen für das Stadion des eigenen Vereins */
+/**
+ * Ausbaustufen für das Stadion des eigenen Vereins. Die Stufen wachsen mit der
+ * Ausbaugrenze der Spielklasse, damit auch ein kleines Stadion nach Aufstiegen
+ * schnell mitwachsen kann; gleich große Stufen erscheinen nur einmal (die schnellste).
+ */
 export function buildOffers(state: GameState): BuildOffer[] {
   const team = teamById(state, state.userTeamId)
   const level = userLeague(state).level
-  return BUILD_OPTIONS.map((o, index) => {
-    const seats = buildSeats(team.stadium.capacity, o.share)
-    return { ...o, index, seats, cost: roundMoney(seats * seatCost(level)) }
-  }).filter((o) => o.seats > 0)
+  const capacity = team.stadium.capacity
+  const limit = capacityLimit(level)
+  const seen = new Set<number>()
+  const out: BuildOffer[] = []
+  BUILD_OPTIONS.forEach((o, index) => {
+    if (o.newStadium && limit - capacity < limit * NEW_STADIUM_GAP) return
+    const seats = buildSeats(capacity, o.share, limit, o.limitShare)
+    if (seats <= 0 || seen.has(seats)) return
+    seen.add(seats)
+    out.push({ ...o, index, seats, cost: roundMoney(seats * seatCost(level) * o.costFactor) })
+  })
+  return out
 }
 
 /** Warum gerade nicht gebaut werden kann (oder null) */
@@ -84,17 +112,19 @@ export function buildBlocker(state: GameState, offer?: BuildOffer): string | nul
 /** Stadionausbau beauftragen: Kosten sofort, Plätze nach der Bauzeit */
 export function startBuild(prev: GameState, index: number): TransferResult {
   const offer = buildOffers(prev).find((o) => o.index === index)
-  if (!offer) return { state: prev, outcome: 'fehler', message: 'Das Stadion ist schon so groß wie möglich.' }
+  if (!offer) return { state: prev, outcome: 'fehler', message: 'Das Stadion hat die Ausbaugrenze dieser Spielklasse erreicht.' }
   const blocker = buildBlocker(prev, offer)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
   const team = teamById(state, state.userTeamId)
   book(state, team.id, -offer.cost, 'stadion', `${offer.label}: ${offer.seats.toLocaleString('de-DE')} Plätze`)
   state.stadiumBuild = { teamId: team.id, label: offer.label, seats: offer.seats, cost: offer.cost, total: offer.total, left: offer.total }
+  if (offer.newStadium) state.stadiumBuild.newStadium = true
+  const meanwhile = offer.newStadium ? 'Bis zum Umzug bleibt das alte Stadion ganz nutzbar.' : 'Bis dahin ist ein Teil des Stadions gesperrt.'
   return {
     state,
     outcome: 'angenommen',
-    message: `${offer.label} beauftragt: ${offer.seats.toLocaleString('de-DE')} Plätze in ${offer.total} Spieltagen. Bis dahin ist ein Teil des Stadions gesperrt.`,
+    message: `${offer.label} beauftragt: ${offer.seats.toLocaleString('de-DE')} Plätze in ${offer.total} Spieltagen. ${meanwhile}`,
   }
 }
 
@@ -105,7 +135,8 @@ function completeBuild(state: GameState): string {
   team.stadium.capacity += b.seats
   team.stadium.built = (team.stadium.built ?? 0) + b.seats
   state.stadiumBuild = null
-  return `Der Stadionausbau ist fertig: ${team.stadium.name} fasst jetzt ${team.stadium.capacity.toLocaleString('de-DE')} Zuschauer.`
+  const what = b.newStadium ? 'Das neue Stadion ist fertig' : 'Der Stadionausbau ist fertig'
+  return `${what}: ${team.stadium.name} fasst jetzt ${team.stadium.capacity.toLocaleString('de-DE')} Zuschauer.`
 }
 
 /** Bau schreitet voran (nach jedem Ligaspieltag bzw. in der Sommerpause); gibt die Meldung zur Fertigstellung zurück */

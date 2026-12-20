@@ -4,7 +4,7 @@
 import type { GameState, LedgerKind, Team } from '../types'
 import { leagueOf } from './query'
 import { roundMoney } from './value'
-import { levelDef } from './world'
+import { levelDef, LEVELS } from './world'
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   zuschauer: 'Zuschauereinnahmen',
@@ -93,10 +93,10 @@ export function baseCapacity(team: Team): number {
 /** Während eines Ausbaus ist dieser Anteil der Plätze gesperrt */
 export const CONSTRUCTION_LOSS = 0.15
 
-/** Nutzbare Plätze (während des eigenen Ausbaus weniger) */
+/** Nutzbare Plätze (während des eigenen Ausbaus weniger, beim Neubau nicht) */
 export function usableCapacity(state: Pick<GameState, 'stadiumBuild'>, team: Team): number {
   const b = state.stadiumBuild
-  return b && b.teamId === team.id ? Math.round(team.stadium.capacity * (1 - CONSTRUCTION_LOSS)) : team.stadium.capacity
+  return b && b.teamId === team.id && !b.newStadium ? Math.round(team.stadium.capacity * (1 - CONSTRUCTION_LOSS)) : team.stadium.capacity
 }
 
 /** Ab dieser Auslastung trägt das volle Haus die Mannschaft */
@@ -111,9 +111,38 @@ export function mediaKind(level: number): LedgerKind {
   return levelDef(level).pro ? 'tv' : 'sponsor'
 }
 
+/** Stützpunkte des Vereinspotenzials: mittleres Ansehen einer Klasse → Fans dieser Klasse */
+let pullPoints: [number, number][] | null = null
+function pullTable(): [number, number][] {
+  return (pullPoints ??= LEVELS.map((d) => [(d.strength[0] + d.strength[1]) / 2, d.fans] as [number, number]).sort((a, b) => a[0] - b[0]))
+}
+
+/**
+ * Zuschauerpotenzial eines Vereins aus seinem Ansehen, unabhängig von der Spielklasse:
+ * Ein Verein mit dem mittleren Ansehen einer Klasse zieht so viele Fans wie diese Klasse.
+ * Dazwischen wird logarithmisch gemittelt, darüber und darunter fortgeschrieben.
+ */
+export function clubPull(reputation: number): number {
+  const pts = pullTable()
+  let i = pts.findIndex(([x]) => x >= reputation)
+  if (i <= 0) i = i === 0 ? 1 : pts.length - 1
+  const [x0, y0] = pts[i - 1]
+  const [x1, y1] = pts[i]
+  const t = (Math.min(99, reputation) - x0) / (x1 - x0)
+  return y0 * (y1 / y0) ** t
+}
+
+/** Gewicht des Vereins gegenüber der Spielklasse bei der Zuschauernachfrage */
+export const PULL_WEIGHT = 0.5
+/** Nachfrage eines Vereins mit mittlerem Ansehen im Verhältnis zu den Fans der Klasse */
+export const CROWD_SCALE = 1.1
+
 /**
  * Erwartete Zuschauer eines Heimspiels (ohne Zufall). Ohne Angaben zum Normalpreis
  * und mit allen Plätzen des Stadions; capacity = Infinity liefert die reine Nachfrage.
+ * Die Nachfrage mischt die Spielklasse (Gegner, Medien) mit der Größe des Vereins
+ * (Ansehen): Ein Aufstieg bringt so immer mehr Zuschauer, auch wenn das Ansehen
+ * erst nach und nach zur neuen Klasse aufschließt.
  */
 export function expectedAttendance(
   team: Team,
@@ -127,7 +156,8 @@ export function expectedAttendance(
   const place = opts.place ?? size / 2
   const table = 1 + ((size / 2 - place) / size) * 0.4
   const opponent = 1 + (opts.awayRep === undefined ? 0.05 : rel(opts.awayRep) * 0.1)
-  const demand = def.fans * (0.6 + rel(team.reputation)) * table * opponent * demandFactor(opts.price ?? 1)
+  const base = def.fans ** (1 - PULL_WEIGHT) * clubPull(team.reputation) ** PULL_WEIGHT * CROWD_SCALE
+  const demand = base * table * opponent * demandFactor(opts.price ?? 1)
   return Math.min(opts.capacity ?? team.stadium.capacity, demand)
 }
 

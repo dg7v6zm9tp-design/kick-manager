@@ -183,6 +183,8 @@ export interface StadiumBuild {
   total: number
   /** noch verbleibende Ligaspieltage */
   left: number
+  /** Neubau: Das alte Stadion bleibt bis zum Umzug ganz nutzbar */
+  newStadium?: boolean
 }
 
 export type SponsorKind = 'fest' | 'sieg' | 'ziel'

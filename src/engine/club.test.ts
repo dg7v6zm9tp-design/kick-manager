@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState, SponsorDeal } from '../types'
 import {
+  BUILD_OPTIONS,
   buildOffers,
   buildSeats,
+  capacityLimit,
   chooseSponsor,
   createSponsorOffers,
   ensureSponsor,
@@ -22,8 +24,11 @@ import {
 } from './club'
 import {
   baseCapacity,
+  clubPull,
   CONSTRUCTION_LOSS,
+  CROWD_SCALE,
   demandFactor,
+  expectedAttendance,
   FULL_HOUSE_BONUS,
   gatePrice,
   mediaMoney,
@@ -36,12 +41,14 @@ import {
   winBonus,
 } from './finance'
 import { acceptJob } from './jobs'
-import { startNewSeason } from './newseason'
-import { teamById, userLeague } from './query'
+import { REP_DRIFT, startNewSeason } from './newseason'
+import { squadOf, teamById, userLeague } from './query'
 import { createRng } from './rng'
 import { parseSave, serializeSave } from './save'
 import { buildMatchSide, playMatchday } from './season'
 import { finishSeason, makeCareer, playRound, skipCups } from './testkit'
+import { roundMoney } from './value'
+import { LEVELS, levelDef, teamRating } from './world'
 
 const user = (g: GameState) => teamById(g, g.userTeamId)
 const rich = (g: GameState, amount = 1e9): GameState => {
@@ -137,6 +144,149 @@ describe('Stadionausbau', () => {
     while (s.stadiumBuild) progressBuild(s)
     expect(baseCapacity(user(s))).toBe(user(g).stadium.capacity)
     expect(mediaMoney(user(s), 4, 34)).toBe(before)
+  })
+
+  it('Ausbaugrenze je Spielklasse: Bundesliga 80.000, darunter kleiner', () => {
+    expect(capacityLimit(1)).toBe(MAX_CAPACITY)
+    for (let level = 2; level <= LEVELS.length; level++) {
+      expect(capacityLimit(level)).toBeLessThan(capacityLimit(level - 1))
+      // Platz für den Aufstieg: Die Grenze liegt über der Nachfrage eines Spitzenvereins der Klasse
+      expect(capacityLimit(level)).toBeGreaterThan(levelDef(level).fans * 2)
+    }
+  })
+
+  it('Ausbaustufen bleiben unter der Grenze und kommen nicht doppelt vor', () => {
+    for (const level of [1, 3, 5, 8, 10]) {
+      const g = rich(makeCareer(20 + level, level))
+      const limit = capacityLimit(level)
+      for (const cap of [100, 200, 800, 3000, 12_000, 30_000, 50_000]) {
+        user(g).stadium.capacity = cap
+        const offers = buildOffers(g)
+        const seats = offers.map((o) => o.seats)
+        expect(new Set(seats).size).toBe(seats.length)
+        for (const o of offers) {
+          expect(o.seats).toBeGreaterThan(0)
+          expect(cap + o.seats).toBeLessThanOrEqual(limit)
+          expect(o.cost).toBe(roundMoney(o.seats * seatCost(level) * o.costFactor))
+        }
+        if (cap >= limit) expect(offers).toEqual([])
+      }
+    }
+  })
+
+  it('Stufen wachsen mit der Spielklasse: in der Bundesliga ein großer Umbau ab 20.000 Plätzen', () => {
+    const g = rich(makeCareer(31, 1))
+    user(g).stadium.capacity = 30_000
+    const umbau = buildOffers(g).find((o) => o.label === 'Großer Umbau')!
+    expect(umbau.seats).toBeGreaterThanOrEqual(20_000)
+    const low = rich(makeCareer(31, 10))
+    user(low).stadium.capacity = 200
+    expect(Math.max(...buildOffers(low).map((o) => o.seats))).toBeLessThanOrEqual(capacityLimit(10) - 200)
+  })
+
+  it('Stadionneubau in der Bundesliga: auf 80.000 Plätze in einer Saison, das alte Stadion bleibt offen', () => {
+    const g = rich(makeCareer(32, 1))
+    user(g).stadium.capacity = 30_000
+    const neubau = buildOffers(g).find((o) => o.newStadium)!
+    expect(neubau.label).toBe('Stadionneubau')
+    expect(neubau.seats).toBe(50_000)
+    expect(neubau.cost).toBe(roundMoney(50_000 * seatCost(1) * 0.85))
+    // je Platz günstiger als die anderen Stufen, dafür dauert er länger
+    for (const o of buildOffers(g).filter((x) => !x.newStadium)) {
+      expect(neubau.cost / neubau.seats).toBeLessThan(o.cost / o.seats)
+      expect(neubau.total).toBeGreaterThan(o.total)
+    }
+    expect(neubau.total).toBeLessThanOrEqual(levelDef(1).size * 2 - 2 + SUMMER_BUILD)
+    const r = startBuild(g, neubau.index)
+    expect(r.outcome).toBe('angenommen')
+    expect(r.message).toContain('alte Stadion')
+    const s = r.state
+    expect(usableCapacity(s, user(s))).toBe(30_000)
+    let done: string | null = null
+    while (s.stadiumBuild) done = progressBuild(s)
+    expect(done).toContain('neue Stadion')
+    expect(user(s).stadium.capacity).toBe(MAX_CAPACITY)
+    expect(buildOffers(s)).toEqual([])
+    expect(startBuild(s, 0).outcome).toBe('fehler')
+  })
+
+  it('Neubau nur bei viel Abstand zur Grenze', () => {
+    const g = rich(makeCareer(33, 1))
+    user(g).stadium.capacity = 60_000
+    expect(buildOffers(g).some((o) => o.newStadium)).toBe(false)
+    expect(BUILD_OPTIONS.filter((o) => o.newStadium)).toHaveLength(1)
+  })
+
+  it('nach einem Abstieg: großes Stadion bleibt, weiter ausbauen erst nach dem Wiederaufstieg', () => {
+    const g = rich(makeCareer(34, 5))
+    user(g).stadium.capacity = capacityLimit(5) + 1000
+    expect(buildOffers(g)).toEqual([])
+    const r = startBuild(g, 0)
+    expect(r.outcome).toBe('fehler')
+    expect(r.message).toContain('Ausbaugrenze')
+  })
+})
+
+describe('Zuschauernachfrage', () => {
+  const club = (reputation: number) => ({ reputation, stadium: { capacity: Infinity } }) as unknown as Parameters<typeof expectedAttendance>[0]
+  const demand = (reputation: number, level: number, place?: number) =>
+    expectedAttendance(club(reputation), level, { capacity: Infinity, place, size: place === undefined ? undefined : levelDef(level).size })
+
+  it('Vereinspotenzial: steigt mit dem Ansehen und trifft in der Mitte jeder Klasse deren Fans', () => {
+    for (let r = 2; r <= 99; r++) expect(clubPull(r)).toBeGreaterThan(clubPull(r - 1))
+    for (const d of LEVELS) expect(clubPull((d.strength[0] + d.strength[1]) / 2)).toBeCloseTo(d.fans, 6)
+  })
+
+  it('ein Verein mit mittlerem Ansehen zieht etwas mehr als die Fans der Klasse', () => {
+    for (const d of LEVELS) expect(demand((d.strength[0] + d.strength[1]) / 2, d.level)).toBeCloseTo(d.fans * CROWD_SCALE * 1.05, 6)
+  })
+
+  it('ein Aufstieg bringt immer mehr Zuschauer, auch bei gleichem Ansehen', () => {
+    for (let level = 2; level <= LEVELS.length; level++) {
+      for (let r = 5; r <= 95; r += 2) expect(demand(r, level - 1)).toBeGreaterThan(demand(r, level) * 1.1)
+    }
+  })
+
+  it('Spitzenvereine füllen in der Bundesliga ein Stadion mit 70.000 bis 80.000 Plätzen', () => {
+    expect(demand(86, 1, 1)).toBeGreaterThan(70_000)
+    expect(demand(86, 1, 1)).toBeLessThan(90_000)
+    expect(demand(70, 1, 18)).toBeLessThan(45_000)
+  })
+
+  it('Ansehen nähert sich der Stärke der Mannschaft an', () => {
+    const g = makeCareer(35, 8)
+    user(g).reputation = 5
+    const rating = teamRating(g, g.userTeamId)
+    expect(rating).toBeGreaterThan(20)
+    const next = startNewSeason(finishSeason(g))
+    expect(user(next).reputation).toBeGreaterThanOrEqual(5 + Math.round((rating - 5) * REP_DRIFT) - 3)
+    expect(user(next).reputation).toBeGreaterThan(8)
+  })
+
+  it('Aufsteiger: nach zwei Aufstiegen mehr Zuschauer als in der ersten Saison', () => {
+    let g = makeCareer(3, LEVELS.length, 0)
+    const levels: number[] = []
+    const demands: number[] = []
+    const averages: number[] = []
+    for (let season = 0; season < 3; season++) {
+      g = structuredClone(g)
+      const level = userLeague(g).level
+      const top = levelDef(level).strength[1] + 6
+      for (const p of squadOf(g, g.userTeamId)) {
+        p.strength = Math.max(p.strength, top)
+        p.potential = Math.max(p.potential, p.strength)
+      }
+      user(g).stadium.capacity = 5000
+      levels.push(level)
+      demands.push(expectedHomeCrowd(g).demand)
+      g = finishSeason(g)
+      averages.push(homeCrowdStats(g).average)
+      g = startNewSeason(g)
+    }
+    expect(levels).toEqual([LEVELS.length, LEVELS.length - 1, LEVELS.length - 2])
+    expect(demands[1]).toBeGreaterThan(demands[0])
+    expect(demands[2]).toBeGreaterThan(demands[1])
+    expect(averages[2]).toBeGreaterThan(averages[0] * 1.3)
   })
 })
 

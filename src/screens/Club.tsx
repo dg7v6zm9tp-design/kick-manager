@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FanCard } from '../components/FanCard'
 import { Feedback } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
-import { buildBlocker, buildOffers, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
+import { buildBlocker, buildOffers, capacityLimit, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
 import { CONSTRUCTION_LOSS, FULL_HOUSE, FULL_HOUSE_BONUS, gatePrice, TICKET_LEVELS } from '../engine/finance'
 import { teamById, userLeague } from '../engine/query'
 import { STAFF, STAFF_LEVELS, STAFF_ROLES, staffBlocker, staffLevel, staffPayroll, staffSalary } from '../engine/staff'
@@ -49,6 +49,8 @@ export function StadiumCard({ game }: { game: GameState }) {
   const offers = buildOffers(game)
   const crowd = expectedHomeCrowd(game)
   const demandShare = crowd.capacity > 0 ? crowd.demand / crowd.capacity : 0
+  const level = userLeague(game).level
+  const limit = capacityLimit(level)
   return (
     <Card className="grid gap-3">
       <div>
@@ -84,17 +86,28 @@ export function StadiumCard({ game }: { game: GameState }) {
           <div className="mt-2 h-2 rounded-full bg-line">
             <div className="h-full rounded-full bg-club" style={{ width: `${((b.total - b.left) / b.total) * 100}%` }} />
           </div>
-          <p className="mt-2 text-xs text-mut">Während der Bauarbeiten sind {pct(CONSTRUCTION_LOSS)} der Plätze gesperrt. Die Sommerpause zählt mit.</p>
+          <p className="mt-2 text-xs text-mut">
+            {b.newStadium ? 'Bis zum Umzug bleibt das alte Stadion ganz nutzbar.' : `Während der Bauarbeiten sind ${pct(CONSTRUCTION_LOSS)} der Plätze gesperrt.`} Die Sommerpause zählt mit.
+          </p>
         </div>
       ) : (
         <div className="grid gap-2">
-          <div className="text-sm font-semibold">Ausbauen</div>
-          {demandShare < 0.75 && (
-            <p className="text-xs text-mut">
-              Ein Ausbau lohnt sich erst, wenn das Stadion voll wird: Beim jetzigen Preis kommen voraussichtlich {pct(demandShare)} der Plätze.
+          <div className="flex justify-between gap-2 text-sm">
+            <span className="font-semibold">Ausbauen</span>
+            <span className="text-xs text-mut num">Grenze in dieser Klasse: {num(limit)} Plätze</span>
+          </div>
+          <p className="text-xs text-mut">
+            {demandShare >= 1
+              ? `Beim jetzigen Preis wollen voraussichtlich ${num(crowd.demand)} Zuschauer je Heimspiel kommen – mehr, als Plätze da sind.`
+              : `Beim jetzigen Preis kommen voraussichtlich ${num(crowd.demand)} Zuschauer je Heimspiel (${pct(demandShare)} der Plätze).`}
+            {demandShare < 0.75 ? ' Ein Ausbau lohnt sich erst, wenn das Stadion voll wird.' : ''}
+            {level > 1 ? ' Nach einem Aufstieg steigen Nachfrage und Ausbaugrenze.' : ''}
+          </p>
+          {offers.length === 0 && (
+            <p className="text-sm text-mut">
+              {level === 1 ? 'Größer geht es nicht.' : 'Das Stadion hat die Ausbaugrenze dieser Spielklasse erreicht. Nach einem Aufstieg geht es weiter.'}
             </p>
           )}
-          {offers.length === 0 && <p className="text-sm text-mut">Größer geht es nicht.</p>}
           {offers.map((o) => {
             const blocker = buildBlocker(game, o)
             return (
@@ -106,6 +119,7 @@ export function StadiumCard({ game }: { game: GameState }) {
                   <div className="text-xs text-mut num">
                     {formatMoney(o.cost)} · {o.total} Spieltage Bauzeit
                   </div>
+                  {o.newStadium && <div className="text-xs text-mut">Günstiger je Platz, das alte Stadion bleibt bis zum Umzug offen.</div>}
                 </div>
                 <Button disabled={blocker !== null} onClick={() => setFb(build(o.index))} title={blocker ?? undefined}>
                   Bauen

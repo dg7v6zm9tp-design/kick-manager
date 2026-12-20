@@ -111,9 +111,22 @@ Transfers, Live-Ticker.
 - Training: Wochenschwerpunkt des eigenen Vereins (Ausgewogen, Kondition, Taktik,
   Spielvorbereitung, Talentförderung), wirkt nach jedem Ligaspieltag und im Spiel.
   Außer „Ausgewogen“ hat jeder Schwerpunkt Vor- und Nachteile; KI-Vereine trainieren ausgewogen.
-- Stadion: Ausbau um 10/25/50 % (Kosten je Platz = 60 × Normalpreis), Bauzeit in
-  Ligaspieltagen (Sommerpause zählt 6), währenddessen 15 % der Plätze gesperrt.
+- Stadion: Ausbaugrenze je Spielklasse (Bundesliga 80.000, 2. Liga 60.000, 3. Liga
+  35.000, Regionalliga 12.000, Oberliga 5.000 … Kreisklasse 500; ein größeres
+  Stadion nach einem Abstieg bleibt, ausgebaut wird erst wieder darunter bzw. nach
+  dem Aufstieg). Stufen: Zusatztribüne (+10 % bzw. 4 % der Grenze, 3 Spieltage),
+  Neue Tribüne (+25 % bzw. 10 %, 6), Großer Umbau (+50 % bzw. 25 %, 12) – jeweils das
+  Größere, gleich große Stufen nur einmal – und Stadionneubau bis zur Grenze (wenn
+  noch ≥ 40 % fehlen; 24 Spieltage, je Platz 15 % günstiger, das alte Stadion
+  bleibt ganz nutzbar). Kosten je Platz = 60 × Normalpreis der Klasse, Bauzeit in
+  Ligaspieltagen (Sommerpause zählt 6), sonst 15 % der Plätze gesperrt.
   Selbst ausgebaute Plätze zählen nicht für Fernsehgeld und Grundsponsoring.
+- Zuschauer: Nachfrage = Fans der Klasse^0,5 × Vereinspotenzial^0,5 × 1,1 × Tabelle ×
+  Gegner × Preis (× Fanstimmung beim eigenen Verein). Das Vereinspotenzial folgt dem
+  Ansehen über alle Klassen (mittleres Ansehen einer Klasse = deren Fans, logarithmisch
+  dazwischen), daher bringt jeder Aufstieg mehr Zuschauer. Das Ansehen nähert sich
+  jede Saison um 25 % der Mannschaftsstärke an (dazu Tabellenplatz ±3, Auf-/Abstieg ±2,
+  volles Haus +1). Bundesliga: Spitzenverein auf Platz 1 > 70.000.
 - Eintritt: fünf Preisstufen (60–150 % des Normalpreises der Klasse); Nachfrage
   sinkt mit dem Preis (Elastizität 0,8). Ab 90 % erwarteter Auslastung +2 %
   Mannschaftsstärke bei Heimspielen, volle Saison steigert das Ansehen.
