@@ -207,5 +207,6 @@ describe('Neue Saison', () => {
     // Ledger und News wachsen nicht unbegrenzt
     expect(new Set(g.ledger.map((e) => e.season)).size).toBeLessThanOrEqual(2)
     expect(g.news.length).toBeLessThan(80)
-  }, 30_000)
+    // fünf komplette Saisons: auf den GitHub-Rechnern schwankt die Laufzeit stark (24–34 s)
+  }, 90_000)
 })
