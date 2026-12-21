@@ -247,6 +247,13 @@ Transfers, Live-Ticker.
   Berater fordert 5–13 % mehr (fest je Spieler und Saison). Angebot ab der
   Mindestforderung angenommen, ab 92 % Gegenforderung, sonst Absage; nach drei
   gescheiterten Angeboten Abbruch bis Saisonende. Erfolg hebt die Moral.
+- Laufzeiten (src/engine/transfers.ts): Verträge laufen höchstens 5 Saisons
+  (Restlaufzeit plus Verlängerung) und nie über das 36. Lebensjahr hinaus.
+  Verlängern geht ab 2 Saisons Restlaufzeit. Wunschlaufzeit: ab 30 Jahren 3,
+  junge Talente (≤ 23, Potenzial ≥ 6 über Stärke) 2, sonst 3 oder 4. Beim Kauf,
+  bei Vereinslosen und beim Ziehen einer Klausel wählt der Nutzer 1–5 Saisons;
+  das Gehalt (Marktgehalt + 10 %) steigt um 6 % je Saison Abstand zum Wunsch.
+  Ohne Angabe (KI-Wechsel, Kaufoption) 3 Saisons zum Wunschgehalt.
 - Trainerstab (src/engine/staff.ts): Co-Trainer, Torwarttrainer, Physiotherapeut,
   Chefscout in den Stufen Solide/Erfahren/Spitzenkraft; ohne Mitarbeiter gilt der
   Grundwert. Jahresgehalt 1,2/2,8/5 % des Gehaltsbudgets, je Ligaspieltag gebucht.

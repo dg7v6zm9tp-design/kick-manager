@@ -7,7 +7,7 @@ Transfermarkt handeln, Talente für Spielpraxis verleihen und Spieler (auch mit 
 Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
 den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
 Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
-Vertragsverlängerungen aushandeln (auf Wunsch mit Ausstiegsklausel), Klauseln fremder Spieler ziehen, einen Trainerstab (Co-Trainer, Torwarttrainer,
+Verträge über bis zu fünf Saisons aushandeln (auf Wunsch mit Ausstiegsklausel), Klauseln fremder Spieler ziehen, einen Trainerstab (Co-Trainer, Torwarttrainer,
 Physio, Chefscout) einstellen, im Transferticker Gerüchte und Wechsel verfolgen,
 jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1–6) lesen,
 im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,

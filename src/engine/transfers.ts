@@ -63,20 +63,26 @@ export function signingFee(p: Player): number {
   return roundMoney(Math.max(500, p.marketValue * 0.15))
 }
 
-/** Gehalt im neuen Vertrag */
-export function newSalary(p: Player): number {
-  return Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.1))
+/**
+ * Gehalt im neuen Vertrag: Marktgehalt plus 10 %, nie weniger als bisher.
+ * Jede Saison Abstand zur Wunschlaufzeit kostet 6 % Aufschlag.
+ */
+export function newSalary(p: Player, years?: number): number {
+  const base = Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.1))
+  const factor = years === undefined ? 1 : lengthFactor(years, signingWish(p))
+  return factor === 1 ? base : roundSalary(base * factor)
 }
 
 /** Prüft, ob der eigene Verein den Spieler holen darf. Fehlermeldung oder null. */
-export function buyBlocker(state: GameState, p: Player, cost: number): string | null {
+export function buyBlocker(state: GameState, p: Player, cost: number, years?: number): string | null {
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (p.teamId === state.userTeamId) return 'Der Spieler gehört bereits zu deinem Kader.'
   if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
-  if (payroll(state, user.id) + newSalary(p) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  if (years !== undefined && !signingYears(p).includes(years)) return 'Diese Vertragslaufzeit ist nicht möglich.'
+  if (payroll(state, user.id) + newSalary(p, years) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
   if (p.teamId && squadOf(state, p.teamId).length <= MIN_SQUAD) return 'Der Verein hat zu wenige Spieler und verkauft nicht.'
   return null
 }
@@ -126,9 +132,10 @@ export function recordTransfer(
 
 /**
  * Wechselt einen Spieler den Verein (verändert state). Wechselt er zu einem
- * Verein einer anderen Liga, verschwindet er aus dem Spielstand.
+ * Verein einer anderen Liga, verschwindet er aus dem Spielstand. `years`:
+ * vereinbarte Laufzeit (sonst drei Saisons zum Wunschgehalt).
  */
-export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number): void {
+export function movePlayer(state: GameState, playerId: string, toTeamId: string | null, fee: number, years?: number): void {
   const p = state.players[playerId]
   const fromId = p.teamId
   fansOnTransfer(state, p, fromId, toTeamId)
@@ -160,8 +167,8 @@ export function movePlayer(state: GameState, playerId: string, toTeamId: string 
   else delete p.morale
   state.contractTalks = state.contractTalks.filter((t) => t.playerId !== playerId)
   state.promises = state.promises.filter((pr) => pr.playerId !== playerId)
-  p.salary = toTeamId ? newSalary(p) : p.salary
-  p.contractYears = toTeamId ? 3 : 0
+  p.salary = toTeamId ? newSalary(p, years) : p.salary
+  p.contractYears = toTeamId ? (years ?? DEFAULT_CONTRACT_YEARS) : 0
   delete p.releaseClause
   p.shirt = toTeamId ? nextShirt(state, toTeamId, p.position) : 0
   p.yellowCount = 0
@@ -186,12 +193,12 @@ export interface TransferResult {
   counter?: number
 }
 
-/** Gebot für einen Spieler eines KI-Vereins */
-export function makeBid(prev: GameState, playerId: string, bid: number): TransferResult {
+/** Gebot für einen Spieler eines KI-Vereins (`years`: Laufzeit des neuen Vertrags) */
+export function makeBid(prev: GameState, playerId: string, bid: number, years?: number): TransferResult {
   const state = structuredClone(prev)
   const p = state.players[playerId]
   if (!p || p.teamId === null) return { state: prev, outcome: 'fehler', message: 'Vereinslose Spieler werden direkt verpflichtet.' }
-  const blocker = buyBlocker(state, p, bid)
+  const blocker = buyBlocker(state, p, bid, years)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const asking = askingPrice(state, p)
   if (asking === null) return { state: prev, outcome: 'fehler', message: 'Der Verein gibt den Spieler nicht ab.' }
@@ -206,7 +213,7 @@ export function makeBid(prev: GameState, playerId: string, bid: number): Transfe
   }
   neg.bid = bid
   if (bid >= asking) {
-    movePlayer(state, playerId, state.userTeamId, bid)
+    movePlayer(state, playerId, state.userTeamId, bid, years)
     news(state, `${playerName(p)} wechselt für ${fmt(bid)} von ${seller.name} zu dir.`)
     return { state, outcome: 'angenommen', message: `${seller.name} nimmt an: ${playerName(p)} gehört jetzt zu deinem Kader.` }
   }
@@ -226,10 +233,10 @@ export function makeBid(prev: GameState, playerId: string, bid: number): Transfe
 }
 
 /** Gegenangebot annehmen */
-export function acceptCounter(prev: GameState, playerId: string): TransferResult {
+export function acceptCounter(prev: GameState, playerId: string, years?: number): TransferResult {
   const neg = prev.negotiations.find((n) => n.playerId === playerId && n.status === 'gegenangebot')
   if (!neg?.counter) return { state: prev, outcome: 'fehler', message: 'Es liegt kein Gegenangebot vor.' }
-  return makeBid(prev, playerId, neg.counter)
+  return makeBid(prev, playerId, neg.counter, years)
 }
 
 /** Ist der Verein nach zu vielen Absagen nicht mehr gesprächsbereit? */
@@ -238,16 +245,16 @@ export function talksBroken(state: GameState, playerId: string): boolean {
   return !!neg && neg.attempts >= MAX_FAILED_BIDS
 }
 
-/** Vereinslosen Spieler verpflichten (nur Handgeld) */
-export function signFreeAgent(prev: GameState, playerId: string): TransferResult {
+/** Vereinslosen Spieler verpflichten (nur Handgeld; `years`: Vertragslaufzeit) */
+export function signFreeAgent(prev: GameState, playerId: string, years?: number): TransferResult {
   const state = structuredClone(prev)
   const p = state.players[playerId]
   if (!p || p.teamId !== null) return { state: prev, outcome: 'fehler', message: 'Der Spieler ist nicht vereinslos.' }
   const fee = signingFee(p)
-  const blocker = buyBlocker(state, p, fee)
+  const blocker = buyBlocker(state, p, fee, years)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   book(state, state.userTeamId, -fee, 'handgeld', `Handgeld ${playerName(p)}`)
-  movePlayer(state, playerId, state.userTeamId, 0)
+  movePlayer(state, playerId, state.userTeamId, 0, years)
   news(state, `${playerName(p)} unterschreibt als vereinsloser Spieler bei dir.`)
   return { state, outcome: 'angenommen', message: `${playerName(p)} ist verpflichtet (Handgeld ${fmt(fee)}).` }
 }
@@ -363,27 +370,62 @@ export function extensionSalary(p: Player): number {
 
 /** Spieler darf höchstens bis zu diesem Alter unter Vertrag stehen */
 export const MAX_CONTRACT_AGE = 36
+/** Längste Vertragslaufzeit (Restlaufzeit plus Verlängerung) in Saisons */
+export const MAX_CONTRACT_YEARS = 5
+/** Verlängern geht ab dieser Restlaufzeit (in Saisons) */
+export const EXTEND_FROM = 2
+/** Laufzeit, wenn nichts anderes vereinbart ist (KI-Wechsel, Kaufoption) */
+export const DEFAULT_CONTRACT_YEARS = 3
+/** Gehaltsaufschlag je Saison Abstand zur Wunschlaufzeit */
+export const LENGTH_PREMIUM = 0.06
 /** Gescheiterte Angebote, bevor der Spieler die Gespräche abbricht */
 export const MAX_CONTRACT_OFFERS = 3
 /** Ab diesem Anteil der Forderung kommt eine Gegenforderung statt einer Absage */
 export const COUNTER_SHARE = 0.92
 
+/**
+ * Mögliche Laufzeiten in Saisons: begrenzt durch das Karriereende und die
+ * Höchstdauer samt Restlaufzeit (`remaining`).
+ */
+export function contractOptions(age: number, remaining = 0): number[] {
+  const left = Math.min(MAX_CONTRACT_AGE - age, MAX_CONTRACT_YEARS - remaining)
+  return Array.from({ length: Math.max(0, left) }, (_, i) => i + 1)
+}
+
 /** Mögliche Verlängerungen in Saisons */
 export function extensionYears(p: Player): number[] {
-  const left = MAX_CONTRACT_AGE - p.age
-  if (left <= 0) return []
-  return [1, 2, 3].filter((y) => y <= left)
+  return contractOptions(p.age, p.contractYears)
+}
+
+/** Mögliche Laufzeiten eines neuen Vertrags (beim Wechsel mindestens eine Saison) */
+export function signingYears(p: Pick<Player, 'age'>): number[] {
+  const options = contractOptions(p.age)
+  return options.length > 0 ? options : [1]
 }
 
 /**
- * Wunschlaufzeit: Ältere wollen Sicherheit, junge Talente sich nicht zu lange
- * binden, alle anderen zwei oder drei Saisons.
+ * Wunschlaufzeit: Ältere wollen Sicherheit für drei Saisons, junge Talente
+ * sich nicht zu lange binden, alle anderen drei oder vier Saisons.
  */
+function wishYears(p: Pick<Player, 'id' | 'age' | 'strength' | 'potential'>, options: number[]): number {
+  if (options.length === 0) return 0
+  const want = p.age >= 30 ? 3 : p.age <= 23 && p.potential - p.strength >= 6 ? 2 : 3 + (hashSeed(p.id) % 2)
+  return Math.min(want, options[options.length - 1])
+}
+
+/** Wunschlaufzeit einer Verlängerung */
 export function preferredYears(p: Player): number {
-  const allowed = extensionYears(p)
-  if (allowed.length === 0) return 0
-  const want = p.age >= 30 ? 3 : p.age <= 23 && p.potential - p.strength >= 6 ? 2 : 2 + (hashSeed(p.id) % 2)
-  return Math.min(want, allowed[allowed.length - 1])
+  return wishYears(p, extensionYears(p))
+}
+
+/** Wunschlaufzeit eines neuen Vertrags */
+export function signingWish(p: Player): number {
+  return wishYears(p, signingYears(p))
+}
+
+/** Gehaltsfaktor für die Laufzeit: 6 % je Saison Abstand zur Wunschlaufzeit */
+export function lengthFactor(years: number, wish: number): number {
+  return 1 + LENGTH_PREMIUM * Math.abs(years - wish)
 }
 
 /** Ausstiegsklauseln im Vertrag: Faktor auf den Marktwert und Gehaltsnachlass */
@@ -413,7 +455,7 @@ export function clauseAmount(p: Pick<Player, 'marketValue'>, factor: number): nu
 export function contractDemand(p: Player, years: number, clause = 0): number {
   const mood = 1 + Math.max(-0.08, Math.min(0.16, (MORALE_DEFAULT - moraleOf(p)) / 250))
   const base = Math.max(p.salary, salaryFor(p.strength, p.age) * 1.05 * mood)
-  return roundSalary(base * (1 + 0.06 * Math.abs(years - preferredYears(p))) * (1 - clauseDiscount(clause)))
+  return roundSalary(base * lengthFactor(years, preferredYears(p)) * (1 - clauseDiscount(clause)))
 }
 
 /** Erste Forderung des Beraters: 5–13 % über dem Mindestgehalt (fest je Spieler und Saison) */
@@ -429,8 +471,9 @@ export function contractTalk(state: Pick<GameState, 'contractTalks'>, playerId: 
 export function extensionBlocker(state: GameState, p: Player, years: number, salary?: number): string | null {
   if (p.teamId !== state.userTeamId) return 'Nur eigene Spieler können verlängert werden.'
   if (p.loan) return 'Leihspieler: Der Vertrag läuft bei seinem Stammverein.'
-  if (p.contractYears >= 2) return 'Der Vertrag läuft noch lange genug.'
-  if (!extensionYears(p).includes(years)) return 'Der Spieler möchte seine Karriere bald beenden.'
+  if (p.contractYears > EXTEND_FROM) return `Der Vertrag läuft noch lange genug – verlängern geht ab ${EXTEND_FROM} Saisons Restlaufzeit.`
+  if (!Number.isInteger(years) || years < 1 || years > MAX_CONTRACT_AGE - p.age) return 'Der Spieler möchte seine Karriere bald beenden.'
+  if (p.contractYears + years > MAX_CONTRACT_YEARS) return `Verträge laufen höchstens ${MAX_CONTRACT_YEARS} Saisons.`
   if (p.wantsOut) return `${playerName(p)} will den Verein verlassen und verlängert nicht.`
   if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
   const user = teamById(state, state.userTeamId)

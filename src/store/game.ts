@@ -152,9 +152,9 @@ export interface GameStore {
   liveTactics: (t: Tactics) => void
   closeLive: () => void
   // Transfers
-  bid: (playerId: string, amount: number) => TransferFeedback
-  takeCounter: (playerId: string) => TransferFeedback
-  signFree: (playerId: string) => TransferFeedback
+  bid: (playerId: string, amount: number, years?: number) => TransferFeedback
+  takeCounter: (playerId: string, years?: number) => TransferFeedback
+  signFree: (playerId: string, years?: number) => TransferFeedback
   loanIn: (playerId: string, withOption: boolean) => TransferFeedback
   exerciseOption: (playerId: string) => TransferFeedback
   lend: (playerId: string, teamId: string) => TransferFeedback
@@ -162,7 +162,7 @@ export interface GameStore {
   offerPlayer: (playerId: string) => TransferFeedback
   extend: (playerId: string, years: number) => TransferFeedback
   offerContract: (playerId: string, salary: number, years: number, clause?: number) => TransferFeedback
-  payClause: (playerId: string) => TransferFeedback
+  payClause: (playerId: string, years?: number) => TransferFeedback
   takeContractCounter: (playerId: string) => TransferFeedback
   answerPress: (questionId: string, answer: number) => string
   hireStaff: (role: StaffRole, level: number) => TransferFeedback
@@ -415,9 +415,9 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ game: next, live: null, screen: afterMatchday(next, 'uebersicht') })
   },
 
-  bid: (playerId, amount) => applyTransfer(set, get, (g) => makeBid(g, playerId, amount)),
-  takeCounter: (playerId) => applyTransfer(set, get, (g) => acceptCounter(g, playerId)),
-  signFree: (playerId) => applyTransfer(set, get, (g) => signFreeAgent(g, playerId)),
+  bid: (playerId, amount, years) => applyTransfer(set, get, (g) => makeBid(g, playerId, amount, years)),
+  takeCounter: (playerId, years) => applyTransfer(set, get, (g) => acceptCounter(g, playerId, years)),
+  signFree: (playerId, years) => applyTransfer(set, get, (g) => signFreeAgent(g, playerId, years)),
   loanIn: (playerId, withOption) => applyTransfer(set, get, (g) => loanIn(g, playerId, withOption)),
   exerciseOption: (playerId) => applyTransfer(set, get, (g) => exerciseOption(g, playerId)),
   lend: (playerId, teamId) => applyTransfer(set, get, (g) => lendPlayer(g, playerId, teamId)),
@@ -425,7 +425,7 @@ export const useGame = create<GameStore>((set, get) => ({
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
   offerContract: (playerId, salary, years, clause = 0) => applyTransfer(set, get, (g) => offerContract(g, playerId, salary, years, clause)),
-  payClause: (playerId) => applyTransfer(set, get, (g) => payClause(g, playerId)),
+  payClause: (playerId, years) => applyTransfer(set, get, (g) => payClause(g, playerId, years)),
   takeContractCounter: (playerId) => applyTransfer(set, get, (g) => acceptContractCounter(g, playerId)),
   hireStaff: (role, level) => applyTransfer(set, get, (g) => setStaff(g, role, level)),
   answerPress: (questionId, answer) => {

@@ -9,9 +9,14 @@ import {
   extensionBlocker,
   extensionYears,
   MAX_CONTRACT_OFFERS,
+  EXTEND_FROM,
+  LENGTH_PREMIUM,
+  MAX_CONTRACT_YEARS,
   newSalary,
   preferredYears,
   signingFee,
+  signingWish,
+  signingYears,
   talksBroken,
   transferWindow,
 } from '../engine/transfers'
@@ -35,12 +40,46 @@ export function Feedback({ fb }: { fb: TransferFeedback | null }) {
   )
 }
 
+const seasons = (n: number) => (n === 1 ? 'Saison' : 'Saisons')
+
+/** Laufzeit-Auswahl für einen neuen Vertrag samt Gehalt (6 % Aufschlag je Saison Abstand zum Wunsch) */
+function LengthPicker({ player, years, onChange }: { player: Player; years: number; onChange: (n: number) => void }) {
+  const options = signingYears(player)
+  const wish = signingWish(player)
+  return (
+    <div className="grid gap-1">
+      <span className="text-xs text-mut">
+        Vertragslaufzeit · Wunsch des Spielers: {wish} {seasons(wish)}
+      </span>
+      <div className="grid grid-cols-5 gap-1" role="group" aria-label="Vertragslaufzeit">
+        {options.map((n) => (
+          <button
+            key={n}
+            aria-pressed={years === n}
+            onClick={() => onChange(n)}
+            className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${years === n ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+          >
+            {n}
+            <span className="block text-[11px] font-normal">{seasons(n)}</span>
+          </button>
+        ))}
+      </div>
+      <span className="text-sm">
+        Gehalt bei {years} {seasons(years)}: <b>{formatMoney(newSalary(player, years))}</b>/Saison
+        {years !== wish && <span className="text-mut"> (+{Math.round(Math.abs(years - wish) * LENGTH_PREMIUM * 100)}{"\u00a0"}% gegenüber dem Wunsch)</span>}
+      </span>
+    </div>
+  )
+}
+
 /** Kaufen: Gebot abgeben bzw. vereinslosen Spieler verpflichten */
 export function BuyActions({ game, player }: { game: GameState; player: Player }) {
   const { bid, takeCounter, signFree } = useGame()
   const asking = askingPrice(game, player)
   const [amount, setAmount] = useState(asking ?? 0)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const [chosen, setYears] = useState(() => signingWish(player))
+  const years = signingYears(player).includes(chosen) ? chosen : signingWish(player)
   const neg = game.negotiations.find((n) => n.playerId === player.id)
   const window = transferWindow(game)
 
@@ -48,14 +87,15 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
 
   if (player.teamId === null) {
     const fee = signingFee(player)
-    const blocker = buyBlocker(game, player, fee)
+    const blocker = buyBlocker(game, player, fee, years)
     return (
       <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
         <div className="text-sm">
-          Vereinslos · Handgeld <b>{formatMoney(fee)}</b> · Gehalt <b>{formatMoney(newSalary(player))}</b>/Saison
+          Vereinslos · Handgeld <b>{formatMoney(fee)}</b>
         </div>
+        <LengthPicker player={player} years={years} onChange={setYears} />
         {blocker && !fb && <p className="text-sm text-loss">{blocker}</p>}
-        <Button disabled={!!blocker} onClick={() => setFb(signFree(player.id))}>
+        <Button disabled={!!blocker} onClick={() => setFb(signFree(player.id, years))}>
           Verpflichten
         </Button>
         <Feedback fb={fb} />
@@ -68,19 +108,20 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
     return (
       <div className="grid gap-2">
         <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">Der Verein gibt den Spieler derzeit nicht ab.</p>
-        <ClauseActions game={game} player={player} onResult={setFb} />
+        <ClauseActions game={game} player={player} onResult={setFb} years={years} onYears={setYears} />
         <LoanInActions game={game} player={player} onResult={setFb} />
       </div>
     )
   }
-  const blocker = buyBlocker(game, player, amount)
+  const blocker = buyBlocker(game, player, amount, years)
   const broken = talksBroken(game, player.id)
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
       <div className="text-sm">
-        Forderung <b>{formatMoney(asking)}</b> · Gehalt im neuen Vertrag <b>{formatMoney(newSalary(player))}</b>/Saison
+        Forderung des Vereins <b>{formatMoney(asking)}</b>
       </div>
-      <ClauseActions game={game} player={player} onResult={setFb} inline />
+      <LengthPicker player={player} years={years} onChange={setYears} />
+      <ClauseActions game={game} player={player} onResult={setFb} years={years} inline />
       {!window.open && <p className="text-sm text-mut">{window.label}</p>}
       <label className="grid gap-1 text-sm">
         <span className="text-xs text-mut">Dein Gebot in Euro</span>
@@ -105,11 +146,11 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
       </div>
       {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
       {broken && <p className="text-sm text-loss">Der Verein hat die Gespräche abgebrochen.</p>}
-      <Button disabled={!!blocker || broken} onClick={() => setFb(bid(player.id, amount))}>
+      <Button disabled={!!blocker || broken} onClick={() => setFb(bid(player.id, amount, years))}>
         Gebot abgeben
       </Button>
       {neg?.status === 'gegenangebot' && neg.counter && (
-        <Button variant="ghost" disabled={!!buyBlocker(game, player, neg.counter)} onClick={() => setFb(takeCounter(player.id))}>
+        <Button variant="ghost" disabled={!!buyBlocker(game, player, neg.counter, years)} onClick={() => setFb(takeCounter(player.id, years))}>
           Gegenangebot über {formatMoney(neg.counter)} annehmen
         </Button>
       )}
@@ -120,24 +161,40 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
 }
 
 /** Ausstiegsklausel eines KI-Spielers ziehen: fester Preis, der Verein kann nicht ablehnen */
-function ClauseActions({ game, player, onResult, inline = false }: { game: GameState; player: Player; onResult: (fb: TransferFeedback) => void; inline?: boolean }) {
+function ClauseActions({
+  game,
+  player,
+  onResult,
+  years,
+  onYears,
+  inline = false,
+}: {
+  game: GameState
+  player: Player
+  onResult: (fb: TransferFeedback) => void
+  years: number
+  /** eigene Laufzeit-Auswahl (wenn die Klausel allein steht) */
+  onYears?: (n: number) => void
+  inline?: boolean
+}) {
   const pay = useGame((s) => s.payClause)
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   if (player.releaseClause === undefined || !player.teamId || player.teamId === game.userTeamId) return null
-  const blocker = clauseBlocker(game, player)
+  const blocker = clauseBlocker(game, player, years)
   const window = transferWindow(game)
   return (
     <div className={`grid gap-2 ${inline ? 'border-b border-line pb-2' : 'rounded-2xl bg-panel2 p-3'}`}>
       <div className="text-sm">
         <b>Ausstiegsklausel {formatMoney(player.releaseClause)}</b> – dafür muss der Verein ihn ziehen lassen.
       </div>
+      {onYears && <LengthPicker player={player} years={years} onChange={onYears} />}
       {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
       <Button
         variant="ghost"
         className="border border-line"
         disabled={!!blocker}
         onClick={() => {
-          const r = pay(player.id)
+          const r = pay(player.id, years)
           if (r.outcome === 'angenommen') onResult(r)
           else setFb(r)
         }}
@@ -369,7 +426,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
 /** Angebotsstufen in Prozent der Beraterforderung */
 const OFFER_STEPS = [80, 82.5, 85, 87.5, 90, 92.5, 95, 97.5, 100]
 
-/** Vertragsverhandlung (für Verträge mit höchstens einer Saison Restlaufzeit) */
+/** Vertragsverhandlung (ab zwei Saisons Restlaufzeit, Verträge laufen höchstens fünf Saisons) */
 export function ContractActions({ game, player }: { game: GameState; player: Player }) {
   const offer = useGame((s) => s.offerContract)
   const takeCounter = useGame((s) => s.takeContractCounter)
@@ -380,7 +437,7 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
   const [step, setStep] = useState(OFFER_STEPS.length - 3)
   const [clause, setClause] = useState(0)
   if (player.teamId !== game.userTeamId) return null
-  if (player.contractYears >= 2) return <Feedback fb={fb} />
+  if (player.contractYears > EXTEND_FROM) return <Feedback fb={fb} />
   if (allowed.length === 0) {
     return <p className="text-sm text-mut">{player.age} Jahre – der Spieler beendet nach Vertragsende seine Karriere.</p>
   }
@@ -391,7 +448,10 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
   const blocker = extensionBlocker(game, player, y, amount)
   const counter = talk?.counter
   const wish = preferredYears(player)
-  const status = player.contractYears === 0 ? 'Vertrag endet zum Saisonende.' : 'Vertrag läuft noch eine Saison.'
+  const status =
+    player.contractYears === 0
+      ? 'Vertrag endet zum Saisonende.'
+      : `Vertrag läuft noch ${player.contractYears === 1 ? 'eine Saison' : `${player.contractYears} Saisons`}.`
 
   if (!open) {
     return (
@@ -416,16 +476,19 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
         {status} Wunschlaufzeit: <b>{wish === 1 ? '1 Saison' : `${wish} Saisons`}</b>, aktuelles Gehalt {formatMoney(player.salary)}.
       </div>
       <div className="grid gap-1">
-        <span className="text-xs text-mut">Verlängerung um</span>
-        <div className="flex gap-2" role="group" aria-label="Laufzeit">
+        <span className="text-xs text-mut">
+          Verlängerung um · danach noch {player.contractYears + y} {seasons(player.contractYears + y)} (höchstens {MAX_CONTRACT_YEARS})
+        </span>
+        <div className="grid grid-cols-5 gap-1" role="group" aria-label="Laufzeit">
           {allowed.map((n) => (
             <button
               key={n}
               aria-pressed={y === n}
               onClick={() => setYears(n)}
-              className={`min-h-11 flex-1 rounded-xl text-sm font-semibold ${y === n ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+              className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${y === n ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
             >
-              {n} {n === 1 ? 'Saison' : 'Saisons'}
+              {n}
+              <span className="block text-[11px] font-normal">{seasons(n)}</span>
             </button>
           ))}
         </div>

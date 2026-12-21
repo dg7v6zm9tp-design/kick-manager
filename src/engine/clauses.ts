@@ -5,7 +5,7 @@
 import type { GameState, Player } from '../types'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, hashSeed, type Rng } from './rng'
-import { isDetailed, MAX_SQUAD, MIN_SQUAD, movePlayer, newSalary, transferWindow, type TransferResult } from './transfers'
+import { isDetailed, MAX_SQUAD, MIN_SQUAD, movePlayer, newSalary, signingYears, transferWindow, type TransferResult } from './transfers'
 import { payroll, salaryCap } from './finance'
 import { formatMoney, roundMoney } from './value'
 import { teamRating } from './world'
@@ -39,8 +39,8 @@ export function assignClauses(state: GameState): void {
 
 // ---------------------------------------------------------------- Klausel ziehen
 
-/** Warum du die Klausel nicht ziehen kannst (oder null) */
-export function clauseBlocker(state: GameState, p: Player): string | null {
+/** Warum du die Klausel nicht ziehen kannst (oder null); `years`: Laufzeit des neuen Vertrags */
+export function clauseBlocker(state: GameState, p: Player, years?: number): string | null {
   if (p.releaseClause === undefined) return 'Der Spieler hat keine Ausstiegsklausel.'
   if (!p.teamId || p.teamId === state.userTeamId) return 'Nur bei Spielern anderer Vereine.'
   if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
@@ -48,21 +48,22 @@ export function clauseBlocker(state: GameState, p: Player): string | null {
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   if (p.releaseClause > user.balance) return 'Dafür reicht dein Kontostand nicht.'
-  if (payroll(state, user.id) + newSalary(p) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  if (years !== undefined && !signingYears(p).includes(years)) return 'Diese Vertragslaufzeit ist nicht möglich.'
+  if (payroll(state, user.id) + newSalary(p, years) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
   return null
 }
 
 /** Klausel ziehen: Der Spieler wechselt zum festen Preis, sein Verein kann nicht ablehnen */
-export function payClause(prev: GameState, playerId: string): TransferResult {
+export function payClause(prev: GameState, playerId: string, years?: number): TransferResult {
   const p0 = prev.players[playerId]
   if (!p0) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
-  const blocker = clauseBlocker(prev, p0)
+  const blocker = clauseBlocker(prev, p0, years)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
   const p = state.players[playerId]
   const fee = p.releaseClause!
   const seller = teamById(state, p.teamId!)
-  movePlayer(state, playerId, state.userTeamId, fee)
+  movePlayer(state, playerId, state.userTeamId, fee, years)
   const text = `${playerName(p)} wechselt per Ausstiegsklausel für ${formatMoney(fee)} von ${seller.name} zu dir.`
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
   return { state, outcome: 'angenommen', message: `Klausel gezogen: ${playerName(p)} gehört jetzt zu deinem Kader.` }
