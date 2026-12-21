@@ -42,7 +42,16 @@ export function trimLegends(list: Legend[]): Legend[] {
 }
 
 function legendOf(p: Player, c: Pick<Legend, 'apps' | 'goals' | 'from' | 'to'>): Legend {
-  return { id: p.id, firstName: p.firstName, lastName: p.lastName, position: p.position, age: p.age, ...c }
+  return {
+    id: p.id,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    position: p.position,
+    age: p.age,
+    ...c,
+    ...(p.nation ? { nation: p.nation } : {}),
+    ...(p.origin ? { origin: p.origin } : {}),
+  }
 }
 
 /**

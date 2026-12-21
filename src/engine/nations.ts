@@ -1,7 +1,8 @@
-// Nationalspieler und Länderspielpausen. Jeder Spieler hat eine erfundene,
-// feste Nationalität aus dem deutschsprachigen Raum (aus der ID abgeleitet,
-// nicht gespeichert). Viermal pro Saison ist Länderspielpause: Gute Spieler
-// werden für die A-Nationalmannschaft, die U21 oder die U19 nominiert. Wer
+// Nationalspieler und Länderspielpausen. Neue Spieler bekommen ihre
+// Nationalität beim Erzeugen (origin.ts); in alten Spielständen ist sie fest
+// aus der ID abgeleitet (nur deutschsprachige Länder). Viermal pro Saison ist
+// Länderspielpause: Gute Spieler werden für die A-Nationalmannschaft, die U21
+// oder die U19 ihres Landes nominiert. Wer
 // spielt, gewinnt an Marktwert, kommt aber müde und manchmal verletzt zurück.
 // Alle anderen Profis bekommen zwei Wochen Pause. In geraden Jahren folgt auf die
 // Saison eine WM oder EM.
@@ -15,12 +16,19 @@ import { playerValue } from './value'
 
 export { CAP_BONUS, CAP_BONUS_MAX, intlBonus, YOUTH_BONUS, YOUTH_BONUS_MAX } from './value'
 
-export type NationId = 'GER' | 'AUT' | 'SUI' | 'LUX' | 'LIE'
+export type NationId =
+  | 'GER' | 'AUT' | 'SUI' | 'LUX' | 'LIE' | 'NED' | 'BEL' | 'FRA' | 'ESP' | 'POR' | 'ITA' | 'ENG'
+  | 'DEN' | 'SWE' | 'NOR' | 'POL' | 'CZE' | 'HUN' | 'CRO' | 'SRB' | 'BIH' | 'KOS' | 'ALB' | 'GRE'
+  | 'TUR' | 'UKR' | 'ROU' | 'BRA' | 'USA' | 'JPN' | 'KOR' | 'GHA' | 'NGA' | 'SEN' | 'CIV' | 'CMR'
+  | 'MAR'
+
+/** Kontinentalverband (für die EM: nur UEFA) */
+export type Confed = 'UEFA' | 'CAF' | 'AFC' | 'CONMEBOL' | 'CONCACAF'
 
 export interface Nation {
   id: NationId
   name: string
-  /** Anteil an allen Spielern in Prozent */
+  /** Anteil an alten Spielständen ohne gespeicherte Nationalität (in Prozent) */
   share: number
   /** Mindeststärke für die A-Nationalmannschaft */
   a: number
@@ -29,15 +37,59 @@ export interface Nation {
   /** U19 (bis 19 Jahre): Mindeststärke oder Mindestpotenzial */
   u19: number
   u19Potential: number
+  confed: Confed
+}
+
+/** Land mit üblichen Junioren-Schwellen (U21 15, U19 22 Punkte unter dem A-Team) */
+function nation(id: NationId, name: string, a: number, confed: Confed = 'UEFA'): Nation {
+  return { id, name, share: 0, a, u21: a - 15, u19: a - 22, u19Potential: a + 4, confed }
 }
 
 export const NATIONS: Nation[] = [
-  { id: 'GER', name: 'Deutschland', share: 82, a: 80, u21: 65, u19: 58, u19Potential: 84 },
-  { id: 'AUT', name: 'Österreich', share: 9, a: 72, u21: 58, u19: 52, u19Potential: 77 },
-  { id: 'SUI', name: 'Schweiz', share: 6, a: 73, u21: 59, u19: 53, u19Potential: 78 },
-  { id: 'LUX', name: 'Luxemburg', share: 2, a: 55, u21: 45, u19: 40, u19Potential: 62 },
-  { id: 'LIE', name: 'Liechtenstein', share: 1, a: 43, u21: 35, u19: 31, u19Potential: 50 },
+  { id: 'GER', name: 'Deutschland', share: 82, a: 80, u21: 65, u19: 58, u19Potential: 84, confed: 'UEFA' },
+  { id: 'AUT', name: 'Österreich', share: 9, a: 72, u21: 58, u19: 52, u19Potential: 77, confed: 'UEFA' },
+  { id: 'SUI', name: 'Schweiz', share: 6, a: 73, u21: 59, u19: 53, u19Potential: 78, confed: 'UEFA' },
+  { id: 'LUX', name: 'Luxemburg', share: 2, a: 55, u21: 45, u19: 40, u19Potential: 62, confed: 'UEFA' },
+  { id: 'LIE', name: 'Liechtenstein', share: 1, a: 43, u21: 35, u19: 31, u19Potential: 50, confed: 'UEFA' },
+  nation('FRA', 'Frankreich', 83),
+  nation('ESP', 'Spanien', 82),
+  nation('ENG', 'England', 82),
+  nation('BRA', 'Brasilien', 83, 'CONMEBOL'),
+  nation('POR', 'Portugal', 81),
+  nation('NED', 'Niederlande', 79),
+  nation('ITA', 'Italien', 79),
+  nation('BEL', 'Belgien', 78),
+  nation('CRO', 'Kroatien', 76),
+  nation('DEN', 'Dänemark', 75),
+  nation('MAR', 'Marokko', 75, 'CAF'),
+  nation('JPN', 'Japan', 74, 'AFC'),
+  nation('SEN', 'Senegal', 74, 'CAF'),
+  nation('TUR', 'Türkei', 72),
+  nation('NOR', 'Norwegen', 72),
+  nation('KOR', 'Südkorea', 72, 'AFC'),
+  nation('NGA', 'Nigeria', 72, 'CAF'),
+  nation('CIV', 'Elfenbeinküste', 72, 'CAF'),
+  nation('USA', 'USA', 71, 'CONCACAF'),
+  nation('SRB', 'Serbien', 71),
+  nation('POL', 'Polen', 71),
+  nation('SWE', 'Schweden', 71),
+  nation('CZE', 'Tschechien', 70),
+  nation('UKR', 'Ukraine', 70),
+  nation('HUN', 'Ungarn', 69),
+  nation('CMR', 'Kamerun', 69, 'CAF'),
+  nation('GHA', 'Ghana', 69, 'CAF'),
+  nation('GRE', 'Griechenland', 68),
+  nation('ROU', 'Rumänien', 67),
+  nation('BIH', 'Bosnien-Herzegowina', 65),
+  nation('ALB', 'Albanien', 64),
+  nation('KOS', 'Kosovo', 62),
 ]
+
+const BY_ID = new Map<string, Nation>(NATIONS.map((n) => [n.id, n]))
+
+export function nationById(id: string): Nation | undefined {
+  return BY_ID.get(id)
+}
 
 /** Höchstzahl Nominierter je Land und Mannschaft */
 export const SQUAD_LIMIT: Record<IntlLevel, number> = { A: 23, U21: 23, U19: 20 }
@@ -53,7 +105,12 @@ export const INTL_INJURY = 0.025
 /** Kraft nach der Pause: 100 − je Einsatz so viel (plus Zufall) */
 export const INTL_DRAIN = 9
 
-export function nationOf(p: Pick<Player, 'id'>): Nation {
+/**
+ * Nationalität: neue Spieler haben sie gespeichert; alte Spielstände
+ * leiten sie fest aus der ID ab (nur deutschsprachige Länder).
+ */
+export function nationOf(p: Pick<Player, 'id' | 'nation'>): Nation {
+  if (p.nation) return BY_ID.get(p.nation) ?? NATIONS[0]
   let roll = hashSeed(`nation:${p.id}`) % 100
   for (const n of NATIONS) {
     if (roll < n.share) return n
@@ -261,8 +318,14 @@ export function summerTournament(state: Pick<GameState, 'season'>): string | nul
   return year % 4 === 2 ? `WM ${year}` : `EM ${year}`
 }
 
-/** Endrunde nur für die vier großen Länder; die kleinen spielen in der Zeit Testspiele */
-const TOURNAMENT_NATIONS: NationId[] = ['GER', 'AUT', 'SUI']
+/** WM: alle Länder ab dieser A-Schwelle (48 Teilnehmer); EM: europäische ab dieser */
+export const WM_MIN = 69
+export const EM_MIN = 64
+
+/** Fährt dieses Land zum Turnier? Die kleinen spielen in der Zeit Testspiele. */
+export function qualified(n: Nation, tournament: string): boolean {
+  return tournament.startsWith('WM') ? n.a >= WM_MIN : n.confed === 'UEFA' && n.a >= EM_MIN
+}
 
 /**
  * Saisonende: A-Nationalspieler fahren zur WM bzw. EM (verändert state).
@@ -274,7 +337,7 @@ export function playTournament(state: GameState): BreakReport[] {
   const rng = createRng(`${state.seed}:turnier:${state.season.number}`)
   const reports: BreakReport[] = []
   for (const c of callUps(state)) {
-    if (c.level !== 'A' || !TOURNAMENT_NATIONS.includes(c.nation)) continue
+    if (c.level !== 'A' || !qualified(nationById(c.nation)!, name)) continue
     const p = state.players[c.playerId]
     const games = rng.int(3, 7)
     const r = playFor(p, 'A', games, rng, state.season.number)

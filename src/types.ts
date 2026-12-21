@@ -78,6 +78,10 @@ export interface Player {
   intl?: IntlRecord
   /** Ausstiegsklausel in Euro: Für diese Ablöse darf er im offenen Fenster wechseln */
   releaseClause?: number
+  /** Nationalität (Länderkürzel, fehlt in alten Spielständen) */
+  nation?: string
+  /** Herkunft der Familie, wenn sie von der Nationalität abweicht (bestimmt Name und Gesicht) */
+  origin?: string
 }
 
 export type IntlLevel = 'A' | 'U21' | 'U19'
@@ -131,6 +135,9 @@ export interface Legend {
   /** erste und letzte Saison mit Einsätzen für den Verein */
   from: number
   to: number
+  /** Nationalität und Herkunft (für das Gesicht; fehlt in alten Spielständen) */
+  nation?: string
+  origin?: string
 }
 
 /** Karriere-Zeile eines Spielers: [Saison-Nummer, Vereins-ID, Einsätze, Tore, Vorlagen, Notenschnitt × 100] */

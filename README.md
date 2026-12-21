@@ -27,8 +27,9 @@ Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielere
 und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
 Aufstiege, Chronik, Vereinslegenden) und 30 Erfolge halten die Karriere fest. Vereinsnamen und
--farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – jeder mit eigenem
-gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit
+-farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – mit Namen aus
+37 Ländern (in der Bundesliga etwa die Hälfte Ausländer, in der Kreisliga wenige), jeder
+mit eigenem gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit
 Eigenschaften wie Kopfballstark, Spielmacher, Heißsporn oder Verletzungsanfällig, die im
 Spiel und im Ticker wirken.
 Läuft komplett im Browser, Spielstände liegen im localStorage
@@ -65,7 +66,8 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/germany.ts` – Vereine der Bundesliga bis Oberliga (Stand 2025/26, ohne Gewähr)
 - `src/data/verbaende.ts` – Landesverbände, Oberligen, Regionalligen, Ligen- und Pokalnamen
 - `src/data/regions.ts` – Regionen der Amateurligen mit echten Ortsnamen
-- `src/data/europe.ts` – europäische Vereine (Teilnehmer 2025/26) und Namenslisten nach Ländern
+- `src/data/europe.ts` – europäische Vereine (Teilnehmer 2025/26)
+- `src/data/names.ts` – Vor- und Nachnamen aus 37 Ländern
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote und Trainerruf,
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,

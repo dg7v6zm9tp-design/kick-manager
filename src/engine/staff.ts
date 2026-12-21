@@ -2,8 +2,8 @@
 // drei Stufen. Ohne Mitarbeiter gilt der Grundwert; jede Stufe kostet Gehalt
 // (Anteil am Gehaltsbudget, je Ligaspieltag abgebucht) und bringt Vorteile.
 import type { GameState, Player, StaffRole } from '../types'
-import { FIRST_NAMES, LAST_NAMES } from '../data/names'
 import { book } from './finance'
+import { coachIdentity, fullName } from './origin'
 import { playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import type { TransferResult } from './transfers'
@@ -137,7 +137,7 @@ export function estimateHalfWidth(base: number, level: number): number {
 // --- Aktionen --------------------------------------------------------------
 
 function staffName(rng: Rng): string {
-  return `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`
+  return fullName(coachIdentity(rng))
 }
 
 /** Warum diese Stufe gerade nicht möglich ist (oder null) */

@@ -2,8 +2,8 @@
 // KI-Vereinen der eigenen Liga, Abgänge in höhere Klassen und Topwechsel aus
 // den oberen Ligen (dort mit erfundenen Spielern ohne Datensatz).
 import type { GameState, Player, Position, TransferRecord, TransferRumor } from '../types'
-import { FIRST_NAMES, LAST_NAMES } from '../data/names'
 import { leagueById, newsItem, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
+import { playerIdentity } from './origin'
 import type { Rng } from './rng'
 import { MAX_SQUAD, MIN_SQUAD, isDetailed, movePlayer, recordTransfer } from './transfers'
 import { marketValue, roundMoney } from './value'
@@ -59,11 +59,13 @@ function standouts(state: GameState, teamId: string): Player[] {
   return squadOf(state, teamId).filter((p) => p.strength >= rating + 2 && p.injuredMatches === 0 && !p.loan)
 }
 
+/** Erfundener Spieler eines Spitzenvereins (Namen wie in der Bundesliga) */
 function inventedPlayer(rng: Rng, strength: number): Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength' | 'potential'> {
   const age = rng.int(20, 30)
+  const who = playerIdentity(rng, 1)
   return {
-    firstName: rng.pick(FIRST_NAMES),
-    lastName: rng.pick(LAST_NAMES),
+    firstName: who.firstName,
+    lastName: who.lastName,
     position: rng.pick(POSITIONS),
     age,
     strength,

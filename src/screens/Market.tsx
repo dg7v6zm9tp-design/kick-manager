@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { PlayerAvatar } from '../components/Face'
+import { NationTag } from '../components/IntlBits'
 import { StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { BuyActions } from '../components/TransferActions'
@@ -124,6 +125,7 @@ export function Market() {
                       <span className="min-w-0">
                         <span className="flex items-center gap-2">
                           <span className="truncate font-semibold">{playerName(p)}</span>
+                          <NationTag player={p} />
                           <StatusTag p={p} />
                         </span>
                         <span className="flex items-center gap-1.5 text-xs text-mut num">

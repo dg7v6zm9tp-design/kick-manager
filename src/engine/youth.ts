@@ -89,7 +89,7 @@ export function youthLevelStrength(level: number): number {
 export function createYouthPlayer(rng: Rng, ids: IdSource, teamId: string, level: number, age: number, position: Position, scout: number): Player {
   const base = levelMean(level)
   const strength = clamp(Math.round(base - youthGap(base) + (age - 15) * 3 + rng.normal(0, 4) + scout), 3, 90)
-  const p = generatePlayer(rng, ids, { position, strength, age: 17, teamId, shirt: 0 })
+  const p = generatePlayer(rng, ids, { position, strength, age: 17, teamId, shirt: 0, level })
   p.age = age
   const talent = rng.chance(0.04 + scout * 0.02) ? rng.int(8, 15) : 0
   p.potential = clamp(p.strength + rng.int(6, 18) + (19 - age) * 2 + scout * 2 + talent, p.strength, 96)

@@ -2,6 +2,7 @@
 // (echte Namen und Vereinsfarben, Teilnehmer der Saison 2025/26, ohne Gewähr).
 // Wappen werden selbst gezeichnet, Spieler sind erfunden, die Wettbewerbsnamen
 // sind bewusst eigene.
+import { NAME_POOLS, type NamePool } from './names'
 
 export type EuroTier = 1 | 2 | 3 | 0
 
@@ -209,11 +210,7 @@ export const COUNTRY_NAMES: Record<string, string> = {
   GER: 'Deutschland',
 }
 
-// Namenslisten nach Sprachraum: Kombinationen ergeben erfundene Spieler.
-interface NamePool {
-  first: readonly string[]
-  last: readonly string[]
-}
+// Namenslisten nach Sprachraum für Länder ohne eigene Liste in names.ts.
 
 const POOLS: Record<string, NamePool> = {
   en: {
@@ -276,9 +273,10 @@ const LANG: Record<string, string> = {
   ROU: 'mix', HUN: 'mix', ISR: 'mix', KOS: 'mix', ARM: 'mix',
 }
 
-/** Namensliste für Spieler eines Landes (undefined = deutschsprachige Namen) */
+/** Namensliste für Spieler eines Landes: eigene Liste, sonst Sprachraum (undefined = deutsch) */
 export function namePool(country: string | undefined): NamePool | undefined {
   if (!country) return undefined
+  if (NAME_POOLS[country]) return NAME_POOLS[country]
   const lang = LANG[country]
   return lang ? POOLS[lang] : undefined
 }

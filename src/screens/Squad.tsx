@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PlayerAvatar } from '../components/Face'
+import { NationTag } from '../components/IntlBits'
 import { FavoriteMark, FitnessBar, FormMeter, GradeText, MoraleText, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SellActions } from '../components/TransferActions'
@@ -150,6 +151,7 @@ export function Squad() {
                     <span className="truncate font-semibold">{playerName(p)}</span>
                     {p.id === favoriteId && <FavoriteMark />}
                     {inXI.has(p.id) && <span className="size-2 shrink-0 rounded-full bg-club" title="in der Startelf" />}
+                    <NationTag player={p} />
                     <StatusTag p={p} />
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 text-xs text-mut sm:hidden num">

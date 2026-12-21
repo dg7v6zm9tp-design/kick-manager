@@ -47,3 +47,14 @@ export function IntlTag({ game, player }: { game: Pick<GameState, 'season'>; pla
   const label = last.level === 'A' ? 'Nationalspieler' : `${last.level}-Nationalspieler`
   return <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-ink">{label}</span>
 }
+
+/** Länderkürzel für Spieler, die nicht Deutsche sind (in Listen neben dem Namen) */
+export function NationTag({ player }: { player: Pick<Player, 'id' | 'nation'> }) {
+  const n = nationOf(player)
+  if (n.id === 'GER') return null
+  return (
+    <abbr title={n.name} className="shrink-0 rounded border border-line px-1 text-[10px] font-semibold leading-4 text-mut no-underline">
+      {n.id}
+    </abbr>
+  )
+}

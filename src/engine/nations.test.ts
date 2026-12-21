@@ -14,6 +14,7 @@ import {
   nextBreak,
   type NationId,
   playTournament,
+  qualified,
   SQUAD_LIMIT,
   summerTournament,
   TOURNAMENT_FITNESS,
@@ -42,7 +43,11 @@ describe('Nationalität', () => {
       const n = nationOf({ id: `p${i}` }).id
       count[n] = (count[n] ?? 0) + 1
     }
-    for (const n of NATIONS) expect(count[n.id] / 20_000).toBeCloseTo(n.share / 100, 1)
+    // Der Fallback für alte Spielstände (ohne gespeicherte Nation) verteilt nur
+    // auf die fünf deutschsprachigen Länder; alle anderen kommen allein über
+    // player.nation zustande und tauchen hier nie auf.
+    for (const n of NATIONS) expect((count[n.id] ?? 0) / 20_000).toBeCloseTo(n.share / 100, 1)
+    expect(NATIONS.filter((n) => n.share > 0).map((n) => n.id)).toEqual(['GER', 'AUT', 'SUI', 'LUX', 'LIE'])
     expect(NATIONS.reduce((s, n) => s + n.share, 0)).toBe(100)
   })
 
@@ -188,7 +193,7 @@ describe('Turniere', () => {
       const p = g.players[r.playerId]
       expect(r.level).toBe('A')
       expect(p.intl?.tournament).toBe(g.season.number)
-      expect(['GER', 'AUT', 'SUI']).toContain(nationOf(p).id)
+      expect(qualified(nationOf(p), 'WM 2026')).toBe(true)
     }
     tournamentFatigue(g, g.season.number)
     for (const r of reports) expect(g.players[r.playerId].fitness).toBeLessThanOrEqual(TOURNAMENT_FITNESS)

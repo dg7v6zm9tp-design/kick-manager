@@ -384,12 +384,12 @@ export function PersonFace({
   colors,
   size = 36,
 }: {
-  person: Pick<Player, 'id' | 'firstName' | 'lastName' | 'age'>
+  person: Pick<Player, 'id' | 'firstName' | 'lastName' | 'age' | 'nation' | 'origin'>
   colors: TeamColors
   size?: number
 }) {
-  const { id, firstName, lastName, age } = person
-  const face = useMemo(() => faceOf({ id, firstName, lastName, age }), [id, firstName, lastName, age])
+  const { id, firstName, lastName, age, nation, origin } = person
+  const face = useMemo(() => faceOf({ id, firstName, lastName, age, nation, origin }), [id, firstName, lastName, age, nation, origin])
   return (
     <span className="inline-block shrink-0 overflow-hidden rounded-full bg-panel2" style={{ width: size, height: size }}>
       <FaceSvg face={face} colors={colors} size={size} />

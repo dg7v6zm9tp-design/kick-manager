@@ -1,7 +1,8 @@
 // Generator: fiktive Spieler, Kader, Wappen und Spielpläne.
-import { FIRST_NAMES, LAST_NAMES } from '../data/names'
+import type { NamePool } from '../data/names'
 import type { Crest, CrestPattern, CrestShape, Match, Player, Position, Tactics } from '../types'
 import { autoLineup, bestFormation } from './lineup'
+import { countryIdentity, DEFAULT_LEVEL, playerIdentity } from './origin'
 import type { Rng } from './rng'
 import { marketValue, salaryFor } from './value'
 
@@ -44,8 +45,10 @@ export interface PlayerSpec {
   age: number
   teamId: string | null
   shirt: number
-  /** Namensliste (sonst deutschsprachige Namen) */
-  names?: { first: readonly string[]; last: readonly string[] }
+  /** Spielklasse des Vereins: bestimmt den Ausländeranteil (Standard: Oberliga) */
+  level?: number
+  /** Verein im Ausland: Land und Namensliste */
+  country?: { code: string; names: NamePool }
 }
 
 export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Player {
@@ -53,10 +56,11 @@ export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Playe
   const age = clamp(spec.age, 17, 36)
   const growth = age < 24 ? rng.int(2, Math.max(3, (25 - age) * 3)) : age < 28 ? rng.int(0, 3) : 0
   const potential = clamp(strength + growth, strength, 96)
+  const who = spec.country ? countryIdentity(rng, spec.country.code, spec.country.names) : playerIdentity(rng, spec.level ?? DEFAULT_LEVEL)
   return {
     id: ids.next('p'),
-    firstName: rng.pick(spec.names?.first ?? FIRST_NAMES),
-    lastName: rng.pick(spec.names?.last ?? LAST_NAMES),
+    firstName: who.firstName,
+    lastName: who.lastName,
     position: spec.position,
     strength,
     potential,
@@ -71,6 +75,8 @@ export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Playe
     suspendedMatches: 0,
     yellowCount: 0,
     stats: { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 },
+    nation: who.nation,
+    ...(who.origin ? { origin: who.origin } : {}),
   }
 }
 
@@ -103,7 +109,7 @@ export function defaultTactics(players: Player[]): Tactics {
 }
 
 /** Kader eines Vereins rund um eine Grundstärke (22 Spieler nach Vorlage) */
-export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: number, names?: PlayerSpec['names']): Player[] {
+export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: number, origin: Pick<PlayerSpec, 'level' | 'country'> = {}): Player[] {
   const specs: { pos: Position; strength: number; offset: number }[] = []
   for (const group of SQUAD_TEMPLATE) {
     for (const off of group.offsets) {
@@ -118,7 +124,7 @@ export function generateSquad(rng: Rng, ids: IdSource, teamId: string, base: num
       age: randomAge(rng, s.offset),
       teamId,
       shirt: shirts[k],
-      ...(names ? { names } : {}),
+      ...origin,
     }),
   )
 }
@@ -137,7 +143,7 @@ export function setupTeam(players: Player[]): { tactics: Tactics; lineup: (strin
 }
 
 /** Vereinslose Spieler für den Transfermarkt */
-export function generateFreeAgents(rng: Rng, ids: IdSource, count: number, mean = 57): Player[] {
+export function generateFreeAgents(rng: Rng, ids: IdSource, count: number, mean = 57, level = DEFAULT_LEVEL): Player[] {
   const positions: Position[] = ['TW', 'IV', 'IV', 'AV', 'ZM', 'ZM', 'OM', 'FL', 'ST', 'ST']
   return Array.from({ length: count }, () => {
     const p = generatePlayer(rng, ids, {
@@ -146,6 +152,7 @@ export function generateFreeAgents(rng: Rng, ids: IdSource, count: number, mean 
       age: rng.chance(0.5) ? rng.int(18, 23) : rng.int(27, 34),
       teamId: null,
       shirt: 0,
+      level,
     })
     p.contractYears = 0
     return p

@@ -308,7 +308,9 @@ export function guestSquad(state: GameState, tie: CupTie, teamId: string): Playe
   const rng = createRng(matchSeed(state, tie) ^ 0x2545f491)
   let n = 0
   const ids: IdSource = { next: (prefix) => `g${tie.id}-${prefix}${n++}` }
-  return generateSquad(rng, ids, teamId, teamRating(state, teamId), namePool(teamById(state, teamId).country))
+  const country = teamById(state, teamId).country
+  const names = namePool(country)
+  return generateSquad(rng, ids, teamId, teamRating(state, teamId), country && names ? { country: { code: country, names } } : { level: 1 })
 }
 
 export interface CupMatch {

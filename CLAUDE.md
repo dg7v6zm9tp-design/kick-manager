@@ -16,7 +16,7 @@ Transfers, Live-Ticker.
 
 ## Ordnerstruktur
 - src/engine/   Spiellogik ohne React (Match-Engine, Liga, Transfers)
-- src/data/     Namenslisten, Startwerte, Konstanten
+- src/data/     Namenslisten (names.ts: 37 Länder), Startwerte, Konstanten
 - src/store/    Zustand-Store
 - src/screens/  Bildschirme (Dashboard, Kader, Taktik, Spiel, Tabelle, Markt)
 - src/components/ wiederverwendbare UI-Bausteine
@@ -275,11 +275,23 @@ Transfers, Live-Ticker.
   Rotation 45 %, sonst 15 % der Spieltage ab Leihbeginn). Zur neuen Saison (vor Auf-/
   Abstieg) kehren alle zurück; die Saison der Leihe steht in den Karrieredaten beim
   ausleihenden Verein, ihre Einsätze zählen für die Entwicklung (≥ 9 = Stammspieler).
-- Nationalspieler (src/engine/nations.ts, am Spieler als player.intl): Nationalität fest
-  aus der ID (nicht gespeichert): Deutschland 82 %, Österreich 9, Schweiz 6, Luxemburg 2,
-  Liechtenstein 1. Schwellen (Stärke) A/U21/U19: GER 80/65/58 (U19 auch Potenzial 84),
-  AUT 72/58/52 (77), SUI 73/59/53 (78), LUX 55/45/40 (62), LIE 43/35/31 (50); U21 bis 21,
-  U19 bis 19 Jahre. Je Land und Auswahl die Stärksten (A/U21 23, U19 20), Junioren höchstens
+- Herkunft und Namen (src/engine/origin.ts, Listen in src/data/names.ts): neue Spieler
+  bekommen player.nation (Länderkürzel) und, wenn die Familie aus einem anderen Land stammt,
+  player.origin. Ausländeranteil je Spielklasse 50/35/24/16/11/8/7/6/5/5 % (Liga 1–10),
+  Länder nach PRO_WEIGHTS (Liga 1–3) bzw. AMATEUR_WEIGHTS; 27 % der Deutschen haben Wurzeln
+  (ROOTS_WEIGHTS, Türkei vorn), Nachname von dort, Vorname zu 65 % auch. Trainer und
+  Mitarbeiter: meist Deutsche mit älteren Vornamen, ausländische Trainer 30/15/10/4 %.
+  Genau zwei Zufallszahlen aus dem Hauptstrom je Name (wie früher Vor- und Nachname), der
+  Rest in einem eigenen Zufall – sonst ändert sich jeder Spielverlauf. RESERVED_NAMES
+  verhindert echte Personen (dann neu ziehen); Nachnamen bekannter Profis nicht in die
+  Listen. Europapokal-Gegner: Namen ihres Landes (names.ts, sonst Sprachraum in europe.ts).
+  Namenssuche mit foldText (query.ts): ohne Akzente, ı→i, ł→l, ø→o, ß→ss.
+- Nationalspieler (src/engine/nations.ts, am Spieler als player.intl): Nationalität aus
+  player.nation (37 Länder); alte Spielstände ohne nation: fest aus der ID, Deutschland 82 %,
+  Österreich 9, Schweiz 6, Luxemburg 2, Liechtenstein 1. Schwellen (Stärke) A/U21/U19:
+  GER 80/65/58 (U19 auch Potenzial 84), AUT 72/58/52 (77), SUI 73/59/53 (78),
+  LUX 55/45/40 (62), LIE 43/35/31 (50), übrige Länder A-Schwelle von 83 (FRA, BRA) bis 62
+  (KOS), U21 15 und U19 22 darunter, U19-Potenzial A + 4; U21 bis 21, U19 bis 19 Jahre. Je Land und Auswahl die Stärksten (A/U21 23, U19 20), Junioren höchstens
   4 (U21) bzw. 3 (U19) je Verein; nur Spieler der eigenen Liga und der eigenen U19, Verletzte
   nicht. Länderspielpausen nach 10/24/36/76 % der Spieltage (nie zur Winterpause, eigener
   Zufall je Pause): 2 Spiele, Einsatzchance 45 % + 6 % je Punkt über der Schwelle (max. 90 %),
@@ -287,8 +299,8 @@ Transfers, Live-Ticker.
   100 − 9 je Einsatz − 0..6, Moral +3 (Debüt +6). Profis (1.–3. Liga), die nicht reisen, sind
   danach frisch; Verletzte aller Ligen verpassen ein Spiel weniger. Marktwert (playerValue in
   value.ts): +1 % je A-Länderspiel (max. 25 %), +0,4 % je Junioren-Länderspiel (max. 8 %).
-  Gerade Jahre: WM (Jahr % 4 = 2) bzw. EM nach der Saison für A-Spieler aus GER/AUT/SUI
-  (3–7 Spiele), zur neuen Saison mit Frische 82.
+  Gerade Jahre: WM (Jahr % 4 = 2, Länder mit A-Schwelle ≥ 69) bzw. EM (UEFA, ≥ 64) nach
+  der Saison für A-Spieler (3–7 Spiele), zur neuen Saison mit Frische 82.
 - Ausstiegsklauseln (src/engine/clauses.ts, am Spieler als player.releaseClause): Im
   Vertragsgespräch wahlweise 3×/2×/1,5× Marktwert für 5/10/15 % weniger Gehalt (auch unter
   dem bisherigen); ein neuer Vertrag ohne Klausel streicht die alte, ein Wechsel ebenso.
@@ -319,6 +331,9 @@ Transfers, Live-Ticker.
   mit dem Alter kommen Bart (unter 18 keiner, mit 18 höchstens Stoppeln), graue Haare
   (ab 30–42), Geheimratsecken und Falten (ab 30). Trikot in den Vereinsfarben.
   Neue Merkmale in faceOf nur hinten anhängen, sonst ändern sich alle Gesichter.
+  Hautton nach Herkunft (origin, sonst nation; SKIN_PROFILES, alle Töne bleiben möglich),
+  bei Ostasien/Afrika/Maghreb dunkles Haar und dunkle Augen; ohne nation (alte Spielstände)
+  die alten Gewichte. Vereinslegenden speichern nation/origin für das Gesicht.
 - Spielereigenschaften (src/engine/traits.ts): 0–2 je Spieler (etwa 55 % haben mindestens
   eine), fest aus ID und Position, nichts davon im Speicherstand; neue Eigenschaften nur
   hinten anhängen. Kopfballstark, Schnell, Techniker, Torjäger, Spielmacher, Zweikampfstark,

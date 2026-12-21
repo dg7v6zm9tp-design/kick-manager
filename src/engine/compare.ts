@@ -4,7 +4,7 @@ import type { GameState, Player, PositionGroup } from '../types'
 import { fitnessOf } from './fitness'
 import { averageGrade, formatGrade } from './grades'
 import { positionGroup } from './lineup'
-import { userLeague } from './query'
+import { foldText, userLeague } from './query'
 import { potentialView } from './scouting'
 import { careerRows } from './stats'
 import { formatMoney } from './value'
@@ -122,13 +122,13 @@ export function compareCandidates(
 ): Player[] {
   const own = new Set([state.userTeamId, youthIdOf(state.userTeamId)])
   const league = new Set(userLeague(state).teamIds)
-  const q = (opts.query ?? '').trim().toLowerCase()
+  const q = foldText((opts.query ?? '').trim())
   return Object.values(state.players)
     .filter((p) => {
       if (p.id === exclude.id) return false
       if (opts.scope === 'kader' ? !own.has(p.teamId ?? '') : !(p.teamId === null || league.has(p.teamId) || own.has(p.teamId))) return false
       if (opts.group && positionGroup(p.position) !== opts.group) return false
-      if (q && !`${p.firstName} ${p.lastName}`.toLowerCase().includes(q)) return false
+      if (q && !foldText(`${p.firstName} ${p.lastName}`).includes(q)) return false
       return true
     })
     .sort((x, y) => y.strength - x.strength || x.lastName.localeCompare(y.lastName))

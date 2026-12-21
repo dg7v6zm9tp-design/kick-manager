@@ -46,3 +46,17 @@ export function winterBreak(state: Pick<GameState, 'leagues' | 'teams' | 'userTe
 export function newsItem(state: GameState, text: string, kind: NewsItem['kind']): NewsItem {
   return { id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind }
 }
+
+/** Für die Namenssuche: Kleinbuchstaben ohne Akzente („Yılmaz“ findet man mit „yilmaz“) */
+export function foldText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ł/g, 'l')
+    .replace(/[øœ]/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .replace(/[đð]/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}

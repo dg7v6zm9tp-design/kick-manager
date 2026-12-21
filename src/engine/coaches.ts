@@ -4,10 +4,10 @@
 // Erfolglose Trainer werden während der Saison oder im Sommer entlassen; freie
 // Stellen besetzen vereinslose Trainer oder Trainer, die aus tieferen Klassen
 // abgeworben werden. Alles läuft über den Zufallsgenerator des Spielstands.
-import { FIRST_NAMES, LAST_NAMES } from '../data/names'
 import type { CoachMove, CoachRecord, GameState, Team, Transition } from '../types'
 import { cupResultText } from './cup'
 import { euroResultText } from './euro'
+import { coachIdentity, fullName } from './origin'
 import { leagueById, newsItem, teamById } from './query'
 import { createRng, type Rng } from './rng'
 import { currentLevel, levelFactor, REP_BASE, REP_DECAY, repCeiling, reputation, repValue, seasonRep, seasonTitles } from './reputation'
@@ -45,7 +45,7 @@ const managedByUser = (state: Pick<GameState, 'userTeamId' | 'gameOver'>, teamId
 
 /** Neuer Trainer; die ersten Zufallszahlen bestimmen Name und Alter (fest je Verein) */
 function generateCoach(id: string, rng: Rng, opts: { rating: number; level: number; teamId: string | null; star?: [number, number]; young?: boolean }): CoachRecord {
-  const name = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`
+  const name = fullName(coachIdentity(rng, opts.level))
   const age = opts.young ? rng.int(34, 50) : rng.int(34, 67)
   const talent = (opts.rating - levelMean(opts.level)) * 0.5 + rng.normal(0, 4) + (age - 45) * 0.15
   const exp = opts.level <= 3 ? rng.random() * Math.max(0, age - 38) * 0.6 * ((4 - opts.level) / 3) : 0

@@ -8,7 +8,7 @@ import { seasonLabel } from './game'
 import { generatePlayer, type IdSource } from './generator'
 import { bestFormation, repairLineup } from './lineup'
 import { applyTransition } from './promotion'
-import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
+import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { createEuro, driftEuroRatings, germanEntrants } from './euro'
@@ -110,6 +110,7 @@ export function youthPlayer(state: GameState, teamId: string, position: Position
     age: rng.int(17, 18),
     teamId,
     shirt: nextShirt(state, teamId, position),
+    level: leagueOf(state, teamId)?.level,
   })
   p.contractYears = 3
   p.salary = salaryFor(p.strength, p.age)

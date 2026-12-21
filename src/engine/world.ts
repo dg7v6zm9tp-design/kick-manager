@@ -354,7 +354,7 @@ export function syncDetail(state: GameState, rng: Rng, ids: IdSource): void {
         delete state.scouting[p.id]
       }
     } else if (detailed.has(team.id) && squad.length === 0) {
-      const players = generateSquad(rng, ids, team.id, team.rating)
+      const players = generateSquad(rng, ids, team.id, team.rating, { level: league.level })
       for (const p of players) state.players[p.id] = p
       const { tactics, lineup } = setupTeam(players)
       team.tactics = team.id === state.userTeamId ? { ...team.tactics, formation: tactics.formation } : tactics
@@ -373,7 +373,7 @@ export function syncDetail(state: GameState, rng: Rng, ids: IdSource): void {
     }
   }
   const free = Object.values(state.players).filter((p) => p.teamId === null).length
-  if (free < FREE_AGENTS) for (const p of generateFreeAgents(rng, ids, FREE_AGENTS - free, mean)) state.players[p.id] = p
+  if (free < FREE_AGENTS) for (const p of generateFreeAgents(rng, ids, FREE_AGENTS - free, mean, league.level)) state.players[p.id] = p
 }
 
 export { defaultTactics }
