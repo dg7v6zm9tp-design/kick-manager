@@ -18,6 +18,7 @@ import { updateLegends } from './museum'
 import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } from './fans'
 import { makePreview, previewNews } from './preview'
 import { resetDevelopment } from './development'
+import { coachesNewSeason } from './coaches'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -169,6 +170,7 @@ export function startNewSeason(prev: GameState): GameState {
 
   // 3. Auf- und Abstieg anwenden
   applyTransition(state, rng, ids)
+  coachesNewSeason(state, rng)
 
   // 4. Vereine ohne Kader: Stärke schwankt und nähert sich dem Niveau der Klasse
   const withSquad = new Set(Object.values(state.players).map((p) => p.teamId))

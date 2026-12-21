@@ -200,17 +200,31 @@ Transfers, Live-Ticker.
   Notenschnitt. Fantag einmal je Halbserie: 1,5 % des Gehaltsbudgets (mindestens 1.000 €),
   +8 Stimmung. Beim Jobwechsel beginnen die Fans des neuen Vereins bei 60.
 - Trainerprofil (Menü → Trainerprofil, src/screens/Coach.tsx) und Ruf (src/engine/reputation.ts),
-  nichts davon gespeichert: Ruf 0–100 = Grundruf der aktuellen Klasse (Stufe 1–10:
-  46/38/31/25/20/15/11/7/4/2) plus jede abgeschlossene Saison, gealtert mit 0,85 je Saison zurück.
-  Je Saison mal Klassenfaktor 1 + (10 − Stufe) × 0,12: Meister +6, Aufstieg +5, Abstieg −4,
-  Saisonziel ±2 (ohne Meister/Aufstieg), Pokalsieg +2,5 (DFB-Pokal fest +8), Europapokal
-  Ligaphase +1, K.-o.-Runde +3, Titel +15; Entlassung nur −6. Stufen: Unbekannt, Lokale Größe (12),
+  der eigene Ruf wird nicht gespeichert: Ruf 0–100 = Grundruf der aktuellen Klasse (Stufe 1–10:
+  46/38/31/25/20/15/11/7/4/2) plus jede abgeschlossene Saison, gealtert mit 0,8 je Saison zurück.
+  Je Saison mal Klassenfaktor (geometrisch von ×0,18 in Stufe 10 bis ×2,5 in der Bundesliga):
+  Meister +6, Aufstieg +5, Abstieg −4, Saisonziel ±2 (ohne Meister/Aufstieg), Pokalsieg +2,5
+  (DFB-Pokal fest +10), Europapokal Ligaphase +1, K.-o.-Runde +3, Sieg Meister-/Europa-/
+  Konferenzpokal +20/+14/+10; Entlassung −(2 + 3 × Faktor). Über 70 gestaucht
+  (70 + 30 × (1 − e^(−(x−70)/30))), Grenze nach der höchsten bisher trainierten Klasse
+  (Stufe 1–10: 100/75/62/52/45/40/35/30/26/22). Stufen: Unbekannt, Lokale Größe (12),
   Regional bekannt (25), Angesehen (40), Renommiert (55), Toptrainer (70), Trainerlegende (85).
   Jobangebote nach Erfolg: Vereine bis zu zwei bzw. drei Klassen höher, wenn der Ruf den Grundruf
   dieser Klasse um 3 übertrifft; ab Grundruf der eigenen Klasse + 12 ein Angebot mehr (höchstens 4).
   Lebenslauf aus den Saisonbilanzen (Stationen, Ligen, Titel, Auf-/Abstiege, Entlassung).
-  Trainerrangliste aller Ligen im Spiel: erfundene Trainer je Verein (Name und Alter fest aus der
-  Vereins-ID, Ruf aus Klasse und Stärke), der eigene Verein mit dir.
+- Trainerkarussell (src/engine/coaches.ts, gespeichert in state.coaches/coachMoves; ältere Stände
+  erzeugen die Trainer aus den Vereinen): erfundene Trainer je Verein (Name und Alter fest aus der
+  Vereins-ID; Startruf aus Stärke, Alter und Erfahrung, die drei stärksten Bundesligisten mit
+  Stars) plus 16 vereinslose. Ruf wie der eigene aus den Ergebnissen ihres Vereins (Saisonziel nach
+  Stärke-Rang). Entlassung während der Saison ab dem 8. bis 3. letzten Spieltag (Abstiegszone und
+  ≥ 3 Plätze unter der Erwartung, 8 % je Spieltag, 6 Spieltage Schonfrist, einmal je Saison), im
+  Sommer nach Abstieg 55 %, klar verfehltem Ziel 40 %, knapp verfehltem 12 %. Ruhestand ab 64
+  (25 % + 10 % je Jahr, ab 70 sicher). Neubesetzung von oben nach unten: bester vereinsloser
+  Trainer (Klasse −1 bis +2), im Sommer auch Abwerbung aus 1–2 Klassen tiefer nach guter Saison;
+  sonst ein neuer junger Trainer. Dein neuer Verein: Der bisherige Trainer muss gehen; nach deiner
+  Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
+  Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
+  Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
 - Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
   beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
   Titel und Aufstiege zählen nur in Saisons ohne Entlassung.

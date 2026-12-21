@@ -296,6 +296,8 @@ describe('Saisonbilanz', () => {
 
   it('der Saisonwechsel schreibt die Bilanz ins Protokoll, ein neuer Job setzt die Fans zurück', () => {
     const end = finishSeason(fresh())
+    // Trainer bleibt im Amt (finishSeason hebt nur das Spielende auf, nicht die Entlassung in der Bilanz)
+    end.history[end.history.length - 1].dismissed = false
     const next = startNewSeason(end)
     const f = fansOf(next)
     expect(f.log.some((e) => e.season === next.season.number && e.matchday === 0)).toBe(true)

@@ -19,7 +19,8 @@ fremde Spieler scouten und mit eigenen vergleichen, Geld zwischen Konto und Geha
 mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
-desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste). Eine Saisonvorschau der Experten
+desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste; die anderen Trainer machen eigene
+Karrieren mit Entlassungen, Wechseln und Ruhestand im Trainerkarussell). Eine Saisonvorschau der Experten
 (Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen. Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende

@@ -774,6 +774,51 @@ export interface GameState {
   preview?: SeasonPreview
   /** gespeicherte eigene Formationen */
   formations?: SavedFormation[]
+  /** erfundene Trainer der anderen Vereine (fehlt = wird aus den Vereinen erzeugt) */
+  coaches?: CoachRecord[]
+  /** Trainerkarussell der laufenden und letzten Saison */
+  coachMoves?: CoachMove[]
+}
+
+/** Erfundener Trainer eines anderen Vereins mit eigener Karriere */
+export interface CoachRecord {
+  id: string
+  name: string
+  age: number
+  /** null = vereinslos */
+  teamId: string | null
+  /** Spielklasse der letzten Station */
+  level: number
+  /** höchste bisher trainierte Klasse */
+  peak: number
+  /** Ruf aus der Karriere ohne Grundruf der Klasse, gealtert wie beim eigenen Ruf */
+  points: number
+  /** Meisterschaften, Pokal- und Europapokalsiege */
+  titles: number
+  /** Ruf vor der letzten Saisonbilanz (für ▲▼) */
+  prev?: number
+  /** im Amt seit dieser Saison … */
+  since: number
+  /** … und diesem Spieltag der eigenen Liga (0 = Sommerpause) */
+  sinceMatchday: number
+  /** vereinslos seit so vielen Sommern */
+  idle?: number
+  /** letzter Verein nach einer Entlassung (stellt ihn nicht wieder ein) */
+  formerTeamId?: string
+}
+
+/** Ereignis im Trainerkarussell */
+export interface CoachMove {
+  id: string
+  season: number
+  /** gespielte Spieltage der eigenen Liga (0 = Sommerpause) */
+  matchday: number
+  coach: string
+  kind: 'entlassen' | 'ruhestand' | 'neu'
+  /** betroffener Verein (bei „neu“ der neue Verein) */
+  teamId: string
+  /** bei „neu“: vorheriger Verein (null = vereinslos oder neu im Geschäft) */
+  fromId?: string | null
 }
 
 export interface SavedFormation {

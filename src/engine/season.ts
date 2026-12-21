@@ -29,6 +29,7 @@ import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
+import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
@@ -462,6 +463,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   // Meldungen aus den Spielen tragen die Nummer dieses Spieltags
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
+  coachesMatchday(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
   if (league.played === wb) {
     refreshAll(state)
@@ -491,6 +493,7 @@ function dismissMidSeason(state: GameState, rng: Rng): void {
   state.news.push(newsItem(state, 'Der Vorstand hat die Geduld verloren und trennt sich mit sofortiger Wirkung von dir.', 'vorstand'))
   state.gameOver = true
   state.season.sackedAt = state.season.played
+  replaceUser(state, state.userTeamId, rng)
   closeWindow(state)
   while (!state.seasonEnded) advance(state, {}, rng)
 }
@@ -509,6 +512,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   const summary = seasonSummary(state, transition)
   state.history.push(summary)
   state.seasonEnded = true
+  coachesSeasonEnd(state, transition, rng)
   const user = teamById(state, state.userTeamId)
   const target = transition.moves[user.id]
   const nextLeague = target ? leagueById(state, target) : undefined

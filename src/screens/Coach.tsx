@@ -1,12 +1,14 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { IconTable } from '../components/Icons'
 import { Card, Stat, Title } from '../components/ui'
 import { leagueById, userLeague } from '../engine/query'
-import { bonusOffers, careerStations, coachRanking, coachTeam, jobReach, rankingExcerpt, REP_LEVELS, reputation, type RepItem, type Station } from '../engine/reputation'
+import { coachRanking, coachTeam, rankingExcerpt, rankingFor, RANKING_VIEWS, type RankingView } from '../engine/coaches'
+import { bonusOffers, careerStations, jobReach, LEVEL_FACTOR_BOTTOM, LEVEL_FACTOR_TOP, REP_LEVELS, reputation, type Reputation, type Station } from '../engine/reputation'
 import { useGame } from '../store/game'
 import type { GameState } from '../types'
 
+const factor = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 })
 const points = (p: number) => `${p >= 0 ? '+' : '−'}${Math.abs(p).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}`
 
 /** Trainerprofil: Ruf, Bilanz, Lebenslauf und Rangliste */
@@ -42,8 +44,9 @@ export function CoachProfile() {
             <div className="h-full rounded-full bg-club" style={{ width: `${Math.max(2, rep.value)}%` }} />
           </div>
           <p className="mt-2 text-sm text-mut">
-            {next ? `Ab ${next.min} giltst du als „${next.label}“. ` : ''}
-            Titel, Aufstiege und erreichte Saisonziele steigern den Ruf, Abstiege und Entlassungen kosten ihn; ältere Saisons zählen weniger.
+            {next && next.min <= rep.ceiling ? `Ab ${next.min} giltst du als „${next.label}“. ` : ''}
+            Titel, Aufstiege und erreichte Saisonziele steigern den Ruf, Abstiege und Entlassungen kosten ihn; ältere Saisons zählen weniger. Erfolge
+            in höheren Ligen zählen viel mehr (Bundesliga ×{factor(LEVEL_FACTOR_TOP)}, unterste Klasse ×{factor(LEVEL_FACTOR_BOTTOM)}).
           </p>
         </div>
         <ul className="grid gap-1.5 rounded-xl bg-panel2 p-3 text-sm">
@@ -52,13 +55,25 @@ export function CoachProfile() {
             {bonus ? ', dazu ein zusätzliches Angebot' : ''}.
           </li>
           <li>
+            {rep.uncapped > rep.ceiling ? (
+              <>
+                Dein Ruf stößt an die <b>Grenze von {rep.ceiling}</b> für Trainer bis Stufe {rep.peak}. Erst eine höhere Liga hebt sie an.
+              </>
+            ) : (
+              <>
+                Grenze für Trainer bis Stufe {rep.peak}: <b className="num">{rep.ceiling}</b>
+                {rep.peak > 1 ? ' – in höheren Ligen liegt sie höher.' : '.'}
+              </>
+            )}
+          </li>
+          <li>
             Trainerrangliste: <b className="num">Platz {yourRank}</b> von {ranking.length.toLocaleString('de-DE')}
           </li>
         </ul>
       </Card>
 
       <Record game={game} />
-      <RepBreakdown base={rep.base} seasons={rep.seasons} />
+      <RepBreakdown rep={rep} />
       <Cv game={game} stations={careerStations(game)} />
       <Ranking game={game} />
     </div>
@@ -107,13 +122,17 @@ function Record({ game }: { game: GameState }) {
   )
 }
 
-function RepBreakdown({ base, seasons }: { base: RepItem; seasons: { label: string; items: RepItem[]; total: number }[] }) {
+function RepBreakdown({ rep }: { rep: Reputation }) {
+  const { base, seasons } = rep
   const shown = seasons.slice(0, 6)
   return (
     <Card className="grid content-start gap-3">
       <div>
         <Title>So entsteht dein Ruf</Title>
-        <p className="text-sm text-mut">Grundwert der Spielklasse plus jede abgeschlossene Saison; jede Saison zurück zählt 15 % weniger.</p>
+        <p className="text-sm text-mut">
+          Grundwert der Spielklasse plus jede abgeschlossene Saison; jede Saison zurück zählt 20 % weniger. Ab 70 wird der Ruf gestaucht, die Grenze
+          hängt an der höchsten Klasse, die du trainiert hast.
+        </p>
       </div>
       <table className="w-full table-fixed border-collapse text-sm num">
         <colgroup>
@@ -141,6 +160,11 @@ function RepBreakdown({ base, seasons }: { base: RepItem; seasons: { label: stri
           ))}
         </tbody>
       </table>
+      {rep.uncapped > rep.ceiling && (
+        <p className="rounded-xl bg-panel2 p-2 text-sm num">
+          Ohne Grenze stündest du bei {rep.uncapped}, gezählt werden {rep.ceiling}.
+        </p>
+      )}
       {seasons.length === 0 && <p className="text-sm text-mut">Nach der ersten Saison zählen Platz, Titel und Saisonziel mit.</p>}
       {seasons.length > shown.length && <p className="text-xs text-mut">Dazu {seasons.length - shown.length} ältere Saisons mit kleinerem Gewicht.</p>}
     </Card>
@@ -193,45 +217,75 @@ function Cv({ game, stations }: { game: GameState; stations: Station[] }) {
   )
 }
 
+function Delta({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-mut">neu</span>
+  if (value === 0) return <span className="text-mut">±0</span>
+  return value > 0 ? <span className="text-win">▲{value}</span> : <span className="text-loss">▼{-value}</span>
+}
+
 function Ranking({ game }: { game: GameState }) {
-  const list = coachRanking(game)
+  const [view, setView] = useState<RankingView>('gesamt')
+  const list = rankingFor(game, view)
   const excerpt = rankingExcerpt(list, 10, 2)
   return (
     <Card className="grid content-start gap-3">
       <div>
         <Title>Trainerrangliste</Title>
-        <p className="text-sm text-mut">Alle Trainer der Ligen im Spiel, sortiert nach Ruf. Die anderen Trainer sind erfunden.</p>
+        <p className="text-sm text-mut">
+          Alle Trainer der Ligen im Spiel, sortiert nach Ruf; ▲▼ zeigt die Veränderung durch die letzte Saison. Die anderen Trainer sind erfunden und
+          machen eigene Karrieren.
+        </p>
+      </div>
+      <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Ansicht der Rangliste">
+        {RANKING_VIEWS.map((v) => (
+          <button
+            key={v.id}
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => setView(v.id)}
+            className={`min-h-9 rounded-lg px-1 text-xs font-semibold ${view === v.id ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+          >
+            {v.label}
+          </button>
+        ))}
       </div>
       <ol className="grid gap-0.5 text-sm">
         {excerpt.map(({ rank, coach }, i) => {
           const team = coachTeam(game, coach)
+          const league = team ? leagueById(game, team.leagueId) : undefined
           const gap = i > 0 && rank - excerpt[i - 1].rank > 1
+          const sub = [team ? team.shortName : 'ohne Verein', league?.short, coach.you ? '' : `${coach.age} J.`, coach.titles > 0 ? `${coach.titles} Titel` : '']
+            .filter(Boolean)
+            .join(' · ')
           return (
-            <Fragment key={`${rank}-${coach.teamId}`}>
+            <Fragment key={`${rank}-${coach.id}`}>
               {gap && (
                 <li className="py-0.5 text-center text-mut" aria-hidden>
                   …
                 </li>
               )}
-              <li className={`grid grid-cols-[2.25rem_1.75rem_minmax(0,1fr)_2.5rem] items-center gap-2 rounded-lg px-2 py-1.5 ${coach.you ? 'bg-club/15 ring-1 ring-club' : ''}`}>
+              <li className={`grid grid-cols-[2.25rem_1.75rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-lg px-2 py-1.5 ${coach.you ? 'bg-club/15 ring-1 ring-club' : ''}`}>
                 <span className="text-right text-mut num">{rank}.</span>
-                {team ? <Crest team={team} size={24} /> : <span />}
+                {team ? <Crest team={team} size={24} /> : <span className="size-6 rounded-full bg-panel2" />}
                 <span className="min-w-0">
                   <span className={`block truncate ${coach.you ? 'font-bold' : 'font-semibold'}`}>
                     {coach.name}
                     {coach.you && <span className="font-normal text-mut"> (du)</span>}
                   </span>
-                  <span className="block truncate text-xs text-mut">
-                    {team ? team.name : 'ohne Verein'}
-                    {!coach.you && ` · ${coach.age} J.`}
+                  <span className="block truncate text-xs text-mut">{sub}</span>
+                </span>
+                <span className="text-right num">
+                  <span className="block font-semibold">{coach.rep}</span>
+                  <span className="block text-[11px]">
+                    <Delta value={coach.delta} />
                   </span>
                 </span>
-                <span className="text-right font-semibold num">{coach.rep}</span>
               </li>
             </Fragment>
           )
         })}
       </ol>
+      {list.length <= 1 && <p className="text-sm text-mut">In dieser Ansicht gibt es keine anderen Trainer.</p>}
     </Card>
   )
 }

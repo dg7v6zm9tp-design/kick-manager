@@ -3,21 +3,7 @@ import type { GameState, SeasonSummary } from '../types'
 import { acceptJob, generateJobOffers } from './jobs'
 import { startNewSeason } from './newseason'
 import { leagueById, teamById, userLeague } from './query'
-import {
-  aiCoach,
-  bonusOffers,
-  careerStations,
-  coachRanking,
-  coachTeam,
-  jobReach,
-  levelFactor,
-  rankingExcerpt,
-  REP_BASE,
-  REP_DECAY,
-  repLabel,
-  reputation,
-  seasonRep,
-} from './reputation'
+import { bonusOffers, careerStations, jobReach, levelFactor, REP_BASE, REP_CEILING, REP_DECAY, repCeiling, repLabel, reputation, repValue, seasonRep } from './reputation'
 import { createRng } from './rng'
 import { finishSeason, makeCareer } from './testkit'
 
@@ -56,13 +42,38 @@ describe('Ruf je Saison', () => {
     expect(seasonRep(summary({ move: 'ab', objectiveMet: false })).map((x) => x.text)).toEqual(['Abstieg', 'Saisonziel verfehlt'])
   })
 
+  it('Erfolge in höheren Ligen zählen viel mehr', () => {
+    const total = (h: Partial<SeasonSummary>) => seasonRep(summary(h)).reduce((s, x) => s + x.points, 0)
+    // Meister in der untersten Klasse etwa 1 Punkt, deutscher Meister 15
+    expect(total({ level: 10, place: 1 })).toBeCloseTo(1.08, 1)
+    expect(total({ level: 1, place: 1 })).toBeCloseTo(15, 6)
+    // vier Aufstiege von ganz unten wiegen weniger als eine deutsche Meisterschaft
+    const four = [10, 9, 8, 7].reduce((s, level) => s + total({ level, place: 1, move: 'auf' }), 0)
+    expect(four).toBeLessThan(total({ level: 1, place: 1 }))
+    for (let level = 2; level <= 10; level++) expect(levelFactor(level)).toBeLessThan(levelFactor(level - 1) * 0.8)
+  })
+
   it('Entlassung zählt nur negativ, Pokal und Europapokal positiv', () => {
-    expect(seasonRep(summary({ dismissed: true, place: 1 }))).toEqual([{ text: 'Entlassung', points: -6 }])
+    expect(seasonRep(summary({ dismissed: true, place: 1 }))).toEqual([{ text: 'Entlassung', points: -(2 + 3 * levelFactor(7)) }])
     const cup = seasonRep(summary({ cup: 'DFB-Pokal: Sieger' }))
-    expect(cup.find((x) => x.text === 'DFB-Pokal-Sieger')?.points).toBe(8)
+    expect(cup.find((x) => x.text === 'DFB-Pokal-Sieger')?.points).toBe(10)
     const euro = seasonRep(summary({ level: 1, euro: 'Meisterpokal: Sieger' }))
-    expect(euro.find((x) => x.text === 'Meisterpokal-Sieger')?.points).toBe(15)
+    expect(euro.find((x) => x.text === 'Meisterpokal-Sieger')?.points).toBe(20)
+    expect(seasonRep(summary({ level: 1, euro: 'Konferenzpokal: Sieger' }))[1].points).toBe(10)
     expect(seasonRep(summary({ euro: 'Europapokal: Viertelfinale' })).find((x) => x.text.startsWith('Europapokal'))?.points).toBe(3)
+  })
+
+  it('Grenze je Klasse und Stauchung über 70', () => {
+    expect(repCeiling(1)).toBe(100)
+    expect(repCeiling(3)).toBeGreaterThanOrEqual(55)
+    expect(repCeiling(6)).toBeLessThanOrEqual(40)
+    for (let level = 2; level <= 10; level++) expect(REP_CEILING[level]).toBeLessThan(REP_CEILING[level - 1])
+    expect(repValue(50)).toBe(50)
+    expect(repValue(90)).toBeLessThan(90)
+    expect(repValue(90)).toBeGreaterThan(80)
+    expect(repValue(500)).toBe(100)
+    expect(repValue(50, 30)).toBe(30)
+    expect(repValue(-5)).toBe(0)
   })
 
   it('Stufen des Rufs', () => {
@@ -88,6 +99,24 @@ describe('Ruf der Karriere', () => {
     const raw = seasonRep(g.history[0]).reduce((s, x) => s + x.points, 0)
     expect(r.seasons[1].total).toBeCloseTo(raw * REP_DECAY)
     expect(r.value).toBe(Math.round(REP_BASE[8] + r.seasons[0].total + r.seasons[1].total))
+  })
+
+  it('vier Aufstiege von ganz unten: angesehen in der Region, aber nicht an der Spitze', () => {
+    const g = structuredClone(career)
+    g.history = [10, 9, 8, 7].map((level, i) => summary({ season: i + 1, level, place: 1, move: 'auf', objectiveMet: true }))
+    const r = reputation(g)
+    expect(r.peak).toBe(7)
+    expect(r.value).toBeLessThanOrEqual(REP_CEILING[7])
+    expect(r.value).toBeLessThan(25)
+  })
+
+  it('die Grenze hängt an der höchsten bisher trainierten Klasse', () => {
+    const g = structuredClone(career)
+    g.history = Array.from({ length: 6 }, (_, i) => summary({ season: i + 1, level: 8, place: 1, cup: 'Kreispokal: Sieger', objectiveMet: true }))
+    const capped = reputation(g)
+    expect(capped.value).toBeLessThanOrEqual(REP_CEILING[8])
+    g.history[0] = summary({ season: 1, level: 3, place: 10, objectiveMet: true })
+    expect(reputation(g).ceiling).toBe(REP_CEILING[3])
   })
 
   it('bleibt zwischen 0 und 100', () => {
@@ -161,38 +190,5 @@ describe('Lebenslauf', () => {
     expect(st).toHaveLength(1)
     expect(st[0]).toMatchObject({ seasons: 2, promotions: 1, bestPlace: 1, from: '2025/26', to: '2026/27' })
     expect(st[0].titles).toEqual(['Meister Bezirksliga 2025/26', 'Kreispokal 2025/26'])
-  })
-})
-
-describe('Trainerrangliste', () => {
-  it('erfundene Trainer sind fest je Verein und folgen Klasse und Stärke', () => {
-    const team = career.teams.find((t) => !t.youthOf && !t.country)!
-    expect(aiCoach(team, 3)).toEqual(aiCoach(team, 3))
-    expect(aiCoach(team, 3).name).toMatch(/^\S+ \S+$/)
-    const level = new Map(career.leagues.filter((l) => l.kind === 'liga').map((l) => [l.id, l.level]))
-    const avg = (pred: (lv: number) => boolean) => {
-      const reps = career.teams.filter((t) => pred(level.get(t.leagueId) ?? 0)).map((t) => aiCoach(t, level.get(t.leagueId)!).rep)
-      return reps.reduce((a, b) => a + b, 0) / reps.length
-    }
-    expect(avg((lv) => lv >= 1 && lv <= 2)).toBeGreaterThan(avg((lv) => lv >= 8) + 25)
-  })
-
-  it('du stehst mit deinem Ruf in der Liste, dein Verein ohne KI-Trainer', () => {
-    const list = coachRanking(career)
-    const you = list.filter((c) => c.you)
-    expect(you).toHaveLength(1)
-    expect(you[0].rep).toBe(reputation(career).value)
-    expect(list.filter((c) => c.teamId === career.userTeamId)).toHaveLength(1)
-    for (let i = 1; i < list.length; i++) expect(list[i - 1].rep).toBeGreaterThanOrEqual(list[i].rep)
-    expect(coachTeam(career, you[0])?.id).toBe(career.userTeamId)
-  })
-
-  it('Ausschnitt: die Besten und die Plätze um dich herum', () => {
-    const list = coachRanking(career)
-    const ex = rankingExcerpt(list, 5, 2)
-    const idx = list.findIndex((c) => c.you)
-    expect(ex.slice(0, 5).map((x) => x.rank)).toEqual([1, 2, 3, 4, 5])
-    expect(ex.some((x) => x.coach.you && x.rank === idx + 1)).toBe(true)
-    expect(ex.length).toBeLessThanOrEqual(10)
   })
 })

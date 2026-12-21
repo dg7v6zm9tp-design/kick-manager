@@ -3,7 +3,7 @@ import { seasonLabel } from '../engine/game'
 import { inOwnLeague } from '../engine/market'
 import { winterBreak } from '../engine/query'
 import { formatMoney } from '../engine/value'
-import type { GameState, TransferRecord, TransferRumor } from '../types'
+import type { CoachMove, GameState, TransferRecord, TransferRumor } from '../types'
 import { Crest } from './Crest'
 import { PosBadge } from './PlayerBits'
 import { Card, Empty, Title } from './ui'
@@ -122,6 +122,81 @@ export function TransferTicker({ game }: { game: GameState }) {
           </section>
         ))}
       </Card>
+      <CoachCarousel game={game} />
     </div>
+  )
+}
+
+const MOVE_TEXT: Record<CoachMove['kind'], string> = { entlassen: 'muss gehen', ruhestand: 'Ruhestand', neu: 'übernimmt' }
+
+/** Trainerwechsel der laufenden und letzten Saison */
+function CoachCarousel({ game }: { game: GameState }) {
+  const [all, setAll] = useState(false)
+  const own = game.teams.find((t) => t.id === game.userTeamId)
+  const team = (id: string | null | undefined) => (id ? game.teams.find((t) => t.id === id) : undefined)
+  const moves = (game.coachMoves ?? [])
+    .filter((m) => all || (own && (team(m.teamId)?.leagueId === own.leagueId || team(m.fromId)?.leagueId === own.leagueId)))
+    .slice()
+    .reverse()
+  const shown = moves.slice(0, 30)
+  const groups: { key: string; label: string; items: CoachMove[] }[] = []
+  for (const m of shown) {
+    const key = `${m.season}:${m.matchday}`
+    let g = groups.find((x) => x.key === key)
+    if (!g) {
+      g = { key, label: `${seasonLabel(m.season)} · ${windowLabel(game, m.matchday)}`, items: [] }
+      groups.push(g)
+    }
+    g.items.push(m)
+  }
+  return (
+    <Card className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Title>Trainerkarussell</Title>
+        <div className="flex gap-1" role="group" aria-label="Ligen">
+          {[
+            { v: false, label: 'Eigene Liga' },
+            { v: true, label: 'Alle' },
+          ].map((o) => (
+            <button
+              key={o.label}
+              aria-pressed={all === o.v}
+              onClick={() => setAll(o.v)}
+              className={`min-h-11 rounded-full px-3 text-sm font-semibold ${all === o.v ? 'bg-club text-club-ink' : 'bg-panel2 text-mut hover:text-ink'}`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {shown.length === 0 && <Empty>Noch keine Trainerwechsel. Erfolglose Trainer müssen ab dem 8. Spieltag oder im Sommer gehen.</Empty>}
+      {groups.map((g) => (
+        <section key={g.key} className="grid gap-1">
+          <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-mut">{g.label}</h3>
+          <ul className="grid gap-1">
+            {g.items.map((m) => {
+              const club = team(m.teamId)
+              const from = team(m.fromId)
+              return (
+                <li key={m.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-2 rounded-xl bg-panel2 px-2 py-2 text-sm">
+                  {club ? <Crest team={club} size={20} /> : <span />}
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold">{m.coach}</span>
+                      <span className={`shrink-0 text-xs font-semibold ${m.kind === 'entlassen' ? 'text-loss' : 'text-mut'}`}>{MOVE_TEXT[m.kind]}</span>
+                    </span>
+                    <span className="truncate text-xs text-mut">
+                      {club?.name ?? '?'}
+                      {m.kind === 'neu' ? ` · ${from ? `kommt von ${from.shortName}` : 'war vereinslos'}` : ''}
+                    </span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+      {moves.length > shown.length && <p className="text-xs text-mut">Dazu {moves.length - shown.length} ältere Wechsel.</p>}
+    </Card>
   )
 }

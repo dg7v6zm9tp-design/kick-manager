@@ -169,7 +169,8 @@ describe('Neue Saison', () => {
     end.players[leaving.id].contractYears = 0
     end.players[staying.id].contractYears = 2
     const next = startNewSeason(end)
-    expect(next.players[leaving.id]?.teamId ?? null).toBeNull()
+    // Vertrag endet: Der Spieler verlässt den Verein (KI-Vereine dürfen ihn danach ablösefrei auffüllen)
+    expect(next.players[leaving.id]?.teamId ?? null).not.toBe(end.userTeamId)
     expect(next.players[staying.id].teamId).toBe(end.userTeamId)
     expect(next.players[staying.id].contractYears).toBe(1)
     expect(next.news.some((n) => n.text.includes(leaving.lastName) && n.text.includes('ausgelaufen'))).toBe(true)

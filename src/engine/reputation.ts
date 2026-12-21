@@ -1,17 +1,35 @@
-// Trainerprofil: Ruf aus der Karriere, Lebenslauf der Stationen und eine Rangliste
-// mit erfundenen Trainern der anderen Vereine. Alles wird aus dem Spielstand
-// berechnet (Saisonbilanzen, Ligen), nichts davon wird gespeichert.
-import { FIRST_NAMES, LAST_NAMES } from '../data/names'
-import type { GameState, SeasonSummary, Team } from '../types'
-import { leagueById, teamById } from './query'
-import { createRng } from './rng'
-import { LOWEST_LEVEL, levelMean } from './world'
+// Trainerprofil: Ruf aus der Karriere und Lebenslauf der Stationen. Der eigene Ruf
+// wird aus den Saisonbilanzen berechnet; die erfundenen Trainer der anderen Vereine
+// und die Rangliste stehen in src/engine/coaches.ts.
+import type { GameState, SeasonSummary } from '../types'
+import { leagueById } from './query'
+import { LOWEST_LEVEL } from './world'
 
 /** Grundruf der Spielklasse, in der man arbeitet (Index = Stufe 1–10) */
 export const REP_BASE = [0, 46, 38, 31, 25, 20, 15, 11, 7, 4, 2] as const
 
-/** Gewicht älterer Saisons: jede Saison zurück × 0,85 */
-export const REP_DECAY = 0.85
+/** Gewicht älterer Saisons: jede Saison zurück × 0,8 */
+export const REP_DECAY = 0.8
+
+/**
+ * Höchster Ruf je Spielklasse (Index = Stufe): Als Amateurtrainer bleibt man
+ * höchstens „angesehen“, an die Spitze kommt man erst ab der 3. Liga. Maßgeblich
+ * ist die höchste Klasse, die man bisher trainiert hat.
+ */
+export const REP_CEILING = [100, 100, 75, 62, 52, 45, 40, 35, 30, 26, 22] as const
+
+export function repCeiling(level: number): number {
+  return REP_CEILING[clampLevel(level)]
+}
+
+/** Ab diesem Wert wird der Ruf gestaucht, damit nicht jeder Serienmeister bei 100 landet */
+export const REP_SOFT = 70
+
+/** Roher Ruf → 0–100 mit Stauchung über 70 und der Grenze der Klasse */
+export function repValue(raw: number, ceiling = 100): number {
+  const soft = raw > REP_SOFT ? REP_SOFT + (100 - REP_SOFT) * (1 - Math.exp(-(raw - REP_SOFT) / (100 - REP_SOFT))) : raw
+  return Math.round(clamp(soft, 0, ceiling))
+}
 
 export const REP_LEVELS: { min: number; label: string }[] = [
   { min: 85, label: 'Trainerlegende' },
@@ -28,11 +46,18 @@ export function repLabel(value: number): string {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+const clampLevel = (level: number) => clamp(Math.round(level), 1, LOWEST_LEVEL)
 const won = (text: string | undefined) => !!text?.endsWith(': Sieger')
 
-/** Höhere Klassen zählen mehr: A-Klasse ×1, Bundesliga ×2,08 */
+/** Gewicht einer Saison in der Bundesliga und in der untersten Klasse */
+export const LEVEL_FACTOR_TOP = 2.5
+export const LEVEL_FACTOR_BOTTOM = 0.18
+
+/** Höhere Klassen zählen viel mehr: unterste Klasse ×0,18, Bundesliga ×2,5 (geometrisch dazwischen) */
 export function levelFactor(level: number): number {
-  return 1 + (LOWEST_LEVEL - level) * 0.12
+  const steps = LOWEST_LEVEL - 1
+  const q = (LEVEL_FACTOR_TOP / LEVEL_FACTOR_BOTTOM) ** (1 / steps)
+  return LEVEL_FACTOR_TOP / q ** (clampLevel(level) - 1)
 }
 
 export interface RepItem {
@@ -40,22 +65,32 @@ export interface RepItem {
   points: number
 }
 
+/** Europapokal-Sieg je Wettbewerb */
+const EURO_WIN: Record<string, number> = { Meisterpokal: 20, Europapokal: 14, Konferenzpokal: 10 }
+
 /** Beitrag einer abgeschlossenen Saison zum Ruf (ohne Alterung) */
-export function seasonRep(h: SeasonSummary): RepItem[] {
-  if (h.dismissed) return [{ text: h.dismissedAt ? 'Entlassung während der Saison' : 'Entlassung', points: -6 }]
+export function seasonRep(h: Pick<SeasonSummary, 'level' | 'place' | 'move' | 'objectiveMet' | 'league' | 'cup' | 'euro' | 'dismissed' | 'dismissedAt'>): RepItem[] {
   const f = levelFactor(h.level)
+  if (h.dismissed) return [{ text: h.dismissedAt ? 'Entlassung während der Saison' : 'Entlassung', points: -(2 + 3 * f) }]
   const items: RepItem[] = []
   if (h.place === 1) items.push({ text: `Meister ${h.league}`, points: 6 * f })
   if (h.move === 'auf') items.push({ text: 'Aufstieg', points: 5 * f })
   else if (h.move === 'ab') items.push({ text: 'Abstieg', points: -4 * f })
   if (h.place !== 1 && h.move !== 'auf') items.push(h.objectiveMet ? { text: 'Saisonziel erreicht', points: 2 * f } : { text: 'Saisonziel verfehlt', points: -2 * f })
-  if (won(h.cup)) items.push({ text: h.cup!.replace(': Sieger', '-Sieger'), points: h.cup!.startsWith('DFB-Pokal') ? 8 : 2.5 * f })
+  if (won(h.cup)) items.push({ text: h.cup!.replace(': Sieger', '-Sieger'), points: h.cup!.startsWith('DFB-Pokal') ? 10 : 2.5 * f })
   if (h.euro) {
-    if (won(h.euro)) items.push({ text: h.euro.replace(': Sieger', '-Sieger'), points: 15 })
+    const comp = h.euro.split(':')[0]
+    if (won(h.euro)) items.push({ text: h.euro.replace(': Sieger', '-Sieger'), points: EURO_WIN[comp] ?? 14 })
     else if (!h.euro.includes('Ligaphase')) items.push({ text: h.euro, points: 3 })
     else items.push({ text: h.euro, points: 1 })
   }
   return items
+}
+
+/** Titel einer Saison (Meisterschaft, Pokal, Europapokal) */
+export function seasonTitles(h: Pick<SeasonSummary, 'place' | 'cup' | 'euro' | 'dismissed'>): number {
+  if (h.dismissed) return 0
+  return (h.place === 1 ? 1 : 0) + (won(h.cup) ? 1 : 0) + (won(h.euro) ? 1 : 0)
 }
 
 export interface Reputation {
@@ -65,10 +100,16 @@ export interface Reputation {
   base: RepItem
   /** Beiträge der Saisons, neueste zuerst (bereits gealtert) */
   seasons: { label: string; items: RepItem[]; total: number }[]
+  /** Grenze der höchsten bisher trainierten Klasse */
+  ceiling: number
+  /** höchste bisher trainierte Klasse */
+  peak: number
+  /** Ruf ohne Grenze (gerundet), um zu zeigen, ob die Grenze greift */
+  uncapped: number
 }
 
 /** Spielklasse des Arbeitsplatzes (ohne Verein: die der letzten Saison) */
-function currentLevel(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId' | 'history'>): number {
+export function currentLevel(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId' | 'history'>): number {
   const team = state.teams.find((t) => t.id === state.userTeamId)
   const league = team ? leagueById(state, team.leagueId) : undefined
   if (league && league.kind === 'liga') return league.level
@@ -87,8 +128,11 @@ export function reputation(state: Pick<GameState, 'leagues' | 'teams' | 'userTea
       return { label: h.label, items, total: items.reduce((s, x) => s + x.points, 0) }
     })
     .reverse()
-  const value = Math.round(clamp(base.points + seasons.reduce((s, x) => s + x.total, 0), 0, 100))
-  return { value, label: repLabel(value), base, seasons }
+  const peak = Math.min(level, ...state.history.map((h) => h.level))
+  const ceiling = repCeiling(peak)
+  const raw = base.points + seasons.reduce((s, x) => s + x.total, 0)
+  const value = repValue(raw, ceiling)
+  return { value, label: repLabel(value), base, seasons, ceiling, peak, uncapped: repValue(raw) }
 }
 
 /**
@@ -169,55 +213,4 @@ export function careerStations(state: Pick<GameState, 'history' | 'teams' | 'lea
     if (last && last.teamId === team.id && !last.dismissed) last.current = true
   }
   return out.reverse()
-}
-
-// ---------------------------------------------------------------- Rangliste
-
-export interface Coach {
-  teamId: string
-  name: string
-  age: number
-  rep: number
-  /** der Spieler selbst */
-  you?: boolean
-}
-
-/** Erfundener Trainer eines Vereins: Name und Alter fest je Verein, Ruf nach Klasse und Stärke */
-export function aiCoach(team: Pick<Team, 'id' | 'rating'>, level: number): Coach {
-  const rng = createRng(`coach:${team.id}`)
-  const name = `${rng.pick(FIRST_NAMES)} ${rng.pick(LAST_NAMES)}`
-  const age = rng.int(34, 67)
-  const rep = clamp(Math.round(REP_BASE[level] + (team.rating - levelMean(level)) * 0.5 + rng.normal(0, 4) + (age - 45) * 0.15), 0, 95)
-  return { teamId: team.id, name, age, rep }
-}
-
-/** Alle Trainer der deutschen Ligen nach Ruf, der eigene Verein mit dir als Trainer */
-export function coachRanking(state: Pick<GameState, 'leagues' | 'teams' | 'userTeamId' | 'history' | 'managerName' | 'gameOver'>): Coach[] {
-  const level = new Map(state.leagues.filter((l) => l.kind === 'liga').map((l) => [l.id, l.level]))
-  const you = reputation(state)
-  const out: Coach[] = []
-  for (const t of state.teams) {
-    if (t.youthOf || t.country) continue
-    const lv = level.get(t.leagueId)
-    if (lv === undefined) continue
-    if (t.id === state.userTeamId && !state.gameOver) continue
-    out.push(aiCoach(t, lv))
-  }
-  out.push({ teamId: state.gameOver ? '' : state.userTeamId, name: state.managerName, age: 0, rep: you.value, you: true })
-  // bei Gleichstand steht der Spieler vorn
-  return out.sort((a, b) => b.rep - a.rep || (a.you ? -1 : b.you ? 1 : a.name.localeCompare(b.name)))
-}
-
-/** Ausschnitt der Rangliste: die Besten und die Plätze um dich herum */
-export function rankingExcerpt(list: Coach[], top = 10, around = 2): { rank: number; coach: Coach }[] {
-  const idx = list.findIndex((c) => c.you)
-  const keep = new Set<number>()
-  for (let i = 0; i < Math.min(top, list.length); i++) keep.add(i)
-  for (let i = Math.max(0, idx - around); i <= Math.min(list.length - 1, idx + around); i++) keep.add(i)
-  return [...keep].sort((a, b) => a - b).map((i) => ({ rank: i + 1, coach: list[i] }))
-}
-
-/** Verein zu einem Ranglisteneintrag (ohne Verein: undefined) */
-export function coachTeam(state: Pick<GameState, 'teams'>, c: Coach): Team | undefined {
-  return c.teamId ? teamById(state, c.teamId) : undefined
 }
