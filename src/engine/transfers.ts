@@ -363,9 +363,22 @@ export function respondToOffer(prev: GameState, offerId: string, accept: boolean
   return { state, outcome: 'angenommen', message: `${playerName(p)} ist verkauft.` }
 }
 
+/** Ab diesem Alter nehmen Spieler bei der Verlängerung auch weniger als bisher */
+export const VETERAN_AGE = 30
+/** … höchstens so viel weniger */
+export const VETERAN_CUT = 0.2
+
+/**
+ * Untergrenze einer Verlängerung: Jüngere verdienen nie weniger als bisher,
+ * Spieler ab 30 akzeptieren bis zu 20 % weniger, wenn ihr Marktgehalt gesunken ist.
+ */
+export function salaryFloor(p: Pick<Player, 'age' | 'salary'>): number {
+  return p.age >= VETERAN_AGE ? p.salary * (1 - VETERAN_CUT) : p.salary
+}
+
 /** Gehaltsforderung bei einer Vertragsverlängerung (Marktgehalt, ohne Moral und Laufzeit) */
 export function extensionSalary(p: Player): number {
-  return Math.max(p.salary, roundSalary(salaryFor(p.strength, p.age) * 1.05))
+  return roundSalary(Math.max(salaryFloor(p), salaryFor(p.strength, p.age) * 1.05))
 }
 
 /** Spieler darf höchstens bis zu diesem Alter unter Vertrag stehen */
@@ -450,11 +463,12 @@ export function clauseAmount(p: Pick<Player, 'marketValue'>, factor: number): nu
  * Mindestgehalt, für das der Spieler unterschreibt: Marktgehalt, unzufriedene
  * Spieler wollen mehr (bis +16 %), sehr zufriedene geben etwas nach (bis −8 %),
  * jede Saison Abstand zur Wunschlaufzeit kostet 6 %. Nie weniger als bisher –
- * außer mit Ausstiegsklausel (5/10/15 % Nachlass).
+ * außer ab 30 Jahren (bis −20 %, wenn das Marktgehalt gesunken ist) und mit
+ * Ausstiegsklausel (5/10/15 % Nachlass).
  */
 export function contractDemand(p: Player, years: number, clause = 0): number {
   const mood = 1 + Math.max(-0.08, Math.min(0.16, (MORALE_DEFAULT - moraleOf(p)) / 250))
-  const base = Math.max(p.salary, salaryFor(p.strength, p.age) * 1.05 * mood)
+  const base = Math.max(salaryFloor(p), salaryFor(p.strength, p.age) * 1.05 * mood)
   return roundSalary(base * lengthFactor(years, preferredYears(p)) * (1 - clauseDiscount(clause)))
 }
 

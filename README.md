@@ -73,7 +73,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Lizenzierung,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
-  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
+  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Gehaltsplanung und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

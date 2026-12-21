@@ -105,6 +105,18 @@ Transfers, Live-Ticker.
   Budget → Konto: nur ungenutztes Budget, sofort als Vorschuss, je Spieltag verrechnet.
   Unterm Strich entsteht kein Geld; Einnahmen und Kosten hängen am Gehaltsbudget allein.
   Zur neuen Saison verfällt die Umschichtung, Gehälter darüber wachsen nicht ins Budget.
+- Gehaltsbudget über die Saisons (src/engine/wages.ts): Karrierestart und Vereinswechsel
+  25 % über den Gehältern (KI-Vereine 12 %). Zur neuen Saison (gleiche Liga):
+  Saisonziel erreicht +10 %, verfehlt −2 %, Meisterschaft +5 %, Pokalsieg +5 %,
+  Europapokal +3 % (Ligaphase) / +5 % (K.-o.-Runde) / +10 % (Titel), dazu 30 % des
+  Saisonüberschusses (alle Buchungen ohne Umschichtung; höchstens +15 % des Budgets,
+  nichts bei Schulden); mindestens 5 % und höchstens 50 % über den Gehältern (ein schon
+  höheres Budget wächst nicht weiter – sonst schaukelt sich ungenutztes Budget über
+  Fernsehgeld und Überschuss auf). Aufstieg (ohne Deckel): mindestens +25 %
+  (bzw. 25 % über den Gehältern oder Niveau der Klasse) plus Boni ohne Saisonziel.
+  Abstieg unverändert (−30 %, mindestens Niveau der Klasse). Meldung mit allen Bausteinen.
+  Finanzbildschirm „Gehaltsplanung“: frei werdende Gehälter (auslaufende Verträge,
+  Leihspieler), Forderungen der Auslaufenden, Überschuss und Budgetanteil bisher.
 - Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
   nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
   gleichzeitig) verrät den genauen Wert.
@@ -243,7 +255,8 @@ Transfers, Live-Ticker.
   Einsatzchance in zwei Spielen ab 30 Minuten) werden nach den Spielen geprüft.
   Unbeantwortete Fragen verfallen mit dem nächsten Spieltag.
 - Vertragsverhandlung: Mindestforderung = Marktgehalt × Moral (−8 bis +16 %) ×
-  6 % je Saison Abstand zur Wunschlaufzeit, nie unter dem bisherigen Gehalt. Der
+  6 % je Saison Abstand zur Wunschlaufzeit, nie unter dem bisherigen Gehalt (ab 30
+  Jahren bis zu 20 % darunter, wenn das Marktgehalt gesunken ist). Der
   Berater fordert 5–13 % mehr (fest je Spieler und Saison). Angebot ab der
   Mindestforderung angenommen, ab 92 % Gegenforderung, sonst Absage; nach drei
   gescheiterten Angeboten Abbruch bis Saisonende. Erfolg hebt die Moral.

@@ -9,7 +9,9 @@ import { createEuro, firstSeasonEntrants } from './euro'
 import { recordMood } from './fans'
 import { recordDevelopment } from './development'
 import { makePreview, previewNews } from './preview'
-import { NORMAL_TICKET } from './finance'
+import { NORMAL_TICKET, payroll } from './finance'
+import { roundMoney } from './value'
+import { START_HEADROOM } from './wages'
 import { setupYouth } from './youth'
 import { objectiveFor } from './season'
 import { emptyStats } from './stats'
@@ -96,6 +98,9 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)
   syncDetail(state, rng, ids)
+  // Zum Start hat der eigene Verein Luft für Verstärkungen
+  const own = state.teams.find((t) => t.id === userTeamId)!
+  own.salaryBudget = roundMoney(payroll(state, userTeamId) * START_HEADROOM)
   assignClauses(state)
   state.season.objective = objectiveFor(state, userTeamId)
   state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level

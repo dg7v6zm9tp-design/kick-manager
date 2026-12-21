@@ -31,6 +31,7 @@ import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
+import { budgetAfterPromotion, budgetAfterSeason, describeRaises, profitRaise, START_HEADROOM, successRaises } from './wages'
 import { budgetFor, levelDef, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -336,16 +337,28 @@ export function startNewSeason(prev: GameState): GameState {
     // Gehälter, die nur über eine Umschichtung vom Konto möglich waren, wachsen nicht ins Budget hinein
     const pay = team.id === userId && sameClub && state.budgetShift > 0 ? Math.min(total, team.salaryBudget) : total
     if (team.id === userId) {
-      if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * 1.08, budgetFor(team.rating)))
-      else if (userMove === 'auf') team.salaryBudget = roundMoney(Math.max(pay * 1.1, team.salaryBudget * 1.25, budgetFor(levelLow + 2)))
+      const before = team.salaryBudget
+      if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * START_HEADROOM, budgetFor(team.rating)))
       else if (userMove === 'ab') {
         team.salaryBudget = roundMoney(Math.max(budgetFor(levelHigh), team.salaryBudget * 0.7))
         if (total > team.salaryBudget) {
           userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
         }
-      } else {
-        const factor = lastSummary?.objectiveMet ? 1.06 : 0.98
-        team.salaryBudget = roundMoney(Math.max(pay * 1.05, team.salaryBudget * factor))
+      } else if (lastSummary) {
+        // Erfolg und Überschuss heben das Budget, nach einem Aufstieg zusätzlich der Sprung in die neue Klasse
+        const promoted = userMove === 'auf'
+        const raises = successRaises(lastSummary, promoted)
+        const profit = profitRaise(state, before)
+        const step = promoted
+          ? budgetAfterPromotion(before, Math.max(pay * START_HEADROOM, before * 1.25, budgetFor(levelLow + 2)), raises, profit)
+          : budgetAfterSeason(before, pay, raises, profit)
+        team.salaryBudget = step.budget
+        const why = describeRaises(step.parts, formatMoney)
+        const diff = team.salaryBudget - before
+        userNews.push({
+          text: `Gehaltsbudget für die neue Saison: ${formatMoney(team.salaryBudget)} (${diff === 0 ? 'unverändert' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`})${why ? ` – ${why}` : ''}.`,
+          kind: 'vorstand',
+        })
       }
       if (sameClub && userMove !== 'ab' && total > team.salaryBudget) {
         userNews.push({

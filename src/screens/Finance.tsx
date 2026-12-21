@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Feedback } from '../components/TransferActions'
+import { Feedback, SellActions } from '../components/TransferActions'
 import { LicenseCard } from '../components/LicenseCard'
+import { PlayerSheet } from '../components/PlayerSheet'
 import { SeasonTrends } from '../components/TrendChart'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { MAX_SHIFT_UP, shiftLimits, shiftNow } from '../engine/budget'
@@ -8,6 +9,8 @@ import { gatePrice, LEDGER_LABEL, mediaKind, mediaMoney, payroll, salaryCap, sea
 import { userLeague } from '../engine/query'
 import { teamById } from '../engine/season'
 import { formatMoney, formatPrice } from '../engine/value'
+import { CUP_RAISE, EURO_RAISE, GOAL_MET_RAISE, GOAL_MISSED_CUT, MAX_HEADROOM, PROFIT_CAP, PROFIT_SHARE, TITLE_RAISE, wagePlan } from '../engine/wages'
+import { playerName } from '../engine/query'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState } from '../types'
 
@@ -56,6 +59,8 @@ export function Finance() {
         <SeasonTrends game={game} kinds={['konto']} />
       </Card>
 
+      <WagePlanCard game={game} />
+
       <BudgetShift game={game} />
 
       <Card className="grid gap-3">
@@ -103,6 +108,88 @@ export function Finance() {
         Zum Transfermarkt
       </Button>
     </div>
+  )
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}\u00a0%`
+
+/** Gehaltsplanung: was zum Saisonende frei wird, was Verlängerungen kosten, wie das Budget wächst */
+function WagePlanCard({ game }: { game: GameState }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  if (game.gameOver) return null
+  const plan = wagePlan(game)
+  const open = openId ? game.players[openId] : undefined
+  const shown = plan.expiring.slice(0, 8)
+  const extra = plan.renewAsk - plan.renewNow
+  return (
+    <Card className="grid gap-3">
+      <Title>Gehaltsplanung</Title>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <div className="text-xs text-mut">Zum Saisonende frei</div>
+          <div className="font-semibold num">{formatMoney(plan.freed)}</div>
+          <div className="text-xs text-mut">
+            {plan.expiring.length === 1 ? '1 Vertrag läuft aus' : `${plan.expiring.length} Verträge laufen aus`}
+            {plan.loansBack.length > 0 && `, ${plan.loansBack.length} ${plan.loansBack.length === 1 ? 'Leihspieler geht' : 'Leihspieler gehen'} zurück`}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-mut">Alle Auslaufenden verlängern</div>
+          <div className="font-semibold num">{plan.renewAsk > 0 ? formatMoney(plan.renewAsk) : '–'}</div>
+          {plan.renewAsk > 0 && (
+            <div className="text-xs text-mut num">
+              statt {formatMoney(plan.renewNow)}{' '}
+              <span className="whitespace-nowrap">
+                ({extra >= 0 ? '+' : '−'}
+                {formatMoney(Math.abs(extra))})
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+      {shown.length > 0 && (
+        <ul className="grid gap-1 text-sm" aria-label="Auslaufende Verträge">
+          {shown.map(({ player, ask }) => (
+            <li key={player.id}>
+              <button
+                onClick={() => setOpenId(player.id)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-1 text-left hover:bg-panel2"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{playerName(player)}</span>
+                  <span className="block text-xs text-mut num">
+                    {player.age} J. · bisher {formatMoney(player.salary)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-xs text-mut">{ask === null ? 'geht' : 'Forderung'}</span>
+                  {ask === null ? <span className="text-mut">{player.wantsOut ? 'will weg' : 'Karriereende'}</span> : <b className="num">{formatMoney(ask)}</b>}
+                </span>
+              </button>
+            </li>
+          ))}
+          {plan.expiring.length > shown.length && <li className="px-2 text-xs text-mut">und {plan.expiring.length - shown.length} weitere</li>}
+        </ul>
+      )}
+      <div className="grid gap-1 rounded-xl bg-panel2 p-3 text-sm">
+        <div className="font-semibold">So wächst das Gehaltsbudget zur neuen Saison</div>
+        <p className="text-mut">
+          Saisonziel erreicht +{pct(GOAL_MET_RAISE)}, verfehlt −{pct(GOAL_MISSED_CUT)} · Meisterschaft +{pct(TITLE_RAISE)} · Pokalsieg +{pct(CUP_RAISE)} ·
+          Europapokal +{pct(EURO_RAISE.start)} bis +{pct(EURO_RAISE.sieger)} · {pct(PROFIT_SHARE)} des Überschusses (höchstens +{pct(PROFIT_CAP)}).
+          Es wächst bis höchstens {pct(MAX_HEADROOM - 1)} über die laufenden Gehälter.
+          Spieler ab 30, die nachlassen, verlängern auch für bis zu 20{'\u00a0'}% weniger.
+        </p>
+        <div className="flex justify-between gap-3">
+          <span>Überschuss bisher</span>
+          <span className={`shrink-0 whitespace-nowrap font-semibold num ${plan.surplus >= 0 ? 'text-win' : 'text-loss'}`}>{formatMoney(plan.surplus)}</span>
+        </div>
+        <div className="flex justify-between gap-3">
+          <span>Davon fürs Budget (Stand jetzt)</span>
+          <span className="shrink-0 whitespace-nowrap font-semibold num">{plan.profit > 0 ? `+${formatMoney(plan.profit)}` : game.debt ? 'erst ohne Schulden' : '–'}</span>
+        </div>
+      </div>
+      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={<SellActions game={game} player={open} />} />}
+    </Card>
   )
 }
 
