@@ -7,7 +7,7 @@ import { book } from './finance'
 import { playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import type { TransferResult } from './transfers'
-import { marketValue, roundMoney } from './value'
+import { playerValue, roundMoney } from './value'
 
 /** Jahresgehalt je Stufe als Anteil am Gehaltsbudget */
 export const STAFF_RATES = [0, 0.012, 0.028, 0.05]
@@ -187,7 +187,7 @@ export function keeperTraining(state: GameState, rng: Rng): Player[] {
     if (p.position !== 'TW' || p.strength >= p.potential || p.age > 33) continue
     if (rng.chance(chance)) {
       p.strength++
-      p.marketValue = marketValue(p.strength, p.age, p.potential)
+      p.marketValue = playerValue(p)
       improved.push(p)
     }
   }

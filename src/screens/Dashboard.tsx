@@ -7,6 +7,7 @@ import { MatchLine } from '../components/MatchLine'
 import { PressCard } from '../components/PressCard'
 import { PreviewCard } from '../components/PreviewCard'
 import { DevelopmentCard } from '../components/DevelopmentCard'
+import { IntlBreakCard } from '../components/IntlBits'
 import { summerDevelopment } from '../engine/development'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
@@ -113,6 +114,7 @@ export function Dashboard() {
                 {teamById(game, euroMatch.tie.homeId).shortName} – {teamById(game, euroMatch.tie.awayId).shortName}, vor dem {euroMatch.comp.at[euroMatch.index] + 1}. Spieltag
               </Card>
             )}
+            <IntlBreakCard game={game} />
           </>
         ) : (
           <Card>

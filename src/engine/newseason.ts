@@ -20,6 +20,7 @@ import { makePreview, previewNews } from './preview'
 import { resetDevelopment } from './development'
 import { coachesNewSeason } from './coaches'
 import { endLoans } from './loans'
+import { tournamentFatigue } from './nations'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -28,7 +29,7 @@ import { settleMorale } from './morale'
 import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
-import { formatMoney, marketValue, roundMoney, salaryFor } from './value'
+import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
 import { budgetFor, levelDef, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -63,7 +64,7 @@ export function developPlayer(p: Player, rng: Rng): void {
   else delta = rng.int(-5, -1)
   p.strength = clamp(p.strength + delta, 5, 96)
   p.potential = p.age >= 29 ? p.strength : Math.max(p.potential, p.strength)
-  p.marketValue = marketValue(p.strength, p.age, p.potential)
+  p.marketValue = playerValue(p)
   p.form = rng.int(4, 7)
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
   p.yellowCount = 0
@@ -207,7 +208,7 @@ export function startNewSeason(prev: GameState): GameState {
       const extra = Math.min(academyGrowth(academy, rng), Math.max(0, p.potential - p.strength))
       if (extra > 0) {
         p.strength += extra
-        p.marketValue = marketValue(p.strength, p.age, p.potential)
+        p.marketValue = playerValue(p)
       }
     }
     if (rng.chance(retirementChance(p.age, p.teamId !== null))) {
@@ -215,6 +216,9 @@ export function startNewSeason(prev: GameState): GameState {
       delete state.players[p.id]
     }
   }
+
+  // Wer im Sommer bei WM oder EM war, startet müde
+  tournamentFatigue(state, state.season.number)
 
   // 6. Verträge: 0 = lief mit dieser Saison aus
   const squadTeams = state.teams.filter((t) => withSquad.has(t.id) && !t.youthOf)

@@ -1,4 +1,5 @@
 // Marktwert und Gehalt aus Stärke, Alter und Potenzial.
+import type { Player } from '../types'
 
 /** Rundet Geldbeträge auf "glatte" Werte (500 € bis 100 Tsd. € Schritte je nach Größe). */
 export function roundMoney(amount: number): number {
@@ -32,6 +33,25 @@ export function marketValue(strength: number, age: number, potential = strength)
   const s = strength + upside
   const base = 40_000 * Math.exp((s - 40) / 7.5) * proFactor(s)
   return Math.max(500, roundMoney(base * ageFactor(age)))
+}
+
+/** Marktwert: A-Länderspiele bringen bis zu 25 %, Junioren-Länderspiele bis zu 8 % */
+export const CAP_BONUS = 0.01
+export const CAP_BONUS_MAX = 0.25
+export const YOUTH_BONUS = 0.004
+export const YOUTH_BONUS_MAX = 0.08
+
+/** Marktwertaufschlag durch Länderspiele */
+export function intlBonus(intl: Player['intl']): number {
+  if (!intl) return 0
+  return Math.min(CAP_BONUS_MAX, intl.caps * CAP_BONUS) + Math.min(YOUTH_BONUS_MAX, intl.youth * YOUTH_BONUS)
+}
+
+/** Marktwert eines Spielers samt Länderspielen */
+export function playerValue(p: Pick<Player, 'strength' | 'age' | 'potential' | 'intl'>): number {
+  const base = marketValue(p.strength, p.age, p.potential)
+  const bonus = intlBonus(p.intl)
+  return bonus > 0 ? Math.max(500, roundMoney(base * (1 + bonus))) : base
 }
 
 /** Gehalt in Euro pro Saison (bei Amateuren eher Aufwandsentschädigung). */

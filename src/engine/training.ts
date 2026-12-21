@@ -8,7 +8,7 @@ import type { Rng } from './rng'
 import { coTraining, staffLevel } from './staff'
 import { trainingStage } from './facilities'
 import { trainingWeight, traitsOf } from './traits'
-import { marketValue } from './value'
+import { playerValue } from './value'
 import { youthSquad } from './youth'
 
 /** Bis zu diesem Alter wirkt die Talentförderung */
@@ -160,7 +160,7 @@ export function applyTraining(state: GameState, rng: Rng): Player[] {
     const g = (growthChance(focus, p) * boost + groundGrowth(ground.growth, p)) * trainingWeight(traitsOf(p))
     if (g > 0 && rng.chance(g)) {
       p.strength++
-      p.marketValue = marketValue(p.strength, p.age, p.potential)
+      p.marketValue = playerValue(p)
       improved.push(p)
     }
   }

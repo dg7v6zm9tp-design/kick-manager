@@ -275,6 +275,20 @@ Transfers, Live-Ticker.
   Rotation 45 %, sonst 15 % der Spieltage ab Leihbeginn). Zur neuen Saison (vor Auf-/
   Abstieg) kehren alle zurück; die Saison der Leihe steht in den Karrieredaten beim
   ausleihenden Verein, ihre Einsätze zählen für die Entwicklung (≥ 9 = Stammspieler).
+- Nationalspieler (src/engine/nations.ts, am Spieler als player.intl): Nationalität fest
+  aus der ID (nicht gespeichert): Deutschland 82 %, Österreich 9, Schweiz 6, Luxemburg 2,
+  Liechtenstein 1. Schwellen (Stärke) A/U21/U19: GER 80/65/58 (U19 auch Potenzial 84),
+  AUT 72/58/52 (77), SUI 73/59/53 (78), LUX 55/45/40 (62), LIE 43/35/31 (50); U21 bis 21,
+  U19 bis 19 Jahre. Je Land und Auswahl die Stärksten (A/U21 23, U19 20), Junioren höchstens
+  4 (U21) bzw. 3 (U19) je Verein; nur Spieler der eigenen Liga und der eigenen U19, Verletzte
+  nicht. Länderspielpausen nach 10/24/36/76 % der Spieltage (nie zur Winterpause, eigener
+  Zufall je Pause): 2 Spiele, Einsatzchance 45 % + 6 % je Punkt über der Schwelle (max. 90 %),
+  Tore je nach Position, 2,5 % Verletzung je Einsatz (1–4 Spiele). Wer spielt: Frische
+  100 − 9 je Einsatz − 0..6, Moral +3 (Debüt +6). Profis (1.–3. Liga), die nicht reisen, sind
+  danach frisch; Verletzte aller Ligen verpassen ein Spiel weniger. Marktwert (playerValue in
+  value.ts): +1 % je A-Länderspiel (max. 25 %), +0,4 % je Junioren-Länderspiel (max. 8 %).
+  Gerade Jahre: WM (Jahr % 4 = 2) bzw. EM nach der Saison für A-Spieler aus GER/AUT/SUI
+  (3–7 Spiele), zur neuen Saison mit Frische 82.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

@@ -30,6 +30,7 @@ import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
+import { internationalBreak, isBreakRound, playTournament } from './nations'
 import { loanReminders } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
@@ -466,6 +467,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   syncOtherLeagues(state, rng)
   coachesMatchday(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
+  if (isBreakRound(state)) internationalBreak(state)
   if (league.played === wb) {
     refreshAll(state)
     if (!state.gameOver) settleMorale(state, 0.25)
@@ -515,6 +517,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   state.seasonEnded = true
   coachesSeasonEnd(state, transition, rng)
   if (!state.gameOver) loanReminders(state)
+  playTournament(state)
   const user = teamById(state, state.userTeamId)
   const target = transition.moves[user.id]
   const nextLeague = target ? leagueById(state, target) : undefined

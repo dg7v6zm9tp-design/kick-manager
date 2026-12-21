@@ -3,7 +3,7 @@
 Fußballmanager im Browser mit dem deutschen Ligensystem aller 16 Bundesländer
 (21 Landesverbände) von der untersten Kreisklasse bis zur Bundesliga: Bundesland
 und Region wählen, Verein übernehmen, Aufstellung und Taktik festlegen, am
-Transfermarkt handeln, Talente für Spielpraxis verleihen und Spieler (auch mit Kaufoption) ausleihen, eigene Formationen auf dem Feld zusammenschieben und speichern,
+Transfermarkt handeln, Talente für Spielpraxis verleihen und Spieler (auch mit Kaufoption) ausleihen, Nationalspieler zu Länderspielpausen, WM und EM abstellen, eigene Formationen auf dem Feld zusammenschieben und speichern,
 Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
 den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
 Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
@@ -69,7 +69,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote und Trainerruf,
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
-  Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte,
+  Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
   Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen und Umschichtung des Gehaltsbudgets,
   Saisonwechsel, Speicherformat

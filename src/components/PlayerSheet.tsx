@@ -19,6 +19,7 @@ import { PlayerTrends } from './TrendChart'
 import { ComparePicker, CompareView } from './PlayerCompare'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
+import { IntlLine, IntlTag } from './IntlBits'
 
 /** Detailansicht eines Spielers; actions erscheinen unten */
 type Mode = { kind: 'detail' } | { kind: 'pick' } | { kind: 'compare'; otherId: string }
@@ -79,6 +80,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   {r}
                 </span>
               ))}
+              <IntlTag game={game} player={p} />
               {favorite && (
                 <span className="inline-flex items-center gap-1 rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">
                   <HeartIcon className="size-3" /> Publikumsliebling
@@ -131,6 +133,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                   : `noch ${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`}
           </Item>
         </dl>
+        <IntlLine game={game} player={p} />
         <TraitList player={p} />
         {p.teamId === game.userTeamId && !youth && !game.gameOver && <MoraleBox game={game} player={p} />}
         <div className="grid grid-cols-6 gap-1 rounded-2xl bg-panel2 p-3 text-center text-sm">

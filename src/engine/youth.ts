@@ -16,7 +16,7 @@ import { createRng, type Rng } from './rng'
 import { MAX_SQUAD, nextShirt, type TransferResult } from './transfers'
 import { levelMean, regionById } from './world'
 import { verbandById } from '../data/verbaende'
-import { roundMoney, salaryFor, marketValue } from './value'
+import { playerValue, roundMoney, salaryFor } from './value'
 
 export const YOUTH_LEAGUE_ID = 'jugend'
 export const YOUTH_LEAGUE_SIZE = 10
@@ -93,7 +93,7 @@ export function createYouthPlayer(rng: Rng, ids: IdSource, teamId: string, level
   p.age = age
   const talent = rng.chance(0.04 + scout * 0.02) ? rng.int(8, 15) : 0
   p.potential = clamp(p.strength + rng.int(6, 18) + (19 - age) * 2 + scout * 2 + talent, p.strength, 96)
-  p.marketValue = marketValue(p.strength, p.age, p.potential)
+  p.marketValue = playerValue(p)
   p.salary = 0
   p.contractYears = 3
   // Hochgezogene Talente sind besonders motiviert

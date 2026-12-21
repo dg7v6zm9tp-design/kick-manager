@@ -74,6 +74,24 @@ export interface Player {
   dev?: DevPoint[]
   /** ausgeliehen bis zum Saisonende (teamId = ausleihender Verein) */
   loan?: Loan
+  /** Länderspiele (fehlt = nie nominiert) */
+  intl?: IntlRecord
+}
+
+export type IntlLevel = 'A' | 'U21' | 'U19'
+
+export interface IntlRecord {
+  /** A-Länderspiele und Tore dabei */
+  caps: number
+  goals: number
+  /** Junioren-Länderspiele (U21, U19) */
+  youth: number
+  /** Nominierungen für die A-Nationalmannschaft */
+  calls?: number
+  /** letzte Nominierung */
+  last?: { season: number; level: IntlLevel }
+  /** Saison, nach der er bei WM oder EM war */
+  tournament?: number
 }
 
 /** Leihgeschäft bis zum Saisonende */
