@@ -48,7 +48,7 @@ function mood(state: GameState, p: Player): number {
  */
 export function askingPrice(state: GameState, p: Player): number | null {
   if (p.teamId === null) return 0
-  if (p.teamId === state.userTeamId) return null
+  if (p.teamId === state.userTeamId || p.loan) return null
   // Jugendspieler sind nicht zu haben
   if (state.teams.find((t) => t.id === p.teamId)?.youthOf) return null
   if (squadOf(state, p.teamId).length <= MIN_SQUAD) return null
@@ -72,6 +72,7 @@ export function newSalary(p: Player): number {
 export function buyBlocker(state: GameState, p: Player, cost: number): string | null {
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (p.teamId === state.userTeamId) return 'Der Spieler gehört bereits zu deinem Kader.'
+  if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
@@ -275,7 +276,7 @@ export function generateIncomingOffers(state: GameState, count?: number, externa
   if (!transferWindow(state).open) return []
   const rng = external ?? createRng(state.rngState)
   const n = count ?? rng.weighted([0, 1, 2, 3], (k) => [1, 3, 3, 1][k])
-  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0)
+  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0 && !p.loan)
   const created: IncomingOffer[] = []
   for (let i = 0; i < n && squad.length > 0; i++) {
     const rumored = (id: string) => state.rumors?.some((r) => r.status === 'offen' && r.playerId === id && r.fromId === state.userTeamId)
@@ -310,6 +311,7 @@ export function requestOffer(prev: GameState, playerId: string): TransferResult 
   const p = state.players[playerId]
   if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
   if (!p || p.teamId !== state.userTeamId) return { state: prev, outcome: 'fehler', message: 'Nur eigene Spieler können angeboten werden.' }
+  if (p.loan) return { state: prev, outcome: 'fehler', message: 'Leihspieler gehören ihrem Stammverein.' }
   if (state.offers.some((o) => o.playerId === playerId && o.status === 'offen'))
     return { state: prev, outcome: 'fehler', message: 'Für diesen Spieler liegt schon ein Angebot vor.' }
   const rng = createRng(state.rngState)
@@ -406,6 +408,7 @@ export function contractTalk(state: Pick<GameState, 'contractTalks'>, playerId: 
 
 export function extensionBlocker(state: GameState, p: Player, years: number, salary?: number): string | null {
   if (p.teamId !== state.userTeamId) return 'Nur eigene Spieler können verlängert werden.'
+  if (p.loan) return 'Leihspieler: Der Vertrag läuft bei seinem Stammverein.'
   if (p.contractYears >= 2) return 'Der Vertrag läuft noch lange genug.'
   if (!extensionYears(p).includes(years)) return 'Der Spieler möchte seine Karriere bald beenden.'
   if (p.wantsOut) return `${playerName(p)} will den Verein verlassen und verlängert nicht.`

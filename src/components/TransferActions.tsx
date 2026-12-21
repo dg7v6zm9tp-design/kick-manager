@@ -14,6 +14,8 @@ import {
   transferWindow,
 } from '../engine/transfers'
 import { FAVORITE_SALE, fanFavorite } from '../engine/fans'
+import { lendBlocker, lendTargets, loanInBlocker, loanInTerms, optionBlocker } from '../engine/loans'
+import { leagueById, teamById } from '../engine/query'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
@@ -58,7 +60,15 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
     )
   }
 
-  if (asking === null) return <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">Der Verein gibt den Spieler derzeit nicht ab.</p>
+  if (player.loan) return <LoanNote game={game} player={player} />
+  if (asking === null) {
+    return (
+      <div className="grid gap-2">
+        <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">Der Verein gibt den Spieler derzeit nicht ab.</p>
+        <LoanInActions game={game} player={player} onResult={setFb} />
+      </div>
+    )
+  }
   const blocker = buyBlocker(game, player, amount)
   const broken = talksBroken(game, player.id)
   return (
@@ -99,6 +109,149 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
         </Button>
       )}
       <Feedback fb={fb} />
+      <LoanInActions game={game} player={player} onResult={setFb} />
+    </div>
+  )
+}
+
+/** Hinweis bei Spielern, die gerade verliehen sind */
+function LoanNote({ game, player }: { game: GameState; player: Player }) {
+  const loan = player.loan
+  if (!loan) return null
+  const owner = game.teams.find((t) => t.id === loan.fromId)
+  const borrower = player.teamId ? game.teams.find((t) => t.id === player.teamId) : undefined
+  return (
+    <p className="rounded-2xl bg-panel2 p-3 text-sm">
+      Leihspieler: gehört <b>{owner?.name ?? 'einem anderen Verein'}</b>
+      {borrower && (
+        <>
+          , spielt bis Saisonende bei <b>{borrower.name}</b>
+        </>
+      )}
+      .
+    </p>
+  )
+}
+
+/** Ausleihen bis zum Saisonende, wahlweise mit Kaufoption */
+function LoanInActions({ game, player, onResult }: { game: GameState; player: Player; onResult: (fb: TransferFeedback) => void }) {
+  const loanIn = useGame((s) => s.loanIn)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const run = (withOption: boolean) => {
+    const r = loanIn(player.id, withOption)
+    if (r.outcome === 'angenommen') onResult(r)
+    else setFb(r)
+  }
+  if (!player.teamId || player.teamId === game.userTeamId || player.loan) return null
+  const terms = loanInTerms(game, player)
+  const blocker = loanInBlocker(game, player)
+  const blockerOption = loanInBlocker(game, player, true)
+  const window = transferWindow(game)
+  return (
+    <div className="grid gap-2 border-t border-line pt-2">
+      <div className="text-sm">
+        <b>Leihe bis Saisonende</b> · Leihgebühr <b>{formatMoney(terms.fee)}</b> · du zahlst sein Gehalt ({formatMoney(player.salary)}/Saison).
+      </div>
+      <div className="text-xs text-mut">
+        Mit Kaufoption: Leihgebühr {formatMoney(terms.feeWithOption)}, danach fest verpflichten für {formatMoney(terms.option)}.
+      </div>
+      {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="ghost" className="border border-line" disabled={!!blocker} onClick={() => run(false)}>
+          Ausleihen
+        </Button>
+        <Button variant="ghost" className="border border-line" disabled={!!blockerOption} onClick={() => run(true)}>
+          Mit Kaufoption
+        </Button>
+      </div>
+      <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Ausgeliehener Spieler im eigenen Kader: Kaufoption ziehen */
+function LoanedInActions({ game, player }: { game: GameState; player: Player }) {
+  const exercise = useGame((s) => s.exerciseOption)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const loan = player.loan
+  if (!loan) return <Feedback fb={fb} />
+  const owner = game.teams.find((t) => t.id === loan.fromId)
+  const blocker = optionBlocker(game, player)
+  return (
+    <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
+      <p className="text-sm">
+        Ausgeliehen von <b>{owner?.name ?? 'einem anderen Verein'}</b> bis zum Saisonende · Leihgebühr {formatMoney(loan.fee)}. Danach kehrt er zurück.
+      </p>
+      {loan.option !== undefined ? (
+        <>
+          <Button disabled={!!blocker} onClick={() => setFb(exercise(player.id))}>
+            Kaufoption ziehen: {formatMoney(loan.option)}
+          </Button>
+          {blocker && <p className="text-xs text-loss">{blocker}</p>}
+        </>
+      ) : (
+        <p className="text-xs text-mut">Ohne Kaufoption – Verlängern und Verkaufen geht nur beim Stammverein.</p>
+      )}
+      <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Eigenen Spieler bis zum Saisonende verleihen */
+function LendActions({ game, player, onResult }: { game: GameState; player: Player; onResult: (fb: TransferFeedback) => void }) {
+  const lend = useGame((s) => s.lend)
+  const [open, setOpen] = useState(false)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const blocker = lendBlocker(game, player)
+  const window = transferWindow(game)
+  if (!open) {
+    return (
+      <div className="grid gap-1">
+        <Button variant="ghost" className="border border-line" disabled={!!blocker} onClick={() => setOpen(true)}>
+          Verleihen …
+        </Button>
+        {blocker && window.open && <p className="text-xs text-loss">{blocker}</p>}
+        <Feedback fb={fb} />
+      </div>
+    )
+  }
+  const targets = lendTargets(game, player)
+  return (
+    <div className="grid gap-2 rounded-xl border border-line p-3">
+      <div className="text-sm">
+        <b>Leihe bis Saisonende.</b> Der Verein zahlt Gehalt und Leihgebühr. Wer spielt, entwickelt sich besser.
+      </div>
+      {targets.length === 0 && <p className="text-sm text-mut">Kein Verein möchte ihn derzeit ausleihen.</p>}
+      <ul className="grid gap-2">
+        {targets.map((t) => {
+          const team = teamById(game, t.teamId)
+          const league = leagueById(game, team.leagueId)
+          return (
+            <li key={t.teamId} className="flex items-center justify-between gap-2 rounded-xl bg-panel p-2">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold">{team.name}</div>
+                <div className="text-xs text-mut">
+                  {league?.short ?? league?.name} · {t.role} · {t.fee > 0 ? `${formatMoney(t.fee)} Gebühr` : 'ohne Gebühr'}
+                </div>
+              </div>
+              <Button
+                className="shrink-0"
+                onClick={() => {
+                  const r = lend(player.id, t.teamId)
+                  if (r.outcome === 'angenommen') onResult(r)
+                  else setFb(r)
+                }}
+              >
+                Verleihen
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+      <Button variant="ghost" className="border border-line" onClick={() => setOpen(false)}>
+        Abbrechen
+      </Button>
+      <Feedback fb={fb} />
     </div>
   )
 }
@@ -109,7 +262,16 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   const window = transferWindow(game)
   const offer = game.offers.find((o) => o.playerId === player.id && o.status === 'offen')
+  if (player.loan?.fromId === game.userTeamId && player.teamId !== game.userTeamId) {
+    return (
+      <div className="grid gap-2">
+        <Feedback fb={fb} />
+        <LoanNote game={game} player={player} />
+      </div>
+    )
+  }
   if (player.teamId !== game.userTeamId) return <Feedback fb={fb} />
+  if (player.loan) return <LoanedInActions game={game} player={player} />
   const favorite = fanFavorite(game)?.id === player.id
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
@@ -147,6 +309,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
         </Button>
       )}
       <Feedback fb={fb} />
+      {!offer && <LendActions game={game} player={player} onResult={setFb} />}
     </div>
   )
 }

@@ -12,6 +12,7 @@ import { acceptJob } from '../engine/jobs'
 import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '../engine/lineup'
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
 import { startNewSeason } from '../engine/newseason'
+import { exerciseOption, lendPlayer, loanIn } from '../engine/loans'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
 import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, upgradeAcademy } from '../engine/youth'
@@ -153,6 +154,9 @@ export interface GameStore {
   bid: (playerId: string, amount: number) => TransferFeedback
   takeCounter: (playerId: string) => TransferFeedback
   signFree: (playerId: string) => TransferFeedback
+  loanIn: (playerId: string, withOption: boolean) => TransferFeedback
+  exerciseOption: (playerId: string) => TransferFeedback
+  lend: (playerId: string, teamId: string) => TransferFeedback
   answerOffer: (offerId: string, accept: boolean) => TransferFeedback
   offerPlayer: (playerId: string) => TransferFeedback
   extend: (playerId: string, years: number) => TransferFeedback
@@ -412,6 +416,9 @@ export const useGame = create<GameStore>((set, get) => ({
   bid: (playerId, amount) => applyTransfer(set, get, (g) => makeBid(g, playerId, amount)),
   takeCounter: (playerId) => applyTransfer(set, get, (g) => acceptCounter(g, playerId)),
   signFree: (playerId) => applyTransfer(set, get, (g) => signFreeAgent(g, playerId)),
+  loanIn: (playerId, withOption) => applyTransfer(set, get, (g) => loanIn(g, playerId, withOption)),
+  exerciseOption: (playerId) => applyTransfer(set, get, (g) => exerciseOption(g, playerId)),
+  lend: (playerId, teamId) => applyTransfer(set, get, (g) => lendPlayer(g, playerId, teamId)),
   answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),

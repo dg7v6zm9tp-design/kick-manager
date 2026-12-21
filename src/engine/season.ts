@@ -30,6 +30,7 @@ import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, youthIdOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
+import { loanReminders } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
@@ -513,6 +514,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   state.history.push(summary)
   state.seasonEnded = true
   coachesSeasonEnd(state, transition, rng)
+  if (!state.gameOver) loanReminders(state)
   const user = teamById(state, state.userTeamId)
   const target = transition.moves[user.id]
   const nextLeague = target ? leagueById(state, target) : undefined

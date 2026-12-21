@@ -40,7 +40,7 @@ export function Market() {
 
   const rows = useMemo(() => {
     return Object.values(game.players)
-      .filter((p) => p.teamId !== game.userTeamId && !isYouthPlayer(game, p))
+      .filter((p) => p.teamId !== game.userTeamId && p.loan?.fromId !== game.userTeamId && !isYouthPlayer(game, p))
       .filter((p) => !freeOnly || p.teamId === null)
       .filter((p) => pos === 'Alle' || p.position === pos)
       .filter((p) => p.strength >= minStrength)

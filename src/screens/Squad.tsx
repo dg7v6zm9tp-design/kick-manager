@@ -7,6 +7,8 @@ import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
 import { fanFavorite } from '../engine/fans'
+import { loanedOut } from '../engine/loans'
+import { isDetailed } from '../engine/transfers'
 import { averageGrade } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { moraleOf, teamMorale } from '../engine/morale'
@@ -70,6 +72,7 @@ export function Squad() {
   const totalValue = squad.reduce((s, p) => s + p.marketValue, 0)
   const avgAge = squad.reduce((s, p) => s + p.age, 0) / Math.max(1, squad.length)
   const mood = teamMorale(game, team.id)
+  const lent = useMemo(() => sortPlayers(loanedOut(game), 'position'), [game])
   const open = openId ? game.players[openId] : null
 
   return (
@@ -186,6 +189,34 @@ export function Squad() {
           })}
         </ul>
       </Card>
+
+      {lent.length > 0 && (
+        <Card className="p-2">
+          <h2 className="px-2 pt-1 font-display text-lg font-bold">Verliehen ({lent.length})</h2>
+          <p className="px-2 pb-2 text-xs text-mut">Bis zum Saisonende – danach kehren sie zurück.</p>
+          <ul className="grid gap-1">
+            {lent.map((p) => {
+              const club = p.teamId ? teamById(game, p.teamId) : undefined
+              const detailed = !!p.teamId && isDetailed(game, p.teamId)
+              return (
+                <li key={p.id}>
+                  <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
+                    <PlayerAvatar player={p} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{playerName(p)}</span>
+                      <span className="block truncate text-xs text-mut">
+                        {club?.name ?? 'vereinslos'}
+                        {detailed ? ` · ${p.stats.apps} Einsätze` : ''}
+                      </span>
+                    </span>
+                    <span className="text-center font-display text-2xl font-bold leading-none num">{p.strength}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
       {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={<SellActions game={game} player={open} />} />}
     </div>

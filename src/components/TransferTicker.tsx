@@ -100,7 +100,7 @@ export function TransferTicker({ game }: { game: GameState }) {
                     <span className="grid min-w-0 gap-0.5">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-semibold">{t.player}</span>
-                        <span className="shrink-0 text-sm font-semibold num">{t.fee > 0 ? formatMoney(t.fee) : 'ablösefrei'}</span>
+                        <span className="shrink-0 text-sm font-semibold num">{t.loan ? `Leihe${t.fee > 0 ? ` · ${formatMoney(t.fee)}` : ''}` : t.fee > 0 ? formatMoney(t.fee) : 'ablösefrei'}</span>
                       </span>
                       <span className="flex items-center justify-between gap-2 text-xs text-mut">
                         <span className="flex min-w-0 items-center gap-1">

@@ -19,6 +19,7 @@ import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } fr
 import { makePreview, previewNews } from './preview'
 import { resetDevelopment } from './development'
 import { coachesNewSeason } from './coaches'
+import { endLoans } from './loans'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
@@ -131,6 +132,9 @@ export function startNewSeason(prev: GameState): GameState {
   const lastSummary = state.history[state.history.length - 1]
   const sameClub = lastSummary?.teamId === userId
   const userMove = sameClub ? (state.transition?.userMove ?? null) : null
+  // 0. Leihspieler kehren zu ihren Stammvereinen zurück (vor Entwicklung und Verträgen)
+  const loans = endLoans(state)
+  for (const text of loans.news) userNews.push({ text, kind: 'transfer' })
 
   // Europapokal-Starter aus der Abschlusstabelle der Bundesliga und dem DFB-Pokal
   const euroEntrants = germanEntrants(state)
@@ -194,6 +198,9 @@ export function startNewSeason(prev: GameState): GameState {
   const ownYouth = youthIdOf(userId)
   const academy = academyLevel(state)
   for (const p of Object.values(state.players)) {
+    // Einsätze während einer Leihe zählen für die Entwicklung
+    const loanApps = loans.practice.get(p.id)
+    if (loanApps !== undefined) p.stats.apps = Math.max(p.stats.apps, loanApps)
     developPlayer(p, rng)
     if (p.teamId === ownYouth && academy > 0) {
       // Talente der Jugendakademie entwickeln sich schneller

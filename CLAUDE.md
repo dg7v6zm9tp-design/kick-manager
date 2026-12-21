@@ -260,6 +260,21 @@ Transfers, Live-Ticker.
   (erfundene Spieler, keine Buchungen). Zwei Spieltage vor den Fenstern entstehen
   Gerüchte, 60 % davon werden wahr; Gerüchte über eigene Spieler führen eher zu
   Angeboten des genannten Vereins. Gespeichert werden laufende und letzte Saison.
+- Leihgeschäfte (src/engine/loans.ts, am Spieler als player.loan): nur im offenen
+  Transferfenster und immer bis Saisonende. Ausleihen: Ersatzspieler (nicht in der
+  besten Elf) anderer Vereine der eigenen Liga; Leihgebühr 8 % des Marktwerts × Rest der
+  Saison (mind. 500 €), Gehalt zahlt der eigene Verein; mit Kaufoption kostet die Leihe
+  das 1,5-Fache, die Option liegt bei 115 % des Marktwerts (mind. Forderung) und gilt bis
+  zum Start der neuen Saison (Erinnerung zum Saisonende), dann 3-Jahres-Vertrag. Höchstens
+  3 Leihspieler. Leihspieler sind nicht zu kaufen, zu verkaufen oder zu verlängern und
+  bleiben beim KI-Markt außen vor. Verleihen: 3 Interessenten aus der eigenen oder bis zu
+  zwei Klassen tieferen Liga, in denen der Spieler Stamm (Stärke ≥ Teamstärke + 1) oder
+  Rotation (−3 bis 0) wäre; Gebühr 4 % (tiefere Klasse die Hälfte), der andere Verein
+  zahlt Gehalt. Höchstens 5 verliehen, Kader bleibt ≥ 18, zwei Torhüter. Bei Vereinen
+  ohne Spielerdaten bekommt er beim Saisonwechsel Einsätze gutgeschrieben (Stamm 80 %,
+  Rotation 45 %, sonst 15 % der Spieltage ab Leihbeginn). Zur neuen Saison (vor Auf-/
+  Abstieg) kehren alle zurück; die Saison der Leihe steht in den Karrieredaten beim
+  ausleihenden Verein, ihre Einsätze zählen für die Entwicklung (≥ 9 = Stammspieler).
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

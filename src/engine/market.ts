@@ -56,7 +56,7 @@ function topTeams(state: GameState): string[] {
 /** Herausragende Spieler eines Vereins (stärker als der Schnitt der Mannschaft) */
 function standouts(state: GameState, teamId: string): Player[] {
   const rating = teamRating(state, teamId)
-  return squadOf(state, teamId).filter((p) => p.strength >= rating + 2 && p.injuredMatches === 0)
+  return squadOf(state, teamId).filter((p) => p.strength >= rating + 2 && p.injuredMatches === 0 && !p.loan)
 }
 
 function inventedPlayer(rng: Rng, strength: number): Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength' | 'potential'> {
@@ -135,7 +135,7 @@ function fee(p: Pick<Player, 'marketValue'>, rng: Rng): number {
 /** Versucht einen Wechsel zwischen KI-Vereinen bzw. in eine höhere Klasse */
 function tryDeal(state: GameState, p: Player, buyerId: string, rng: Rng): boolean {
   const sellerId = p.teamId
-  if (!sellerId || sellerId === state.userTeamId || buyerId === state.userTeamId || buyerId === sellerId) return false
+  if (!sellerId || sellerId === state.userTeamId || buyerId === state.userTeamId || buyerId === sellerId || p.loan) return false
   const seller = squadOf(state, sellerId)
   if (seller.length <= MIN_SQUAD + 1) return false
   if (p.position === 'TW' && seller.filter((x) => x.position === 'TW').length <= 2) return false

@@ -72,6 +72,21 @@ export interface Player {
   growth?: GrowthPoint[]
   /** Werte nach jedem Ligaspieltag der laufenden Saison (nur eigener Kader und U19) */
   dev?: DevPoint[]
+  /** ausgeliehen bis zum Saisonende (teamId = ausleihender Verein) */
+  loan?: Loan
+}
+
+/** Leihgeschäft bis zum Saisonende */
+export interface Loan {
+  /** Stammverein, zu dem der Spieler zurückkehrt */
+  fromId: string
+  /** bezahlte Leihgebühr */
+  fee: number
+  /** Kaufoption in Euro (fehlt = ohne) */
+  option?: number
+  /** Beginn: Saison und Spieltag der eigenen Liga */
+  season: number
+  matchday: number
 }
 
 /**
@@ -675,6 +690,8 @@ export interface TransferRecord {
   fee: number
   /** Topwechsel aus anderen Ligen (Spieler ohne Datensatz) */
   flavor?: boolean
+  /** Leihgeschäft (fee = Leihgebühr) */
+  loan?: boolean
 }
 
 /** Gerücht vor einem Transferfenster */
