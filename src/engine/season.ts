@@ -22,7 +22,7 @@ import { recordDevelopment } from './development'
 import { applyMatchMorale, settleMorale, type MoraleMatch } from './morale'
 import { resolvePromises, schedulePress, type PromiseMatch } from './press'
 import { aiMarket, closeRumors, rumorsDue, spreadRumors } from './market'
-import { settleBudgetShift } from './budget'
+import { boardEtatCheck } from './etat'
 import { coCohesion, keeperBoost, keeperNews, keeperTraining, payStaff, physioDuration, physioInjury, staffLevel } from './staff'
 import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
@@ -382,8 +382,10 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
     if (keepers) state.news.push(newsItem(state, keepers, 'info'))
     payStaff(state)
     recordDevelopment(state, league.played + 1, userGame?.grades)
+    // Der Vorstand prüft Gehalts- und Transferrahmen des Kaderetats
+    const etat = boardEtatCheck(state)
+    if (etat) state.news.push(newsItem(state, etat, 'vorstand'))
   }
-  settleBudgetShift(state)
   recoverLeague(state, WEEK_RECOVERY)
 
   // Aufstellung des eigenen Vereins reparieren (Verletzte/Gesperrte raus)

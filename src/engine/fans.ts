@@ -216,9 +216,9 @@ export function fanDayKey(state: GameState): string {
   return `${state.season.number}-${state.season.played < rounds / 2 ? 1 : 2}`
 }
 
-/** Kosten eines Fantags: 1,5 % des Gehaltsbudgets, mindestens 1.000 € */
+/** Kosten eines Fantags: 1,5 % der Wirtschaftskraft, mindestens 1.000 € */
 export function fanDayCost(state: GameState): number {
-  return Math.max(1000, roundMoney(teamById(state, state.userTeamId).salaryBudget * 0.015))
+  return Math.max(1000, roundMoney(teamById(state, state.userTeamId).economy * 0.015))
 }
 
 export function fanDayBlocker(state: GameState): string | null {

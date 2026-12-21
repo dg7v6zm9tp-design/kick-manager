@@ -1,6 +1,6 @@
 // Trainerstab: Co-Trainer, Torwarttrainer, Physiotherapeut und Chefscout in
 // drei Stufen. Ohne Mitarbeiter gilt der Grundwert; jede Stufe kostet Gehalt
-// (Anteil am Gehaltsbudget, je Ligaspieltag abgebucht) und bringt Vorteile.
+// (Anteil an der Wirtschaftskraft, je Ligaspieltag abgebucht) und bringt Vorteile.
 import type { GameState, Player, StaffRole } from '../types'
 import { book } from './finance'
 import { coachIdentity, fullName } from './origin'
@@ -9,7 +9,7 @@ import { createRng, type Rng } from './rng'
 import type { TransferResult } from './transfers'
 import { playerValue, roundMoney } from './value'
 
-/** Jahresgehalt je Stufe als Anteil am Gehaltsbudget */
+/** Jahresgehalt je Stufe als Anteil an der Wirtschaftskraft */
 export const STAFF_RATES = [0, 0.012, 0.028, 0.05]
 export const STAFF_LEVELS = ['Keiner', 'Solide', 'Erfahren', 'Spitzenkraft']
 /** Mindestens dieser Anteil des Jahresgehalts muss beim Einstellen auf dem Konto sein */
@@ -73,7 +73,7 @@ export function staffLevel(state: Pick<GameState, 'staff' | 'gameOver'>, role: S
 /** Jahresgehalt eines Mitarbeiters dieser Stufe */
 export function staffSalary(state: Pick<GameState, 'teams' | 'userTeamId'>, level: number): number {
   if (level <= 0) return 0
-  return roundMoney(teamById(state, state.userTeamId).salaryBudget * STAFF_RATES[level])
+  return roundMoney(teamById(state, state.userTeamId).economy * STAFF_RATES[level])
 }
 
 /** Jahresgehalt des ganzen Trainerstabs */

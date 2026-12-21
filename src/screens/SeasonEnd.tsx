@@ -122,7 +122,7 @@ export function SeasonEnd() {
           ) : (
             <>
               <p className="text-sm text-mut">Diese Spieler verlassen den Verein, wenn du nicht verlängerst. Spieler ab 34 können ihre Karriere beenden.</p>
-              {next && <NextSeasonBox next={next} />}
+              {next && <NextSeasonBox game={game} />}
               <ul className="grid gap-2">
                 {expiring.map((p) => (
                   <li key={p.id} className="grid gap-2 rounded-xl bg-panel2 p-3">

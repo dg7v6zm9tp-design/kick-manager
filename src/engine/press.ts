@@ -157,7 +157,7 @@ export function pressView(state: Pick<GameState, 'teams' | 'players'>, q: PressQ
 
 /** Geldstrafe für Schiedsrichterkritik */
 export function refereeFine(state: Pick<GameState, 'teams' | 'userTeamId'>): number {
-  return Math.max(500, roundMoney(teamById(state, state.userTeamId).salaryBudget * 0.002))
+  return Math.max(500, roundMoney(teamById(state, state.userTeamId).economy * 0.002))
 }
 
 /** Eigene Ligaergebnisse der Saison (S/U/N), ältestes zuerst */

@@ -17,7 +17,7 @@ import { payClause } from '../engine/clauses'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
 import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, upgradeAcademy } from '../engine/youth'
-import { shiftBudget } from '../engine/budget'
+import { setWageShare } from '../engine/etat'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
 import { setStaff } from '../engine/staff'
@@ -174,8 +174,8 @@ export interface GameStore {
   changeAcademy: (dir: 1 | -1) => TransferFeedback
   /** Trainingsgelände oder Fanshop aus- (1) oder zurückbauen (-1) */
   changeFacility: (kind: FacilityKind, dir: 1 | -1) => TransferFeedback
-  /** Gehaltsbudget umschichten (Jahresbetrag; + = vom Konto ins Budget) */
-  shiftSalaryBudget: (amount: number) => TransferFeedback
+  /** Regler des Kaderetats: Anteil für Gehälter */
+  setWageShare: (share: number) => TransferFeedback
   scout: (playerId: string) => TransferFeedback
 }
 
@@ -440,7 +440,7 @@ export const useGame = create<GameStore>((set, get) => ({
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
   changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),
-  shiftSalaryBudget: (amount) => applyTransfer(set, get, (g) => shiftBudget(g, amount)),
+  setWageShare: (share) => applyTransfer(set, get, (g) => setWageShare(g, share)),
   scout: (playerId) => applyTransfer(set, get, (g) => startScouting(g, playerId)),
 }))
 

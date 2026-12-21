@@ -163,7 +163,7 @@ export function budgetFor(rating: number): number {
 
 export function teamFromSeed(seed: ClubSeed, level: number, leagueId: string, rng: Rng, ids: IdSource): Team {
   const def = levelDef(level)
-  const salaryBudget = budgetFor(seed.rating)
+  const economy = budgetFor(seed.rating)
   return {
     id: ids.next('t'),
     name: seed.name,
@@ -174,8 +174,8 @@ export function teamFromSeed(seed: ClubSeed, level: number, leagueId: string, rn
     reputation: seed.rating,
     tactics: { formation: '4-4-2', style: 'ausgewogen', pressing: 'mittel' },
     lineup: [],
-    balance: roundMoney(salaryBudget * (0.35 + rng.random() * 0.4)),
-    salaryBudget,
+    balance: roundMoney(economy * (0.35 + rng.random() * 0.4)),
+    economy,
     stadium: {
       name: seed.stadium ?? `Sportpark ${seed.short}`,
       capacity: seed.capacity ?? Math.round((def.capacity * (0.8 + rng.random() * 0.8)) / 50) * 50,
@@ -359,7 +359,7 @@ export function syncDetail(state: GameState, rng: Rng, ids: IdSource): void {
       const { tactics, lineup } = setupTeam(players)
       team.tactics = team.id === state.userTeamId ? { ...team.tactics, formation: tactics.formation } : tactics
       team.lineup = lineup
-      team.salaryBudget = roundMoney(players.reduce((s, p) => s + p.salary, 0) * 1.12)
+      team.economy = roundMoney(players.reduce((s, p) => s + p.salary, 0) * 1.12)
     } else if (detailed.has(team.id)) {
       team.lineup = repairLineup(team.lineup.length === 11 ? team.lineup : [], team.tactics.formation, squad)
     }

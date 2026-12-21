@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState, Transition } from '../types'
+import { etatOf } from './etat'
 import { book, payroll } from './finance'
 import {
   checkLicense,
@@ -132,10 +133,14 @@ describe('Lizenzprüfung', () => {
     expect(userLeague(met).deductions).toBeUndefined()
   })
 
-  it('Gehälter weit über dem Budget führen zu Auflagen', () => {
+  it('Gehälter weit über dem Gehaltsrahmen führen zu Auflagen', () => {
     const g = thirdLeague()
+    // Gehälter so weit anheben, dass sie den Rahmen des Kaderetats um mehr als die Toleranz sprengen
+    const frame = etatOf(g).wageFrame
+    const factor = (frame * 1.3) / payroll(g, g.userTeamId)
+    for (const p of squadOf(g, g.userTeamId)) g.players[p.id].salary = Math.round(p.salary * factor)
     setMoney(g, licenseReserve(g) * 5)
-    teamById(g, g.userTeamId).salaryBudget = Math.round(payroll(g, g.userTeamId) * 0.5)
+    expect(payroll(g, g.userTeamId)).toBeGreaterThan(etatOf(g).wageFrame * 1.1)
     expect(licenseVerdict(g)).toMatchObject({ status: 'auflagen', overPayroll: true })
   })
 

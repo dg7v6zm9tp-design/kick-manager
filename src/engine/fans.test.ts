@@ -315,9 +315,9 @@ describe('Fantag', () => {
   it('kostet 1,5 % des Gehaltsbudgets, mindestens 1.000 €', () => {
     const g = fresh()
     const team = teamById(g, g.userTeamId)
-    team.salaryBudget = 10_000
+    team.economy = 10_000
     expect(fanDayCost(g)).toBe(1000)
-    team.salaryBudget = 2_000_000
+    team.economy = 2_000_000
     expect(fanDayCost(g)).toBe(30_000)
   })
 

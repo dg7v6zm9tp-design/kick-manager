@@ -225,7 +225,7 @@ export function FacilityCard({ game, kind }: { game: GameState; kind: FacilityKi
           >
             <span className="block font-semibold">{s.name}</span>
             <span className="block text-xs num opacity-80">
-              {stageEffect(kind, i, team.salaryBudget)} · {s.upkeep > 0 ? `Unterhalt ${formatMoney(facilityUpkeep(team, kind, i))}/Saison` : 'kein Unterhalt'}
+              {stageEffect(kind, i, team.economy)} · {s.upkeep > 0 ? `Unterhalt ${formatMoney(facilityUpkeep(team, kind, i))}/Saison` : 'kein Unterhalt'}
             </span>
           </li>
         ))}

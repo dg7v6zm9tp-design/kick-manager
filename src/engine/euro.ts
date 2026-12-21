@@ -103,7 +103,7 @@ function seedOf(team: Team): EuroClubSeed | undefined {
 }
 
 function euroTeam(seed: EuroClubSeed, id: string, rng: Rng): Team {
-  const salaryBudget = budgetFor(seed.rating)
+  const economy = budgetFor(seed.rating)
   return {
     id,
     name: seed.name,
@@ -114,8 +114,8 @@ function euroTeam(seed: EuroClubSeed, id: string, rng: Rng): Team {
     reputation: clamp(seed.rating + 5, 1, 99),
     tactics: { formation: '4-3-3', style: 'ausgewogen', pressing: 'mittel' },
     lineup: [],
-    balance: salaryBudget,
-    salaryBudget,
+    balance: economy,
+    economy,
     stadium: { name: seed.stadium, capacity: seed.capacity },
     leagueId: POOL_EUROPA,
     rating: seed.rating,
@@ -136,8 +136,8 @@ export function driftEuroRatings(state: GameState, rng: Rng): void {
   for (const team of euroPool(state)) {
     const base = seedOf(team)?.rating ?? team.rating
     team.rating = clamp(Math.round(base + (team.rating - base) * 0.5 + rng.normal(0, 2)), 40, 92)
-    team.salaryBudget = budgetFor(team.rating)
-    team.balance = team.salaryBudget
+    team.economy = budgetFor(team.rating)
+    team.balance = team.economy
   }
 }
 

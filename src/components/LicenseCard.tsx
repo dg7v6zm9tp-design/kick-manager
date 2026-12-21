@@ -68,7 +68,7 @@ export function LicenseCard({ game }: { game: GameState }) {
           </dl>
           <p className="text-xs text-mut">
             Ab der 3. Liga prüft der Verband die Liquidität (Kontostand minus Verbindlichkeiten): mindestens 15 % der Gehälter als
-            Reserve, keine Schulden, Gehälter im Rahmen des Budgets. Sonst gibt es Auflagen; bei hohen Schulden wird die Lizenz
+            Reserve, keine Schulden, Gehälter im Gehaltsrahmen des Kaderetats. Sonst gibt es Auflagen; bei hohen Schulden wird die Lizenz
             verweigert und der Verein muss eine Klasse tiefer antreten.
           </p>
         </div>

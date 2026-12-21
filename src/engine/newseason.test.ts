@@ -98,7 +98,7 @@ describe('Vertragsverlängerung', () => {
     const g = newGame()
     const p = squadOf(g, g.userTeamId).find((x) => x.age < 30)!
     g.players[p.id].contractYears = 0
-    teamById(g, g.userTeamId).salaryBudget = 100_000_000
+    teamById(g, g.userTeamId).economy = 100_000_000
     const res = extendContract(g, p.id, 2)
     expect(res.outcome).toBe('angenommen')
     expect(res.state.players[p.id].contractYears).toBe(2)
@@ -106,7 +106,7 @@ describe('Vertragsverlängerung', () => {
     expect(g.players[p.id].contractYears).toBe(0)
   })
 
-  it('lehnt lange Restlaufzeit, zu altes Alter und gesprengtes Budget ab', () => {
+  it('lehnt lange Restlaufzeit, zu altes Alter und einen Finanzplan im Minus ab', () => {
     const g = newGame()
     const p = squadOf(g, g.userTeamId)[0]
     g.players[p.id].contractYears = 3
@@ -115,8 +115,10 @@ describe('Vertragsverlängerung', () => {
     g.players[p.id].age = MAX_CONTRACT_AGE
     expect(extensionBlocker(g, g.players[p.id], 1)).not.toBeNull()
     g.players[p.id].age = 25
-    teamById(g, g.userTeamId).salaryBudget = 0
-    expect(extensionBlocker(g, g.players[p.id], 1)).toMatch(/Gehaltsbudget/)
+    // Hart blockiert wird nur noch, was das Geld nicht hergibt
+    teamById(g, g.userTeamId).balance = 0
+    teamById(g, g.userTeamId).economy = 0
+    expect(extensionBlocker(g, g.players[p.id], 1)).toMatch(/Finanzplan/)
   })
 })
 

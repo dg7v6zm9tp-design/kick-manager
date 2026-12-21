@@ -6,7 +6,8 @@
 // tiefer). Wer in den Profiligen hoch verschuldet ist, muss Insolvenz
 // anmelden: Punktabzug, die Gläubiger verzichten auf einen Teil.
 import type { GameState, LicenseStatus, Transition } from '../types'
-import { payroll, salaryCap } from './finance'
+import { payroll } from './finance'
+import { etatOf } from './etat'
 import { leagueById, newsItem, teamById, userLeague } from './query'
 import { formatMoney, roundMoney } from './value'
 import { leagueIdOf, POOL_EXTERN } from './world'
@@ -17,7 +18,7 @@ export const LICENSE_MAX_LEVEL = 3
 export const RESERVE_SHARE = 0.15
 /** Verweigerung: Verbindlichkeiten übersteigen den Kontostand um mehr als die Reserve */
 export const DENY_SHARE = 0.15
-/** Gehälter über dem Gehaltsbudget (mit Umschichtung) um mehr als diesen Anteil: Auflage */
+/** Gehälter über dem Gehaltsrahmen des Kaderetats um mehr als diesen Anteil: Auflage */
 export const PAYROLL_TOLERANCE = 0.1
 export const CONDITION_PENALTY = 3
 export const INSOLVENCY_PENALTY = 9
@@ -51,7 +52,7 @@ export interface LicenseView {
   liquidity: number
   reserve: number
   debt: number
-  /** Gehälter deutlich über dem Budget */
+  /** Gehälter deutlich über dem Gehaltsrahmen */
   overPayroll: boolean
 }
 
@@ -61,7 +62,7 @@ export function licenseVerdict(state: GameState): LicenseView {
   const reserve = licenseReserve(state)
   const debt = debtOf(state)
   const user = teamById(state, state.userTeamId)
-  const overPayroll = payroll(state, user.id) > salaryCap(state, user) * (1 + PAYROLL_TOLERANCE)
+  const overPayroll = payroll(state, user.id) > etatOf(state).wageFrame * (1 + PAYROLL_TOLERANCE)
   const limit = roundMoney(payroll(state, user.id) * DENY_SHARE)
   const status: LicenseStatus = liq < -limit ? 'verweigert' : liq >= reserve && debt === 0 && !overPayroll ? 'erteilt' : 'auflagen'
   return { status, liquidity: liq, reserve, debt, overPayroll }
@@ -103,7 +104,7 @@ export function checkLicense(state: GameState, transition: Transition): LicenseS
     const reasons: string[] = []
     if (view.liquidity < view.reserve) reasons.push(`Die Liquidität (${formatMoney(view.liquidity)}) liegt unter der geforderten Reserve.`)
     if (view.debt > 0) reasons.push(`Es bestehen Verbindlichkeiten über ${formatMoney(view.debt)}.`)
-    if (view.overPayroll) reasons.push('Die Gehälter liegen deutlich über dem Budget.')
+    if (view.overPayroll) reasons.push('Die Gehälter liegen deutlich über dem Gehaltsrahmen.')
     const why = reasons.join(' ')
     state.news.push(
       newsItem(

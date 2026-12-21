@@ -2,13 +2,13 @@
 import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } from '../types'
 import { aiLineup } from './ai'
 import { fansOnTransfer } from './fans'
-import { book, payroll, salaryCap } from './finance'
+import { book } from './finance'
+import { extensionChange, planBlocker } from './etat'
 import { autoLineup, repairLineup } from './lineup'
 import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
-import { nextSeasonView } from './wages'
 
 export const MIN_SQUAD = 18
 export const MAX_SQUAD = 25
@@ -83,7 +83,9 @@ export function buyBlocker(state: GameState, p: Player, cost: number, years?: nu
   const user = teamById(state, state.userTeamId)
   if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
   if (years !== undefined && !signingYears(p).includes(years)) return 'Diese Vertragslaufzeit ist nicht möglich.'
-  if (payroll(state, user.id) + newSalary(p, years) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  const salary = newSalary(p, years)
+  const plan = planBlocker(state, { pay: cost, salaryNow: salary, salaryNext: salary })
+  if (plan) return plan
   if (p.teamId && squadOf(state, p.teamId).length <= MIN_SQUAD) return 'Der Verein hat zu wenige Spieler und verkauft nicht.'
   return null
 }
@@ -491,19 +493,8 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
   if (p.contractYears + years > MAX_CONTRACT_YEARS) return `Verträge laufen höchstens ${MAX_CONTRACT_YEARS} Saisons.`
   if (p.wantsOut) return `${playerName(p)} will den Verein verlassen und verlängert nicht.`
   if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
-  const user = teamById(state, state.userTeamId)
   const pay = salary ?? contractAsk(state, p, years)
-  // Nach dem letzten Spieltag zählt schon die neue Saison: ohne Abgänge und Leihspieler,
-  // mit dem Budget, das der Verein voraussichtlich bekommt
-  const next = nextSeasonView(state, p.id)
-  if (next) {
-    if (next.payroll + pay > next.budget) {
-      return `Das neue Gehalt sprengt dein Gehaltsbudget für die neue Saison (voraussichtlich ${fmt(next.budget)}, frei ${fmt(Math.max(0, next.budget - next.payroll))}).`
-    }
-    return null
-  }
-  if (payroll(state, user.id) - p.salary + pay > salaryCap(state, user)) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
-  return null
+  return planBlocker(state, extensionChange(p, pay))
 }
 
 function sign(state: GameState, p: Player, salary: number, years: number, clause = 0): string {

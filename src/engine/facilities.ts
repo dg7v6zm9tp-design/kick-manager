@@ -1,6 +1,6 @@
 // Anlagen des Vereins neben Stadion und Jugendakademie: Trainingsgelände und
 // Fanshop. Jede Anlage hat fünf Stufen (0–4); Ausbau kostet einmalig, jede
-// Stufe hat einen Unterhalt je Saison. Beides skaliert mit dem Gehaltsbudget.
+// Stufe hat einen Unterhalt je Saison. Beides skaliert mit der Wirtschaftskraft.
 // Die Stufe gehört zum Verein (Team.facilities), Vereine bringen eine Stufe
 // nach Spielklasse mit.
 import type { FacilityKind, GameState, Team } from '../types'
@@ -13,9 +13,9 @@ import { formatMoney, roundMoney } from './value'
 
 export interface FacilityStage {
   name: string
-  /** einmalige Baukosten als Anteil des Gehaltsbudgets */
+  /** einmalige Baukosten als Anteil der Wirtschaftskraft */
   build: number
-  /** Unterhalt je Saison als Anteil des Gehaltsbudgets */
+  /** Unterhalt je Saison als Anteil der Wirtschaftskraft */
   upkeep: number
 }
 
@@ -29,7 +29,7 @@ export interface TrainingStage extends FacilityStage {
 }
 
 export interface ShopStage extends FacilityStage {
-  /** Fanartikel-Umsatz je Saison als Anteil des Gehaltsbudgets (bei Stimmung 60) */
+  /** Fanartikel-Umsatz je Saison als Anteil der Wirtschaftskraft (bei Stimmung 60) */
   sales: number
 }
 
@@ -74,14 +74,14 @@ export function facilityLevel(state: Pick<GameState, 'teams' | 'leagues' | 'user
 export function facilityBuildCost(team: Team, kind: FacilityKind, to: number): number {
   const def = facilityStages(kind)[to]
   if (!def || def.build === 0) return 0
-  return Math.max(MIN_BUILD_COST, roundMoney(team.salaryBudget * def.build))
+  return Math.max(MIN_BUILD_COST, roundMoney(team.economy * def.build))
 }
 
 /** Unterhalt je Saison auf Stufe `level` */
 export function facilityUpkeep(team: Team, kind: FacilityKind, level: number): number {
   const def = facilityStages(kind)[level]
   if (!def || def.upkeep === 0) return 0
-  return roundMoney(team.salaryBudget * def.upkeep)
+  return roundMoney(team.economy * def.upkeep)
 }
 
 export function facilityBlocker(state: GameState, kind: FacilityKind): string | null {
@@ -153,7 +153,7 @@ export function shopSalesPerGame(state: GameState): number {
   const rounds = userLeague(state).matchdays.length
   const homeGames = Math.max(1, Math.ceil(rounds / 2))
   const rate = FAN_SHOP[facilityLevel(state, 'shop')].sales
-  return roundMoney((team.salaryBudget * rate * shopMoodFactor(state)) / homeGames)
+  return roundMoney((team.economy * rate * shopMoodFactor(state)) / homeGames)
 }
 
 /** Nach einem Heimspiel der Liga: Fanartikel verkaufen */

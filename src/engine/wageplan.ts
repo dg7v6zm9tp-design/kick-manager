@@ -3,10 +3,11 @@
 // in die neue Saison geht. Eigenes Modul, weil es transfers.ts braucht und
 // transfers.ts seinerseits wages.ts.
 import type { GameState, Player } from '../types'
-import { payroll, salaryCap } from './finance'
+import { etatOf, financePlan, nextEtat, type FinancePlan } from './etat'
+import { payroll } from './finance'
 import { squadOf, teamById } from './query'
 import { contractAsk, extensionYears, preferredYears } from './transfers'
-import { nextSeasonView, profitRaise, seasonSurplus, type NextSeasonView } from './wages'
+import { nextSeasonView, seasonSurplus, type NextSeasonView } from './wages'
 
 export interface ExpiringContract {
   player: Player
@@ -17,7 +18,7 @@ export interface ExpiringContract {
 export interface WagePlan {
   /** laufende Gehälter */
   payroll: number
-  /** Gehaltsrahmen (Budget plus Umschichtung) */
+  /** Gehaltsrahmen des Kaderetats */
   cap: number
   /** Verträge, die mit dieser Saison enden (eigene Spieler, keine Leihspieler) */
   expiring: ExpiringContract[]
@@ -28,11 +29,12 @@ export interface WagePlan {
   /** Gehälter der Auslaufenden heute bzw. bei Verlängerung aller, die verlängern können */
   renewNow: number
   renewAsk: number
-  /** Überschuss der Saison bisher und sein Anteil fürs Budget */
+  /** Überschuss der Saison bisher */
   surplus: number
-  profit: number
-  /** nach dem letzten Spieltag: Gehälter und voraussichtliches Budget der neuen Saison */
-  next: NextSeasonView | null
+  /** Finanzplan bis zum Ende der nächsten Saison */
+  plan: FinancePlan
+  /** nach dem letzten Spieltag: Wirtschaftskraft, Gehälter und Gehaltsrahmen der neuen Saison */
+  next: (NextSeasonView & { wageFrame: number }) | null
 }
 
 /** Gehaltsplanung des eigenen Vereins für den Finanzbildschirm */
@@ -52,14 +54,20 @@ export function wagePlan(state: GameState): WagePlan {
   const renewable = expiring.filter((e) => e.ask !== null)
   return {
     payroll: payroll(state, team.id),
-    cap: salaryCap(state, team),
+    cap: etatOf(state).wageFrame,
     expiring,
     loansBack,
     freed,
     renewNow: renewable.reduce((s, e) => s + e.player.salary, 0),
     renewAsk: renewable.reduce((s, e) => s + (e.ask ?? 0), 0),
     surplus: seasonSurplus(state),
-    profit: profitRaise(state, team.salaryBudget),
-    next: nextSeasonView(state),
+    plan: financePlan(state),
+    next: nextView(state),
   }
+}
+
+function nextView(state: GameState): (NextSeasonView & { wageFrame: number }) | null {
+  const view = nextSeasonView(state)
+  const frame = nextEtat(state)
+  return view && frame ? { ...view, wageFrame: frame.wageFrame } : null
 }

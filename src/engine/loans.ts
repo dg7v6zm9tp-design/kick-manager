@@ -5,7 +5,8 @@
 // Zur neuen Saison kehren alle Leihspieler zurück – außer die Kaufoption wurde gezogen.
 import type { GameState, Loan, Player } from '../types'
 import { aiLineup } from './ai'
-import { book, payroll, salaryCap } from './finance'
+import { book } from './finance'
+import { planBlocker } from './etat'
 import { autoLineup, repairLineup } from './lineup'
 import { MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { leagueById, newsItem, playerName, squadOf, teamById, userLeague } from './query'
@@ -103,9 +104,10 @@ export function loanInBlocker(state: GameState, p: Player, withOption = false): 
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   const terms = loanInTerms(state, p)
-  if ((withOption ? terms.feeWithOption : terms.fee) > user.balance) return 'Dafür reicht dein Kontostand nicht.'
-  if (payroll(state, user.id) + p.salary > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
-  return null
+  const fee = withOption ? terms.feeWithOption : terms.fee
+  if (fee > user.balance) return 'Dafür reicht dein Kontostand nicht.'
+  // Leihspieler kosten nur bis Saisonende Gehalt
+  return planBlocker(state, { pay: fee, salaryNow: p.salary })
 }
 
 /** Spieler bis zum Saisonende ausleihen; du zahlst Leihgebühr und Gehalt */
@@ -136,7 +138,9 @@ export function optionBlocker(state: GameState, p: Player): string | null {
   if (p.loan.option === undefined) return 'Die Leihe hat keine Kaufoption.'
   if (state.gameOver) return 'Du bist ohne Verein.'
   if (p.loan.option > teamById(state, state.userTeamId).balance) return 'Dafür reicht dein Kontostand nicht.'
-  return null
+  // Mit der Kaufoption bekommt er einen neuen Vertrag über drei Saisons
+  const salary = newSalary(p)
+  return planBlocker(state, { pay: p.loan.option, salaryNow: salary - p.salary, salaryNext: salary })
 }
 
 export function exerciseOption(prev: GameState, playerId: string): TransferResult {

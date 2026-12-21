@@ -31,7 +31,8 @@ import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
-import { describeRaises, nextSeasonBudget, profitRaise, START_HEADROOM } from './wages'
+import { describeRaises, nextSeasonEconomy, START_HEADROOM } from './wages'
+import { ETAT_TOLERANCE, etatOf, grantEtatGrace } from './etat'
 import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -187,8 +188,8 @@ export function startNewSeason(prev: GameState): GameState {
     const league = leagueById(state, team.leagueId)
     const mean = league ? levelMean(league.level) : team.leagueId === POOL_EXTERN ? 54 : 46
     team.rating = clamp(Math.round(team.rating + rng.normal(0, 1.2) + (mean - team.rating) * 0.12), 5, 92)
-    team.salaryBudget = budgetFor(team.rating)
-    team.balance = roundMoney(team.salaryBudget * (0.3 + rng.random() * 0.5))
+    team.economy = budgetFor(team.rating)
+    team.balance = roundMoney(team.economy * (0.3 + rng.random() * 0.5))
   }
 
   driftEuroRatings(state, rng)
@@ -333,39 +334,23 @@ export function startNewSeason(prev: GameState): GameState {
   for (const team of detailed) {
     const squad = squadOf(state, team.id)
     const total = payroll(state, team.id)
-    // Gehälter, die nur über eine Umschichtung vom Konto möglich waren, wachsen nicht ins Budget hinein
-    const pay = team.id === userId && sameClub && state.budgetShift > 0 ? Math.min(total, team.salaryBudget) : total
     if (team.id === userId) {
-      const before = team.salaryBudget
-      if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * START_HEADROOM, budgetFor(team.rating)))
+      const before = team.economy
+      if (!sameClub) team.economy = roundMoney(Math.max(total * START_HEADROOM, budgetFor(team.rating)))
       else if (lastSummary) {
-        // Nach dem Abstieg wird gekürzt; sonst heben Erfolg und Überschuss das Budget,
-        // nach einem Aufstieg zusätzlich der Sprung in die neue Klasse
-        const profit = userMove === 'ab' ? 0 : profitRaise(state, before)
-        const step = nextSeasonBudget({ before, pay, move: userMove, summary: lastSummary, profit, level: league.level })
-        team.salaryBudget = step.budget
-        if (userMove === 'ab') {
-          if (total > team.salaryBudget) {
-            userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
-          }
-        } else {
-          const why = describeRaises(step.parts, formatMoney)
-          const diff = team.salaryBudget - before
-          userNews.push({
-            text: `Gehaltsbudget für die neue Saison: ${formatMoney(team.salaryBudget)} (${diff === 0 ? 'unverändert' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`})${why ? ` – ${why}` : ''}.`,
-            kind: 'vorstand',
-          })
-        }
-      }
-      if (sameClub && userMove !== 'ab' && total > team.salaryBudget) {
+        // Nach dem Abstieg sinkt die Wirtschaftskraft; sonst heben Erfolg und Aufstieg sie
+        const step = nextSeasonEconomy({ before, move: userMove, summary: lastSummary, level: league.level })
+        team.economy = step.economy
+        const why = describeRaises(step.parts, formatMoney) || (userMove === 'ab' ? 'nach dem Abstieg' : '')
+        const diff = team.economy - before
         userNews.push({
-          text: `Die Gehälter liegen ${formatMoney(total - team.salaryBudget)} über dem Gehaltsbudget – schichte Geld vom Konto um oder gib Spieler ab, bevor du neue holst.`,
+          text: `Wirtschaftskraft für die neue Saison: ${formatMoney(team.economy)} (${diff === 0 ? 'unverändert' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`})${why ? ` – ${why}` : ''}.`,
           kind: 'vorstand',
         })
       }
       team.lineup = repairLineup(team.lineup, team.tactics.formation, squad)
     } else {
-      team.salaryBudget = roundMoney(pay * 1.12)
+      team.economy = roundMoney(total * 1.12)
       team.tactics = { ...team.tactics, formation: bestFormation(squad) }
       team.lineup = aiLineup(squad, team.tactics).lineup
     }
@@ -379,7 +364,8 @@ export function startNewSeason(prev: GameState): GameState {
   rememberCupWinners(state)
   createCups(state, rng)
   const euroNews = createEuro(state, euroEntrants, rng)
-  state.budgetShift = 0
+  state.etatWarning = 0
+  delete state.etatGrace
   const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
@@ -408,6 +394,20 @@ export function startNewSeason(prev: GameState): GameState {
     state.news.push({ id: `n${state.nextId++}`, season: number, matchday: 0, text, kind })
   push(`Die Saison ${state.season.label} beginnt – ${league.name}. Der Vorstand erwartet: ${state.season.objective.label}.`, 'vorstand')
   for (const n of userNews) push(n.text, n.kind)
+  if (!state.gameOver) {
+    // Kaderetat der neuen Saison aus den erwarteten Einnahmen
+    const e = etatOf(state)
+    push(`Kaderetat ${state.season.label}: ${formatMoney(e.etat)} – davon ${formatMoney(e.wageFrame)} für Gehälter und ${formatMoney(e.transferFrame)} für Ablösen.`, 'vorstand')
+    // Nach Abstieg oder Vereinswechsel gibt der Vorstand eine Saison Schonfrist für die übernommenen Verträge
+    const grace = userMove === 'ab' || !sameClub ? grantEtatGrace(state) : null
+    if (grace) push(grace, 'vorstand')
+    else if (e.payroll > e.wageFrame * (1 + ETAT_TOLERANCE)) {
+      push(
+        `Die Gehälter liegen ${formatMoney(e.payroll - e.wageFrame)} über dem Gehaltsrahmen – gib Spieler ab oder stelle den Regler auf mehr Gehalt, sonst wird der Vorstand unruhig.`,
+        'vorstand',
+      )
+    }
+  }
   const draw = cupDrawNews(state)
   if (draw) push(draw, 'info')
   for (const text of euroNews) push(text, 'info')

@@ -80,7 +80,7 @@ Transfers, Live-Ticker.
 - Jugendakademie (src/engine/academy.ts): Stufen Jugendabteilung, Nachwuchszentrum,
   Leistungszentrum, Nachwuchsleistungszentrum, Jugendakademie mit 18/25/32/40/50 Plätzen
   und +0/0,4/0,8/1,2/1,6 Stärke je Saison für Talente. Ausbau einmalig 5/10/18/30 % des
-  Gehaltsbudgets, Unterhalt je Saison 0,5/1/2/3 %, Rückbau kostenlos. Vereine bringen eine
+  der Wirtschaftskraft, Unterhalt je Saison 0,5/1/2/3 %, Rückbau kostenlos. Vereine bringen eine
   Stufe nach Klasse mit (1./2. Liga 3, 3. Liga 2, Regionalliga 1, sonst 0); die Stufe
   gehört zum Verein. Beim Start rund 90 % der Plätze belegt; jährlich kommt etwa ein
   Viertel der Plätze neu (nach einem Ausbau mindestens die Hälfte der freien), nie mehr
@@ -93,42 +93,57 @@ Transfers, Live-Ticker.
   Flutlicht, Trainingszentrum, Profi-Trainingszentrum, Hightech-Campus; Trainingswirkung
   +0/15/30/45/60 %, Verletzungsrisiko −0/6/12/18/24 %, Spieler bis 21 mit Luft nach oben je
   Ligaspieltag 0/0,4/0,8/1,2/1,6 % Chance auf +1 Stärke; Ausbau 4/8/15/25 %, Unterhalt
-  0,4/0,8/1,5/2,5 % des Gehaltsbudgets. Fanshop: Verkaufsstand, Fanshop, Fanshop mit
-  Onlineshop, Fanwelt, Megastore; Umsatz je Saison 0,5/3/6/9,5/13 % des Gehaltsbudgets,
+  0,4/0,8/1,5/2,5 % der Wirtschaftskraft. Fanshop: Verkaufsstand, Fanshop, Fanshop mit
+  Onlineshop, Fanwelt, Megastore; Umsatz je Saison 0,5/3/6/9,5/13 % der Wirtschaftskraft,
   verteilt auf die Heimspiele der Liga, mal Fanstimmung (1 + (Stimmung − 60)/100, 0,5–1,4;
   Protest ×0,85); Ausbau 4/8/14/22 %, Unterhalt 0,5/1/1,5/2 %. Mitgebrachte Stufen:
   Trainingsgelände 1./2. Liga 3, 3. Liga 2, Regionalliga/Oberliga 1, sonst 0; Fanshop 1./2. Liga
   2, 3. Liga/Regionalliga 1, sonst 0. Unterhalt zum Saisonstart.
-- Gehaltsbudget umschichten (src/engine/budget.ts): Gehaltsrahmen = Gehaltsbudget +
-  Umschichtung der Saison. Konto → Budget (höchstens +50 %): Anteil je Spieltag mal
-  restliche Spieltage geht sofort vom Konto, je Ligaspieltag fließt der Anteil zurück.
-  Budget → Konto: nur ungenutztes Budget, sofort als Vorschuss, je Spieltag verrechnet.
-  Unterm Strich entsteht kein Geld; Einnahmen und Kosten hängen am Gehaltsbudget allein.
-  Zur neuen Saison verfällt die Umschichtung, Gehälter darüber wachsen nicht ins Budget.
-- Gehaltsbudget über die Saisons (src/engine/wages.ts): Karrierestart und Vereinswechsel
-  25 % über den Gehältern (KI-Vereine 12 %). Zur neuen Saison (gleiche Liga):
-  Saisonziel erreicht +10 %, verfehlt −2 %, Meisterschaft +5 %, Pokalsieg +5 %,
-  Europapokal +3 % (Ligaphase) / +5 % (K.-o.-Runde) / +10 % (Titel), dazu 30 % des
-  Saisonüberschusses (alle Buchungen ohne Umschichtung; höchstens +15 % des Budgets,
-  nichts bei Schulden); mindestens 5 % und höchstens 50 % über den Gehältern (ein schon
-  höheres Budget wächst nicht weiter – sonst schaukelt sich ungenutztes Budget über
-  Fernsehgeld und Überschuss auf). Aufstieg (ohne Deckel): mindestens +25 %
-  (bzw. 25 % über den Gehältern oder Niveau der Klasse) plus Boni ohne Saisonziel.
-  Abstieg unverändert (−30 %, mindestens Niveau der Klasse). Meldung mit allen Bausteinen.
-  Die Regeln stecken in `nextSeasonBudget`, das startNewSeason und die Vorschau teilen.
-  Finanzbildschirm „Gehaltsplanung“ (src/engine/wageplan.ts, eigenes Modul wegen
-  transfers.ts → wages.ts): frei werdende Gehälter (auslaufende Verträge,
-  Leihspieler), Forderungen der Auslaufenden, Überschuss und Budgetanteil bisher.
-- Verlängern nach dem letzten Spieltag (`nextSeasonView` in wages.ts): Solange der
-  Saisonabschluss vorliegt (nicht nach Vereinswechsel oder Rauswurf), prüft
-  extensionBlocker gegen die neue Saison statt gegen den laufenden Gehaltsrahmen:
-  Gehälter = eigene Spieler mit weiterlaufendem Vertrag plus verliehene Rückkehrer
-  (ohne Auslaufende, Leihspieler und den Verhandelnden), Budget = nextSeasonBudget
-  mit Auf-/Abstieg aus state.transition, Überschussanteil nach heutigem Stand (die
-  Platzierungsprämie kommt erst zum Saisonstart, die Vorschau ist also vorsichtig).
-  Die Gehälter zählen dabei höchstens bis zum bisherigen Budget, damit Verlängerungen
-  die Vorschau nicht immer weiter hochschaukeln. Anzeige im Saisonabschluss, in der
-  Gehaltsplanung und im Verhandlungsdialog (NextSeasonBox).
+- Wirtschaftskraft (Team.economy, früher Gehaltsbudget) skaliert Fernsehgeld bzw.
+  Sponsoring, Prämien, Fanartikel und die Kosten in %-Angaben. Sie ist kein Limit mehr.
+- Kaderetat (src/engine/etat.ts): Der Vorstand gibt 95 % der erwarteten Einnahmen der
+  Saison (Zuschauer bei erwarteter Auslastung, Fernsehgeld/Sponsoring, Hauptsponsor mit
+  Zielprämie, Siegprämien bei erwarteter Siegquote, Fanartikel, Platzierungsprämie am
+  Saisonziel) abzüglich der laufenden Kosten (Trainerstab, Akademie, Anlagen,
+  Jugendscouting) frei. Er wächst sofort mit Stadion, Fans und Sponsor. Regler
+  (state.wageShare, 50–100 % in 5er-Schritten, Standard 90 %) teilt ihn in Gehaltsrahmen
+  (pro Saison) und Transferrahmen (Ablösen, Handgelder, Leihgebühren der Saison minus
+  Verkäufe). Beide Rahmen sind weich: bis 10 % drüber geduldet, darüber verliert der
+  Vorstand nach jedem Ligaspieltag 1/2/3 Punkte (Gehälter >10/25/50 % drüber) plus 1 Punkt
+  für den Transferrahmen (boardEtatCheck in season.ts, Meldung nur bei steigender Stufe,
+  state.etatWarning). Vor Geschäften über dem Rahmen ein Hinweis (frameWarning,
+  extensionWarning), gesperrt wird nichts. Schonfrist (state.etatGrace) nach Abstieg oder
+  Vereinswechsel: Liegen die übernommenen Gehälter zum Saisonstart über dem Rahmen,
+  misst der Vorstand eine Saison lang an ihnen (Etat.wageLimit); neue Gehälter darüber
+  hinaus zählen. Die Lizenz prüft gegen 110 % des Gehaltsrahmens.
+- Finanzplan (financePlan in etat.ts) ist die einzige harte Grenze: Kontostand minus
+  Verbindlichkeiten + erwartete Einnahmen bis Saisonende − Gehälter und Stab bis
+  Saisonende + Einnahmen der nächsten Saison − Gehälter weiterlaufender Verträge −
+  laufende Kosten (nach dem letzten Spieltag mit der Wirtschaftskraft der neuen Saison).
+  Pokal-, Europapokal- und Transfergeld bleiben außen vor. planBlocker sperrt Kauf,
+  Vereinslose, Ausstiegsklausel, Leihe, Kaufoption und Verlängerung, wenn der Plan danach
+  unter 0 fiele (Zahlung sofort, Gehalt anteilig bis Saisonende und ganz in der nächsten
+  Saison; wer spart, darf immer). planRoom: Gehaltsspielraum für einen neuen Spieler.
+- Wirtschaftskraft über die Saisons (src/engine/wages.ts, nextSeasonEconomy, geteilt von
+  startNewSeason und der Vorschau): Karrierestart und Vereinswechsel 25 % über den
+  Gehältern (mindestens Niveau des Vereins; KI-Vereine 12 %). Gleiche Liga: Saisonziel
+  erreicht +10 %, verfehlt −2 %, Meisterschaft +5 %, Pokalsieg +5 %, Europapokal +3/+5/+10 %;
+  gedeckelt beim Niveau der Spitze der Klasse (Stärke-Obergrenze + 4), ein schon höherer
+  Wert wächst nicht weiter. Aufstieg: mindestens +25 % bzw. Niveau der neuen Klasse plus
+  Boni ohne Saisonziel. Abstieg: −30 %, mindestens Niveau der Klasse. Meldung mit allen
+  Bausteinen, danach die Meldung zum neuen Kaderetat.
+- Finanzbildschirm: Kaderetat mit Regler und Rahmen-Balken, Finanzplan, „Gehaltsplanung“
+  (src/engine/wageplan.ts, eigenes Modul wegen transfers.ts → wages.ts: frei werdende
+  Gehälter, Forderungen der Auslaufenden). Markt: „Gehaltsrahmen frei“ und Finanzplan-Spielraum.
+- Verlängern nach dem letzten Spieltag (`nextSeasonView` in wages.ts, `nextEtat` in
+  etat.ts): Solange der Saisonabschluss vorliegt (nicht nach Vereinswechsel oder
+  Rauswurf), rechnen Hinweis und Finanzplan schon mit der neuen Saison: Gehälter =
+  eigene Spieler mit weiterlaufendem Vertrag plus verliehene Rückkehrer (ohne
+  Auslaufende, Leihspieler und den Verhandelnden), Gehaltsrahmen = heutiger Rahmen mal
+  Verhältnis der Wirtschaftskraft. Anzeige im Saisonabschluss, in den Finanzen und im
+  Verhandlungsdialog (NextSeasonBox).
+- Alte Spielstände (Version 3): salaryBudget wird economy; eine laufende Umschichtung wird
+  für die restlichen Spieltage abgerechnet (Buchung „Umschichtung (alt)“).
 - Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
   nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
   gleichzeitig) verrät den genauen Wert.
@@ -221,7 +236,7 @@ Transfers, Live-Ticker.
   Punkten, Rest wird gesammelt). Unter 25 Fanprotest (Zuschauer −8 %, Vorstand −1 je
   Spieltag), vorbei ab 35. Publikumsliebling wird berechnet, nicht gespeichert: ab 15
   Ligaeinsätzen für den Verein (Eigengewächs ab 5), Einsätze, Tore, Saisons, Eigengewächs,
-  Notenschnitt. Fantag einmal je Halbserie: 1,5 % des Gehaltsbudgets (mindestens 1.000 €),
+  Notenschnitt. Fantag einmal je Halbserie: 1,5 % der Wirtschaftskraft (mindestens 1.000 €),
   +8 Stimmung. Beim Jobwechsel beginnen die Fans des neuen Vereins bei 60.
 - Trainerprofil (Menü → Trainerprofil, src/screens/Coach.tsx) und Ruf (src/engine/reputation.ts),
   der eigene Ruf wird nicht gespeichert: Ruf 0–100 = Grundruf der aktuellen Klasse (Stufe 1–10:
@@ -281,7 +296,7 @@ Transfers, Live-Ticker.
   Ohne Angabe (KI-Wechsel, Kaufoption) 3 Saisons zum Wunschgehalt.
 - Trainerstab (src/engine/staff.ts): Co-Trainer, Torwarttrainer, Physiotherapeut,
   Chefscout in den Stufen Solide/Erfahren/Spitzenkraft; ohne Mitarbeiter gilt der
-  Grundwert. Jahresgehalt 1,2/2,8/5 % des Gehaltsbudgets, je Ligaspieltag gebucht.
+  Grundwert. Jahresgehalt 1,2/2,8/5 % der Wirtschaftskraft, je Ligaspieltag gebucht.
   Je Stufe: Co-Trainer +0,6 % Stärke und 25 % mehr Trainingswirkung; Torwarttrainer
   +2,5 % Torwartstärke und Entwicklung der Torhüter; Physio −10 % Verletzungen,
   −15 % Ausfallzeit, +8 % Erholung; Chefscout +1 Scout, ab Stufe 2 Bericht nach
@@ -348,7 +363,7 @@ Transfers, Live-Ticker.
   20 % der Gehälter = Insolvenz (einmal je Saison): 9 Punkte Abzug, Gläubiger verzichten auf
   60 %, Vorstand −20. Lizenzprüfung zum Saisonende, wenn der Verein (nach Auf-/Abstieg) in
   der 1.–3. Liga spielt: Liquidität = Kontostand − Verbindlichkeiten, Reserve 15 % der
-  Gehälter. Erteilt: Liquidität ≥ Reserve, keine Schulden, Gehälter ≤ 110 % des Budgets.
+  Gehälter. Erteilt: Liquidität ≥ Reserve, keine Schulden, Gehälter ≤ 110 % des Gehaltsrahmens.
   Verweigert: Liquidität < −15 % der Gehälter – eine Klasse tiefer als sportlich erreicht
   (Aufsteiger bleibt, aus der 3. Liga in die eigene Regionalliga, sonst Karriereende wie beim
   Abstieg in eine fremde Regionalliga). Sonst Auflagen: Bis zur Winterpause Liquidität ≥

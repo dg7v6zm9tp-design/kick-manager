@@ -23,7 +23,7 @@ function newGame(seed = 1): GameState {
   const g = makeCareer(seed)
   const user = teamById(g, g.userTeamId)
   user.balance = 50_000_000
-  user.salaryBudget = 40_000_000
+  user.economy = 40_000_000
   return g
 }
 
@@ -86,7 +86,7 @@ describe('Finanzen', () => {
       g = playMatchday(g)
     }
     const sum = seasonFinances(g)
-    const budget = teamById(g, g.userTeamId).salaryBudget
+    const budget = teamById(g, g.userTeamId).economy
     expect(sum.totalIncome + sum.totalExpenses).toBeGreaterThan(-0.3 * budget)
     expect(sum.totalIncome + sum.totalExpenses).toBeLessThan(0.5 * budget)
   }, 20_000)

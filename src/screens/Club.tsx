@@ -252,7 +252,7 @@ export function StaffCard({ game }: { game: GameState }) {
       <div>
         <Title>Trainerstab</Title>
         <p className="mt-1 text-sm text-mut">
-          Mitarbeiter kosten ein Jahresgehalt (Anteil am Gehaltsbudget), abgebucht an jedem Ligaspieltag. Bei einem Jobwechsel bleiben sie beim Verein.
+          Mitarbeiter kosten ein Jahresgehalt (Anteil an der Wirtschaftskraft, zählt zu den laufenden Kosten des Kaderetats), abgebucht an jedem Ligaspieltag. Bei einem Jobwechsel bleiben sie beim Verein.
         </p>
         <p className="mt-1 text-sm num">
           Gehälter gesamt: <b>{formatMoney(total)}</b> pro Saison

@@ -97,7 +97,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.press = null
   state.scouting = {}
   state.youthScout = 0
-  state.budgetShift = 0
+  state.etatWarning = 0
+  delete state.etatGrace
   // Schulden und Lizenz gehören zum alten Verein
   delete state.debt
   delete state.license

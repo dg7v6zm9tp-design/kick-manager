@@ -25,7 +25,7 @@ import { lendBlocker, lendTargets, loanInBlocker, loanInTerms, optionBlocker } f
 import { clauseBlocker, clauseRisk } from '../engine/clauses'
 import { leagueById, teamById } from '../engine/query'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
-import { nextSeasonView } from '../engine/wages'
+import { extensionWarning, financePlan, frameWarning, nextEtat, type PlanChange } from '../engine/etat'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { FavoriteMark } from './PlayerBits'
@@ -42,6 +42,15 @@ export function Feedback({ fb }: { fb: TransferFeedback | null }) {
 }
 
 const seasons = (n: number) => (n === 1 ? 'Saison' : 'Saisons')
+
+/** Weicher Hinweis, wenn ein Geschäft den Kaderetat überzieht (kein Verbot) */
+function EtatNote({ text }: { text: string | null }) {
+  if (!text) return null
+  return <p className="text-sm text-draw">! {text}</p>
+}
+
+/** Änderung am Finanzplan durch einen neuen Vertrag mit Ablöse bzw. Handgeld */
+const signing = (pay: number, salary: number): PlanChange => ({ pay, salaryNow: salary, salaryNext: salary })
 
 /** Laufzeit-Auswahl für einen neuen Vertrag samt Gehalt (6 % Aufschlag je Saison Abstand zum Wunsch) */
 function LengthPicker({ player, years, onChange }: { player: Player; years: number; onChange: (n: number) => void }) {
@@ -96,6 +105,7 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
         </div>
         <LengthPicker player={player} years={years} onChange={setYears} />
         {blocker && !fb && <p className="text-sm text-loss">{blocker}</p>}
+        {!blocker && !fb && <EtatNote text={frameWarning(game, signing(fee, newSalary(player, years)))} />}
         <Button disabled={!!blocker} onClick={() => setFb(signFree(player.id, years))}>
           Verpflichten
         </Button>
@@ -146,6 +156,7 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
         ))}
       </div>
       {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
+      {!blocker && !broken && <EtatNote text={frameWarning(game, signing(amount, newSalary(player, years)))} />}
       {broken && <p className="text-sm text-loss">Der Verein hat die Gespräche abgebrochen.</p>}
       <Button disabled={!!blocker || broken} onClick={() => setFb(bid(player.id, amount, years))}>
         Gebot abgeben
@@ -190,6 +201,7 @@ function ClauseActions({
       </div>
       {onYears && <LengthPicker player={player} years={years} onChange={onYears} />}
       {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
+      {!blocker && <EtatNote text={frameWarning(game, signing(player.releaseClause, newSalary(player, years)))} />}
       <Button
         variant="ghost"
         className="border border-line"
@@ -265,6 +277,7 @@ function LoanInActions({ game, player, onResult }: { game: GameState; player: Pl
         Mit Kaufoption: Leihgebühr {formatMoney(terms.feeWithOption)}, danach fest verpflichten für {formatMoney(terms.option)}.
       </div>
       {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
+      {!blocker && <EtatNote text={frameWarning(game, { pay: terms.fee, salaryNow: player.salary })} />}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" className="border border-line" disabled={!!blocker} onClick={() => run(false)}>
           Ausleihen
@@ -453,12 +466,13 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
     player.contractYears === 0
       ? 'Vertrag endet zum Saisonende.'
       : `Vertrag läuft noch ${player.contractYears === 1 ? 'eine Saison' : `${player.contractYears} Saisons`}.`
-  // Nach dem letzten Spieltag wird gegen Kader und Budget der neuen Saison gerechnet
-  const next = nextSeasonView(game, player.id)
+  // Nach dem letzten Spieltag wird gegen Kader und Rahmen der neuen Saison gerechnet
+  const next = nextEtat(game, player.id)
   const nextHint = next && (
     <p className="text-xs text-mut">
-      Gerechnet wird schon mit der neuen Saison: Budget voraussichtlich <b className="whitespace-nowrap">{formatMoney(next.budget)}</b>, frei für ihn{' '}
-      <b className="whitespace-nowrap">{formatMoney(Math.max(0, next.budget - next.payroll))}</b>.
+      Gerechnet wird schon mit der neuen Saison: Gehaltsrahmen voraussichtlich <b className="whitespace-nowrap">{formatMoney(next.wageFrame)}</b>, frei für ihn{' '}
+      <b className="whitespace-nowrap">{formatMoney(Math.max(0, next.wageFrame - next.payroll))}</b>; der Finanzplan trägt bis{' '}
+      <b className="whitespace-nowrap">{formatMoney(Math.max(0, financePlan(game).end + (player.contractYears > 0 ? player.salary : 0)))}</b>.
     </p>
   )
 
@@ -555,6 +569,7 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
         </Button>
       )}
       {blocker && <p className="text-xs text-loss">{blocker}</p>}
+      {!blocker && <EtatNote text={extensionWarning(game, player, amount)} />}
       {talk && !talk.closed && (
         <p className="text-xs text-mut">
           Gescheiterte Angebote: {talk.attempts} von {MAX_CONTRACT_OFFERS} – danach bricht er die Gespräche ab.

@@ -24,7 +24,7 @@ export const YOUTH_LEAGUE_SIZE = 10
 export const YOUTH_SQUAD = 18
 /** Mit 19 ist man zu alt für die U19 */
 export const YOUTH_MAX_AGE = 18
-/** Jahresgebühr des Jugendscoutings in Anteilen des Gehaltsbudgets (Stufe 0–3) */
+/** Jahresgebühr des Jugendscoutings in Anteilen der Wirtschaftskraft (Stufe 0–3) */
 export const YOUTH_SCOUT_RATES = [0, 0.01, 0.025, 0.05]
 /** Stufen des Jugendscoutings; die dritte Stufe sucht im eigenen Bundesland */
 export function youthScoutLabels(state: Pick<GameState, 'bezirk'>): string[] {
@@ -122,7 +122,7 @@ function youthCopy(club: Team, rating: number): Team {
     rating: Math.round(rating),
     lineup: [],
     balance: 0,
-    salaryBudget: 0,
+    economy: 0,
     stadium: { name: `Nachwuchsplatz ${clubBaseName(club.shortName)}`, capacity: 1000 },
   }
 }
@@ -361,7 +361,7 @@ export function releaseYouth(prev: GameState, playerId: string): TransferResult 
 
 /** Jahresgebühr einer Scouting-Stufe */
 export function youthScoutFee(team: Team, level: number): number {
-  return roundMoney(team.salaryBudget * YOUTH_SCOUT_RATES[level])
+  return roundMoney(team.economy * YOUTH_SCOUT_RATES[level])
 }
 
 /** In dieser Saison schon für das Jugendscouting bezahlt */

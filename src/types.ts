@@ -183,8 +183,12 @@ export interface Team {
   roles?: Roles
   /** Kontostand in Euro */
   balance: number
-  /** Erlaubte Gehaltssumme pro Saison */
-  salaryBudget: number
+  /**
+   * Wirtschaftskraft in Euro: Maßstab für Fernsehgeld, Prämien, Fanartikel und Kosten.
+   * Beim eigenen Verein wächst sie mit Erfolg und Klasse, nicht mit den Ausgaben;
+   * KI-Vereine liegen 12 % über ihren Gehältern.
+   */
+  economy: number
   stadium: Stadium
   /** Liga, in der der Verein spielt ('extern'/'extern-ol' = außerhalb des modellierten Ligensystems) */
   leagueId: string
@@ -787,11 +791,15 @@ export interface GameState {
   scouting: Record<string, ScoutReport>
   /** Jugendscouting-Stufe 0–3 */
   youthScout: number
+  /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
+  wageShare: number
+  /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */
+  etatWarning?: number
   /**
-   * Umschichtung zwischen Kontostand und Gehaltsbudget in der laufenden Saison
-   * (Jahresbetrag in Euro; positiv = vom Konto ins Budget, negativ = Vorschuss aufs Konto)
+   * Schonfrist nach Abstieg oder Vereinswechsel: Gehälter bis zu diesem Betrag
+   * akzeptiert der Vorstand in dieser Saison (die übernommenen Verträge)
    */
-  budgetShift: number
+  etatGrace?: number
   /** Verbindlichkeiten des eigenen Vereins (unbezahlte Rechnungen) */
   debt?: number
   /** Saison der letzten Insolvenz */

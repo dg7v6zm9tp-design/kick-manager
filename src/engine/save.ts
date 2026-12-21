@@ -5,6 +5,7 @@ import { NORMAL_TICKET, TICKET_LEVELS } from './finance'
 import { emptyStats } from './stats'
 import { isTrainingFocus } from './training'
 import { POOL_OBERLIGA, realClubByName } from './world'
+import { DEFAULT_WAGE_SHARE } from './etat'
 
 export const SAVE_APP = 'kick-manager'
 
@@ -80,6 +81,34 @@ const MIGRATIONS: Record<number, (s: Record<string, unknown>) => Record<string, 
     }
     return s
   },
+  // Version 3 → 4: Kaderetat statt Gehaltsbudget. Das Feld heißt jetzt economy
+  // (Wirtschaftskraft); eine laufende Umschichtung wird sofort abgerechnet.
+  3: (s) => {
+    const teams = Array.isArray(s.teams) ? (s.teams as Record<string, unknown>[]) : []
+    for (const t of teams) {
+      if (t.economy === undefined && typeof t.salaryBudget === 'number') t.economy = t.salaryBudget
+      delete t.salaryBudget
+    }
+    const shift = typeof s.budgetShift === 'number' ? s.budgetShift : 0
+    delete s.budgetShift
+    const user = teams.find((t) => t.id === s.userTeamId)
+    const league = Array.isArray(s.leagues)
+      ? (s.leagues as { id: string; played: number; matchdays: unknown[] }[]).find((l) => l.id === user?.leagueId)
+      : undefined
+    if (shift !== 0 && user && league && typeof user.balance === 'number' && !s.seasonEnded) {
+      const rounds = Math.max(1, league.matchdays.length)
+      const rest = Math.round(Math.abs(shift) / rounds) * Math.max(0, rounds - league.played)
+      // Konto → Budget: Der Rest des Gehaltstopfs kommt zurück; Vorschuss: Der Rest wird fällig
+      const amount = shift > 0 ? rest : -Math.min(rest, user.balance)
+      if (amount !== 0) {
+        user.balance += amount
+        const season = (s.season as { number?: number } | undefined)?.number ?? 1
+        const ledger = Array.isArray(s.ledger) ? (s.ledger as unknown[]) : (s.ledger = [])
+        ledger.push({ season, matchday: league.played, kind: 'umbuchung', amount, text: 'Umschichtung abgerechnet (jetzt Kaderetat)' })
+      }
+    }
+    return s
+  },
 }
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -109,7 +138,7 @@ export function migrate(raw: Record<string, unknown>, fromVersion: number): Game
     jobOffers: [],
     scouting: {},
     youthScout: 0,
-    budgetShift: 0,
+    wageShare: DEFAULT_WAGE_SHARE,
     training: 'ausgewogen',
     ticket: NORMAL_TICKET,
     stadiumBuild: null,

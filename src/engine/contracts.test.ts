@@ -34,7 +34,7 @@ function setup(seed = 1): { g: GameState; id: string } {
   const g = makeCareer(seed)
   const p = squadOf(g, g.userTeamId).find((x) => x.age >= 24 && x.age <= 29)!
   p.contractYears = 0
-  teamById(g, g.userTeamId).salaryBudget = 1_000_000_000
+  teamById(g, g.userTeamId).economy = 1_000_000_000
   return { g, id: p.id }
 }
 
@@ -145,7 +145,7 @@ describe('Lange Verträge', () => {
     const g = makeCareer(seed)
     const user = teamById(g, g.userTeamId)
     user.balance = 50_000_000
-    user.salaryBudget = 1_000_000_000
+    user.economy = 1_000_000_000
     return g
   }
   function target(g: GameState) {

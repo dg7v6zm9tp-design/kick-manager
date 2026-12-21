@@ -21,7 +21,7 @@ function newGame(seed = 1): GameState {
   const g = makeCareer(seed, 3, 5)
   const user = teamById(g, g.userTeamId)
   user.balance = 500_000_000
-  user.salaryBudget = 400_000_000
+  user.economy = 400_000_000
   return g
 }
 

@@ -18,8 +18,9 @@ import { emptyStats } from './stats'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
 import { assignClauses } from './clauses'
+import { DEFAULT_WAGE_SHARE } from './etat'
 
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 /** Erste Saison: 2025/26 */
 export const START_YEAR = 2025
 
@@ -75,7 +76,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
     jobOffers: [],
     scouting: {},
     youthScout: 0,
-    budgetShift: 0,
+    wageShare: DEFAULT_WAGE_SHARE,
     training: 'ausgewogen',
     ticket: NORMAL_TICKET,
     stadiumBuild: null,
@@ -100,7 +101,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   syncDetail(state, rng, ids)
   // Zum Start hat der eigene Verein Luft für Verstärkungen
   const own = state.teams.find((t) => t.id === userTeamId)!
-  own.salaryBudget = roundMoney(payroll(state, userTeamId) * START_HEADROOM)
+  own.economy = roundMoney(payroll(state, userTeamId) * START_HEADROOM)
   assignClauses(state)
   state.season.objective = objectiveFor(state, userTeamId)
   state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level

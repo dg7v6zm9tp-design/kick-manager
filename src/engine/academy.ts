@@ -1,7 +1,7 @@
 // Jugendakademie: Die Ausbaustufe des Vereins bestimmt, wie viele Talente
 // (15–18 Jahre) im Nachwuchs Platz haben, wie viele jedes Jahr neu kommen und
 // wie schnell sie sich entwickeln. Ausbau kostet einmalig, jede Stufe hat
-// einen jährlichen Unterhalt. Beides skaliert mit dem Gehaltsbudget.
+// einen jährlichen Unterhalt. Beides skaliert mit der Wirtschaftskraft.
 import type { GameState, Team } from '../types'
 import { book } from './finance'
 import { leagueById, teamById } from './query'
@@ -14,9 +14,9 @@ export interface AcademyLevel {
   feminine: boolean
   /** Plätze für Talente */
   capacity: number
-  /** einmalige Baukosten als Anteil des Gehaltsbudgets */
+  /** einmalige Baukosten als Anteil der Wirtschaftskraft */
   build: number
-  /** Unterhalt je Saison als Anteil des Gehaltsbudgets */
+  /** Unterhalt je Saison als Anteil der Wirtschaftskraft */
   upkeep: number
   /** zusätzliche Stärkepunkte je Saison für Talente (Bruchteil = Chance auf einen weiteren) */
   growth: number
@@ -72,14 +72,14 @@ export function academyCapacity(level: number): number {
 export function academyBuildCost(team: Team, to: number): number {
   const def = ACADEMY_LEVELS[to]
   if (!def || def.build === 0) return 0
-  return Math.max(MIN_BUILD_COST, roundMoney(team.salaryBudget * def.build))
+  return Math.max(MIN_BUILD_COST, roundMoney(team.economy * def.build))
 }
 
 /** Unterhalt je Saison auf Stufe `level` */
 export function academyUpkeep(team: Team, level: number): number {
   const def = ACADEMY_LEVELS[level]
   if (!def || def.upkeep === 0) return 0
-  return roundMoney(team.salaryBudget * def.upkeep)
+  return roundMoney(team.economy * def.upkeep)
 }
 
 /** Zusätzliche Entwicklung eines Talents in einer Saison (ganze Stärkepunkte) */

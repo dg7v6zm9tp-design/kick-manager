@@ -72,7 +72,7 @@ describe('Trainerstab', () => {
 
   it('Gehalt nach Stufe, je Ligaspieltag als Mitarbeiter-Gehalt gebucht', () => {
     const g = hire(rich(3), { co: 3, physio: 1 })
-    const budget = teamById(g, g.userTeamId).salaryBudget
+    const budget = teamById(g, g.userTeamId).economy
     expect(staffSalary(g, 3)).toBeCloseTo(budget * STAFF_RATES[3], -3)
     const before = g.ledger.length
     payStaff(g)

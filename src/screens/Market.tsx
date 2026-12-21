@@ -8,7 +8,7 @@ import { BuyActions } from '../components/TransferActions'
 import { TransferTicker } from '../components/TransferTicker'
 import { Button, Card, Empty, Stat, Tabs } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
-import { payroll, salaryCap } from '../engine/finance'
+import { etatOf, planRoom } from '../engine/etat'
 import { playerName, squadOf, teamById } from '../engine/season'
 import { askingPrice, MAX_SQUAD, signingFee, transferWindow } from '../engine/transfers'
 import { formatMoney } from '../engine/value'
@@ -36,7 +36,9 @@ export function Market() {
   const user = teamById(game, game.userTeamId)
   const window = transferWindow(game)
   const squadSize = squadOf(game, user.id).length
-  const salaryRoom = salaryCap(game, user) - payroll(game, user.id)
+  const etat = etatOf(game)
+  const salaryRoom = etat.wageLimit - etat.payroll
+  const planMax = planRoom(game)
   const openOffers = game.offers.filter((o) => o.status === 'offen')
 
   const rows = useMemo(() => {
@@ -61,7 +63,11 @@ export function Market() {
 
       <Card className="grid grid-cols-3 gap-3">
         <Stat label="Kontostand" value={<span className="whitespace-nowrap text-xl">{formatMoney(user.balance)}</span>} />
-        <Stat label="Gehaltsspielraum" value={<span className="whitespace-nowrap text-xl">{formatMoney(Math.max(0, salaryRoom))}</span>} sub="pro Saison" />
+        <Stat
+          label="Gehaltsrahmen frei"
+          value={<span className="whitespace-nowrap text-xl">{formatMoney(Math.max(0, salaryRoom))}</span>}
+          sub={<span className="whitespace-nowrap">Finanzplan: {formatMoney(planMax)}</span>}
+        />
         <Stat label="Kader" value={<span className="whitespace-nowrap text-xl">{`${squadSize}/${MAX_SQUAD}`}</span>} />
         <Button variant="ghost" className="col-span-3" onClick={() => go('finanzen')}>
           Finanzen ansehen

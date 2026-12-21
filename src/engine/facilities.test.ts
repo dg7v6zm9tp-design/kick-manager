@@ -61,11 +61,11 @@ describe('Stufen', () => {
   it('Kosten und Unterhalt hängen am Gehaltsbudget, mindestens 2.000 € Baukosten', () => {
     const g = fresh()
     const team = teamById(g, g.userTeamId)
-    team.salaryBudget = 1_000_000
+    team.economy = 1_000_000
     expect(facilityBuildCost(team, 'training', 2)).toBe(80_000)
     expect(facilityUpkeep(team, 'shop', 4)).toBe(20_000)
     expect(facilityBuildCost(team, 'shop', 0)).toBe(0)
-    team.salaryBudget = 10_000
+    team.economy = 10_000
     expect(facilityBuildCost(team, 'shop', 1)).toBe(MIN_BUILD_COST)
   })
 })

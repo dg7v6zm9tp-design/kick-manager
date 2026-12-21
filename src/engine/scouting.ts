@@ -69,7 +69,7 @@ export function potentialText(v: PotentialView): string {
 /** Kosten eines Scout-Auftrags */
 export function scoutFee(state: GameState): number {
   const team = teamById(state, state.userTeamId)
-  return Math.max(100, roundMoney(team.salaryBudget * 0.002))
+  return Math.max(100, roundMoney(team.economy * 0.002))
 }
 
 /** Laufende (noch nicht fertige) Aufträge */

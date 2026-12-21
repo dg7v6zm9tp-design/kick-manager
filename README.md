@@ -15,7 +15,7 @@ mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mi
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
 Talente aus der eigenen U19 hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
 Trainingsgelände, Jugendakademie (bis zu 50 Plätze) und Fanshop ausbauen,
-fremde Spieler scouten und mit eigenen vergleichen, Geld zwischen Konto und Gehaltsbudget umschichten, das Stadion
+fremde Spieler scouten und mit eigenen vergleichen, den Kaderetat des Vorstands zwischen Gehältern und Ablösen aufteilen, das Stadion
 mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, ab der 3. Liga die Lizenzauflagen erfüllen (sonst drohen Punktabzug und Zwangsabstieg), einen Hauptsponsor wählen, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
@@ -73,7 +73,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Lizenzierung,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
-  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Gehaltsplanung und Umschichtung des Gehaltsbudgets,
+  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Kaderetat, Finanzplan und Gehaltsplanung,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

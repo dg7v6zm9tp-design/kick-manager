@@ -6,7 +6,7 @@ import type { GameState, Player } from '../types'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, hashSeed, type Rng } from './rng'
 import { isDetailed, MAX_SQUAD, MIN_SQUAD, movePlayer, newSalary, signingYears, transferWindow, type TransferResult } from './transfers'
-import { payroll, salaryCap } from './finance'
+import { planBlocker } from './etat'
 import { formatMoney, roundMoney } from './value'
 import { teamRating } from './world'
 
@@ -49,7 +49,8 @@ export function clauseBlocker(state: GameState, p: Player, years?: number): stri
   const user = teamById(state, state.userTeamId)
   if (p.releaseClause > user.balance) return 'Dafür reicht dein Kontostand nicht.'
   if (years !== undefined && !signingYears(p).includes(years)) return 'Diese Vertragslaufzeit ist nicht möglich.'
-  if (payroll(state, user.id) + newSalary(p, years) > salaryCap(state, user)) return 'Das Gehalt sprengt dein Gehaltsbudget.'
+  const salary = newSalary(p, years)
+  return planBlocker(state, { pay: p.releaseClause, salaryNow: salary, salaryNext: salary })
   return null
 }
 

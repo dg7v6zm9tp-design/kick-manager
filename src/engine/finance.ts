@@ -1,7 +1,7 @@
 // Finanzen: Einnahmen, Ausgaben, Kontostand. Der Kontostand fällt nie unter 0;
 // was der eigene Verein nicht bezahlen kann, wird zur Verbindlichkeit (license.ts).
-// Alle Beträge skalieren mit dem Gehaltsbudget, damit das Spiel von der
-// untersten Kreisklasse bis zur Bundesliga funktioniert.
+// Alle Beträge skalieren mit der Wirtschaftskraft (team.economy), damit das Spiel
+// von der untersten Kreisklasse bis zur Bundesliga funktioniert.
 import type { GameState, LedgerKind, Team } from '../types'
 import { leagueOf } from './query'
 import { roundMoney } from './value'
@@ -24,7 +24,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   personal: 'Mitarbeiter',
   europa: 'Europapokal',
   akademie: 'Jugendakademie',
-  umbuchung: 'Umschichtung Gehaltsbudget',
+  umbuchung: 'Umschichtung (alt)',
   fans: 'Fanarbeit',
   fanartikel: 'Fanartikel',
   anlagen: 'Trainingsgelände und Fanshop',
@@ -37,15 +37,7 @@ export function payroll(state: Pick<GameState, 'players'>, teamId: string): numb
   return sum
 }
 
-/**
- * Gehaltsrahmen: Gehaltsbudget plus Umschichtung der laufenden Saison (nur eigener
- * Verein). Einnahmen und Kosten richten sich weiter nach dem Gehaltsbudget allein.
- */
-export function salaryCap(state: Pick<GameState, 'userTeamId' | 'budgetShift'>, team: Team): number {
-  return team.salaryBudget + (team.id === state.userTeamId ? (state.budgetShift ?? 0) : 0)
-}
-
-/** Anteil des Gehaltsbudgets, den Zuschauer, Fernsehgeld und Sponsoren zusammen decken */
+/** Anteil der Wirtschaftskraft, den Zuschauer, Fernsehgeld und Sponsoren zusammen decken */
 export const MEDIA_SHARE = 0.8
 
 /** Spielklasse und Spieltage der Liga eines Vereins */
@@ -168,15 +160,15 @@ export function expectedGate(team: Team, level: number, rounds: number): number 
   return (expectedAttendance(team, level, { capacity: baseCapacity(team) }) * ticketPrice(level) * rounds) / 2
 }
 
-/** Fernsehgeld bzw. Sponsoring pro Spieltag: deckt mit den Zuschauern das Gehaltsbudget */
+/** Fernsehgeld bzw. Sponsoring pro Spieltag: deckt mit den Zuschauern 80 % der Wirtschaftskraft */
 export function mediaMoney(team: Team, level: number, rounds: number): number {
-  const season = Math.max(team.salaryBudget * 0.1, team.salaryBudget * MEDIA_SHARE - expectedGate(team, level, rounds))
+  const season = Math.max(team.economy * 0.1, team.economy * MEDIA_SHARE - expectedGate(team, level, rounds))
   return roundMoney(season / rounds)
 }
 
 /** Siegprämie des Sponsors */
 export function winBonus(team: Team): number {
-  return roundMoney(team.salaryBudget * 0.012)
+  return roundMoney(team.economy * 0.012)
 }
 
 /** Anteil von Fernsehgeld bzw. Sponsoring, den der Hauptsponsor des eigenen Vereins stellt */
@@ -189,7 +181,7 @@ export function sponsorBase(team: Team, level: number, rounds: number): number {
 
 /** Prämie für den Tabellenplatz am Saisonende */
 export function placementBonus(team: Team, place: number, size: number): number {
-  return roundMoney(team.salaryBudget * (0.04 + (0.12 * (size - place)) / Math.max(1, size - 1)))
+  return roundMoney(team.economy * (0.04 + (0.12 * (size - place)) / Math.max(1, size - 1)))
 }
 
 /**
