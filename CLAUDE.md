@@ -414,3 +414,14 @@ Transfers, Live-Ticker.
   Elfmeterschütze (auch Erster im Elfmeterschießen), Freistoßschütze; ohne
   Vorgabe der Beste der Startelf. Im Spiel: etwa 0,3 Elfmeter (rund 78 % Treffer)
   und gut 1 direkter Freistoß (rund 8 %) je Partie; Training Taktik verbessert Standards.
+- Siegchance (src/engine/odds.ts, Anzeige src/components/Odds.tsx): Monte-Carlo mit der echten
+  Match-Engine. Vor dem Anpfiff 400 Durchläufe der Partie, wie sie angepfiffen würde
+  (nextMatchOddsInput: Liga über createMatchState, Pokal/Europapokal über createCupMatch), mit
+  neu gewürfelter Tagesform; Wechsel macht in allen Durchläufen der Co-Trainer. Live 300
+  Durchläufe ab dem aktuellen MatchState, neu alle 5 Minuten und bei Tor, Platzverweis, Wechsel,
+  Taktik, Verlängerung und jedem Elfmeter. Seeds je Durchlauf aus hashSeed(`odds:<Partie>` + Nummer),
+  nie der echte Spiel-Seed: gleiche Lage → gleiche Prognose, Taktikänderungen zeigen ihre Wirkung
+  ohne Rauschen. K.-o.: Weiterkommen, Sieg in 90 Min. / Verlängerung / Niederlage. Die Oberfläche
+  rechnet in Häppchen von 12 ms (setTimeout), Ergebnisse je Spielstand in einer WeakMap. Anzeige
+  auf der Übersicht (nächstes Spiel), in der Taktik (mit Veränderung gegenüber vorher) und im
+  Live-Spiel; percents() rundet auf zusammen genau 100.

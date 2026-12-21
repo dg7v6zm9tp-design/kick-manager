@@ -199,18 +199,23 @@ export function createMatchdayStates(state: GameState, userAutoSubs = false): Ma
   let userMatchId: string | null = null
   if (!md) return { states, userMatchId }
   for (const m of md) {
-    const seed = matchSeed(state, m)
-    const rng = createRng(seed ^ 0x5bd1e995)
-    const home = buildMatchSide(state, m.homeId, m.awayId, true, rng)
-    const away = buildMatchSide(state, m.awayId, m.homeId, false, rng)
-    const isUser = m.homeId === state.userTeamId || m.awayId === state.userTeamId
-    if (isUser) userMatchId = m.id
-    states[m.id] = createMatch(home, away, seed, {
-      autoSubsHome: !(isUser && m.homeId === state.userTeamId) || userAutoSubs,
-      autoSubsAway: !(isUser && m.awayId === state.userTeamId) || userAutoSubs,
-    })
+    if (m.homeId === state.userTeamId || m.awayId === state.userTeamId) userMatchId = m.id
+    states[m.id] = createMatchState(state, m, userAutoSubs)
   }
   return { states, userMatchId }
+}
+
+/** Bereitet eine Ligapartie vor; der eigene Verein wechselt nur mit `userAutoSubs` automatisch. */
+export function createMatchState(state: GameState, m: Match, userAutoSubs = false): MatchState {
+  const seed = matchSeed(state, m)
+  const rng = createRng(seed ^ 0x5bd1e995)
+  const home = buildMatchSide(state, m.homeId, m.awayId, true, rng)
+  const away = buildMatchSide(state, m.awayId, m.homeId, false, rng)
+  const isUser = m.homeId === state.userTeamId || m.awayId === state.userTeamId
+  return createMatch(home, away, seed, {
+    autoSubsHome: !(isUser && m.homeId === state.userTeamId) || userAutoSubs,
+    autoSubsAway: !(isUser && m.awayId === state.userTeamId) || userAutoSubs,
+  })
 }
 
 /** Für fremde Spiele nur die wichtigsten Ereignisse speichern */

@@ -3,6 +3,7 @@ import { Pitch } from '../components/Pitch'
 import { FitnessBar, FormMeter, PosBadge, StatusTag } from '../components/PlayerBits'
 import { Button, Card, Segmented, Title } from '../components/ui'
 import { FormationEditor } from '../components/FormationEditor'
+import { OddsBar, OddsInfo, useNextMatchOdds } from '../components/Odds'
 import { formationChoices, formationSlots } from '../engine/formations'
 import { fitnessOf, tiredStarters } from '../engine/fitness'
 import { bestFor, captainBonus, INSTRUCTIONS, INSTRUCTION_LIST, instructionOf, resolveRoles, ROLE_KEYS, ROLE_LABEL } from '../engine/instructions'
@@ -103,6 +104,7 @@ export function Tactics() {
             ))}
           </div>
           {team.tactics.pressing === 'hoch' && <p className="text-xs text-mut">Hohes Pressing erobert mehr Bälle, kostet aber Kondition.</p>}
+          <NextOdds />
         </Card>
 
 
@@ -201,6 +203,26 @@ export function Tactics() {
 }
 
 /** Spielanweisung: wie die Mannschaft angreift */
+/** Siegchance gegen den nächsten Gegner: rechnet nach jeder Änderung neu */
+function NextOdds() {
+  const game = useGame((s) => s.game)!
+  const { odds, pending, previous } = useNextMatchOdds(game, true)
+  const next = nextFixture(game)
+  if (!next || game.seasonEnded) return null
+  const m = next.kind === 'liga' ? next.match : next.tie
+  const opp = teamById(game, m.homeId === game.userTeamId ? m.awayId : m.homeId)
+  return (
+    <div className="grid gap-1 border-t border-line pt-3">
+      <div className="text-xs text-mut">
+        Siegchance gegen <b className="text-ink">{opp.name}</b> ({next.kind !== 'liga' && next.tie.neutral ? 'neutraler Ort' : m.homeId === game.userTeamId ? 'Heimspiel' : 'Auswärtsspiel'})
+        {pending && odds ? ' · rechnet neu …' : ''}
+      </div>
+      <OddsBar odds={odds} pending={pending} previous={previous} showGoals={false} />
+      <OddsInfo />
+    </div>
+  )
+}
+
 function InstructionCard() {
   const game = useGame((s) => s.game)!
   const tactics = teamById(game, game.userTeamId).tactics

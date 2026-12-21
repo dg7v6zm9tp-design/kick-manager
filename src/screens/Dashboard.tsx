@@ -4,6 +4,7 @@ import { FaceCrest } from '../components/Face'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchReportSheet } from '../components/MatchGrades'
 import { MatchLine } from '../components/MatchLine'
+import { OddsBar, OddsInfo, useNextMatchOdds } from '../components/Odds'
 import { PressCard } from '../components/PressCard'
 import { PreviewCard } from '../components/PreviewCard'
 import { DevelopmentCard } from '../components/DevelopmentCard'
@@ -247,6 +248,7 @@ export function Dashboard() {
     const label = f.kind === 'pokal' ? `${f.cup.name} · ${f.round.name}` : f.kind === 'europa' ? `${f.comp.name} · ${EURO_DATES[f.index].name}` : `Spieltag ${f.match.matchday}`
     const bg = f.kind === 'pokal' ? 'bg-[#5a4a12]' : f.kind === 'europa' ? 'bg-[#182a63]' : 'bg-grass-dark'
     const oppStyle = expectedStyle(game, opp.id, m.homeId === opp.id && !neutral)
+    const { odds, pending } = useNextMatchOdds(game)
     return (
       <section className={`overflow-hidden rounded-2xl ${bg}`}>
         <div className="bg-[repeating-linear-gradient(90deg,rgba(255,255,255,.05)_0_40px,transparent_40px_80px)] p-4">
@@ -266,6 +268,11 @@ export function Dashboard() {
           </div>
           <div className="mt-3 text-center text-sm text-white/80">
             {info} · spielt vermutlich {oppStyle}
+          </div>
+          <div className="mt-3 rounded-xl bg-black/25 px-3 pt-2 text-white">
+            <div className="mb-1 text-xs font-semibold text-white/80">Siegchance</div>
+            <OddsBar odds={odds} pending={pending} light />
+            <OddsInfo light />
           </div>
           <button onClick={() => go('taktik')} className="mx-auto mt-1 block min-h-9 px-2 text-xs font-semibold text-white/75 underline-offset-4 hover:underline">
             Training: {TRAINING[game.training].label} · ändern

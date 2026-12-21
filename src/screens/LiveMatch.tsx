@@ -3,6 +3,7 @@ import { Crest } from '../components/Crest'
 import { IconForward, IconPause, IconPlay } from '../components/Icons'
 import { MatchGrades, sortGradeEntries, type GradeEntry } from '../components/MatchGrades'
 import { MatchStatsView } from '../components/MatchStatsView'
+import { OddsBar, useOdds } from '../components/Odds'
 import { PosBadge } from '../components/PlayerBits'
 import { Button, Segmented, Tabs } from '../components/ui'
 import { formationChoices, formationLabel, formationSlots } from '../engine/formations'
@@ -11,6 +12,8 @@ import { fitnessOf } from '../engine/fitness'
 import { matchGrades, windows } from '../engine/grades'
 import { INSTRUCTIONS, INSTRUCTION_LIST, instructionOf } from '../engine/instructions'
 import { endMinute, MAX_SUBS, matchStats, type MatchState } from '../engine/match'
+import { LIVE_ODDS_RUNS, type OddsInput } from '../engine/odds'
+import { hashSeed } from '../engine/rng'
 import { teamById } from '../engine/season'
 import { useGame, type Speed } from '../store/game'
 import type { GameState, Instruction, MatchEventType, Player, PlayStyle, Pressing, Side, Team } from '../types'
@@ -49,6 +52,7 @@ export function LiveMatch() {
       <div className="mx-auto grid max-w-5xl gap-3 px-4 pt-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-3">
           <TopView st={st} home={home} away={away} speed={live.speed} />
+          {!st.finished && <LiveOdds st={st} side={live.userSide} matchId={live.userMatchId} />}
           <Conference game={game} />
           {!live.done && (
             <div className="flex flex-wrap items-center gap-2">
@@ -89,6 +93,39 @@ export function LiveMatch() {
         <Ticker st={st} game={game} guests={live.guests} home={home} away={away} round={live.title} seed={match.id} />
       </div>
     </div>
+  )
+}
+
+/**
+ * Siegchance ab dem aktuellen Spielstand. Neu gerechnet alle 5 Minuten und bei
+ * allem, was das Spiel verändert (Tor, Platzverweis, Wechsel, Taktik, Elfmeter).
+ */
+function LiveOdds({ st, side, matchId }: { st: MatchState; side: Side; matchId: string }) {
+  const own = st[side]
+  const key = [
+    st.minute === 0 ? 0 : Math.floor(st.minute / 5) + 1,
+    st.score.join(':'),
+    st.home.onPitch.length,
+    st.away.onPitch.length,
+    st.home.subsUsed,
+    st.away.subsUsed,
+    JSON.stringify(own.tactics),
+    st.extraTime,
+    st.shootout ? `${st.shootout.kicks}:${st.shootout.score.join(':')}` : '',
+  ].join('|')
+  const latest = useRef(st)
+  latest.current = st
+  // neu nur, wenn sich die Lage ändert (key), nicht in jeder Minute
+  const input = useMemo<OddsInput>(() => ({ start: latest.current, side, seed: hashSeed(`odds:${matchId}`) }), [key, side, matchId])
+  const { odds, pending } = useOdds(input, LIVE_ODDS_RUNS, true)
+  return (
+    <section className="grid gap-1.5 rounded-2xl bg-panel px-4 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-mut">
+        <span className="font-semibold text-ink">Siegchance live</span>
+        <span>{st.minute === 0 ? 'vor dem Anpfiff' : `ab dem Stand nach ${st.minute}. Min.`}</span>
+      </div>
+      <OddsBar odds={odds} pending={pending} showGoals={false} />
+    </section>
   )
 }
 
