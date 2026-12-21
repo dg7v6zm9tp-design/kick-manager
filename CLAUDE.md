@@ -289,6 +289,15 @@ Transfers, Live-Ticker.
   value.ts): +1 % je A-Länderspiel (max. 25 %), +0,4 % je Junioren-Länderspiel (max. 8 %).
   Gerade Jahre: WM (Jahr % 4 = 2) bzw. EM nach der Saison für A-Spieler aus GER/AUT/SUI
   (3–7 Spiele), zur neuen Saison mit Frische 82.
+- Ausstiegsklauseln (src/engine/clauses.ts, am Spieler als player.releaseClause): Im
+  Vertragsgespräch wahlweise 3×/2×/1,5× Marktwert für 5/10/15 % weniger Gehalt (auch unter
+  dem bisherigen); ein neuer Vertrag ohne Klausel streicht die alte, ein Wechsel ebenso.
+  Beim Öffnen jedes Fensters (Sommer nach dem KI-Markt, Winterpause) zieht ein Verein der
+  gleichen oder bis zu zwei Klassen höheren Liga mit genug Geld die Klausel mit Chance
+  (2,5 − Klausel/Marktwert) / 2, max. 75 % (eigener Zufall je Fenster, nie unter 18 Spieler).
+  KI-Spieler der eigenen Liga haben zu 20 % eine Klausel (1,8–3× Marktwert, fest je
+  Spieler, vergeben bei Karrierestart und Saisonwechsel); du kannst sie im offenen Fenster
+  ziehen – auch bei Stammspielern, der Verein kann nicht ablehnen.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

@@ -162,6 +162,7 @@ export function movePlayer(state: GameState, playerId: string, toTeamId: string 
   state.promises = state.promises.filter((pr) => pr.playerId !== playerId)
   p.salary = toTeamId ? newSalary(p) : p.salary
   p.contractYears = toTeamId ? 3 : 0
+  delete p.releaseClause
   p.shirt = toTeamId ? nextShirt(state, toTeamId, p.position) : 0
   p.yellowCount = 0
   for (const id of [fromId, toTeamId]) {
@@ -385,21 +386,40 @@ export function preferredYears(p: Player): number {
   return Math.min(want, allowed[allowed.length - 1])
 }
 
+/** Ausstiegsklauseln im Vertrag: Faktor auf den Marktwert und Gehaltsnachlass */
+export const CLAUSE_OPTIONS: { factor: number; discount: number }[] = [
+  { factor: 0, discount: 0 },
+  { factor: 3, discount: 0.05 },
+  { factor: 2, discount: 0.1 },
+  { factor: 1.5, discount: 0.15 },
+]
+
+/** Gehaltsnachlass für eine Ausstiegsklausel mit diesem Faktor (0 = keine Klausel) */
+export function clauseDiscount(factor: number): number {
+  return CLAUSE_OPTIONS.find((o) => o.factor === factor)?.discount ?? 0
+}
+
+/** Höhe der Ausstiegsklausel beim Abschluss */
+export function clauseAmount(p: Pick<Player, 'marketValue'>, factor: number): number {
+  return factor > 0 ? roundMoney(Math.max(1_000, p.marketValue * factor)) : 0
+}
+
 /**
  * Mindestgehalt, für das der Spieler unterschreibt: Marktgehalt, unzufriedene
  * Spieler wollen mehr (bis +16 %), sehr zufriedene geben etwas nach (bis −8 %),
- * jede Saison Abstand zur Wunschlaufzeit kostet 6 %. Nie weniger als bisher.
+ * jede Saison Abstand zur Wunschlaufzeit kostet 6 %. Nie weniger als bisher –
+ * außer mit Ausstiegsklausel (5/10/15 % Nachlass).
  */
-export function contractDemand(p: Player, years: number): number {
+export function contractDemand(p: Player, years: number, clause = 0): number {
   const mood = 1 + Math.max(-0.08, Math.min(0.16, (MORALE_DEFAULT - moraleOf(p)) / 250))
   const base = Math.max(p.salary, salaryFor(p.strength, p.age) * 1.05 * mood)
-  return roundSalary(base * (1 + 0.06 * Math.abs(years - preferredYears(p))))
+  return roundSalary(base * (1 + 0.06 * Math.abs(years - preferredYears(p))) * (1 - clauseDiscount(clause)))
 }
 
 /** Erste Forderung des Beraters: 5–13 % über dem Mindestgehalt (fest je Spieler und Saison) */
-export function contractAsk(state: Pick<GameState, 'season'>, p: Player, years: number): number {
+export function contractAsk(state: Pick<GameState, 'season'>, p: Player, years: number, clause = 0): number {
   const spread = 0.05 + (hashSeed(`${p.id}:${state.season.number}`) % 9) / 100
-  return roundSalary(contractDemand(p, years) * (1 + spread))
+  return roundSalary(contractDemand(p, years, clause) * (1 + spread))
 }
 
 export function contractTalk(state: Pick<GameState, 'contractTalks'>, playerId: string): ContractTalk | undefined {
@@ -419,12 +439,16 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
   return null
 }
 
-function sign(state: GameState, p: Player, salary: number, years: number): string {
+function sign(state: GameState, p: Player, salary: number, years: number, clause = 0): string {
   p.salary = salary
   p.contractYears += years
+  // Der neue Vertrag ersetzt eine alte Klausel
+  if (clause > 0) p.releaseClause = clauseAmount(p, clause)
+  else delete p.releaseClause
   state.contractTalks = state.contractTalks.filter((t) => t.playerId !== p.id)
   changeMorale(state, p, 8)
-  return `${playerName(p)} verlängert um ${years === 1 ? 'eine Saison' : `${years} Saisons`} (${fmt(salary)} pro Saison).`
+  const extra = p.releaseClause ? `, Ausstiegsklausel ${fmt(p.releaseClause)}` : ''
+  return `${playerName(p)} verlängert um ${years === 1 ? 'eine Saison' : `${years} Saisons`} (${fmt(salary)} pro Saison${extra}).`
 }
 
 /**
@@ -432,15 +456,15 @@ function sign(state: GameState, p: Player, salary: number, years: number): strin
  * Mindestforderung, darunter Gegenforderung (ab 92 %) oder Absage.
  * Nach drei gescheiterten Angeboten bricht er die Gespräche ab.
  */
-export function offerContract(prev: GameState, playerId: string, salary: number, years: number): TransferResult {
+export function offerContract(prev: GameState, playerId: string, salary: number, years: number, clause = 0): TransferResult {
   const p0 = prev.players[playerId]
   if (!p0) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
   const blocker = extensionBlocker(prev, p0, years, salary)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
   const p = state.players[playerId]
-  const demand = contractDemand(p, years)
-  if (salary >= demand) return { state, outcome: 'angenommen', message: sign(state, p, salary, years) }
+  const demand = contractDemand(p, years, clause)
+  if (salary >= demand) return { state, outcome: 'angenommen', message: sign(state, p, salary, years, clause) }
   let talk = contractTalk(state, playerId)
   if (!talk) {
     talk = { playerId, season: state.season.number, attempts: 0 }
@@ -449,7 +473,7 @@ export function offerContract(prev: GameState, playerId: string, salary: number,
   talk.attempts++
   const last = talk.attempts >= MAX_CONTRACT_OFFERS
   if (salary >= demand * COUNTER_SHARE) {
-    talk.counter = { salary: demand, years }
+    talk.counter = clause > 0 ? { salary: demand, years, clause } : { salary: demand, years }
     if (last) talk.closed = true
     return {
       state,
@@ -474,19 +498,19 @@ export function acceptContractCounter(prev: GameState, playerId: string): Transf
   const talk = contractTalk(prev, playerId)
   const p0 = prev.players[playerId]
   if (!talk?.counter || !p0) return { state: prev, outcome: 'fehler', message: 'Es liegt keine Forderung vor.' }
-  const { salary, years } = talk.counter
+  const { salary, years, clause = 0 } = talk.counter
   const open = { ...prev, contractTalks: prev.contractTalks.map((t) => (t.playerId === playerId ? { ...t, closed: false } : t)) }
   const blocker = extensionBlocker(open, p0, years, salary)
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
-  return { state, outcome: 'angenommen', message: sign(state, state.players[playerId], salary, years) }
+  return { state, outcome: 'angenommen', message: sign(state, state.players[playerId], salary, years, clause) }
 }
 
 /** Verlängerung zur ersten Forderung des Beraters (wird immer angenommen) */
-export function extendContract(prev: GameState, playerId: string, years: number): TransferResult {
+export function extendContract(prev: GameState, playerId: string, years: number, clause = 0): TransferResult {
   const p = prev.players[playerId]
   if (!p) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
-  return offerContract(prev, playerId, contractAsk(prev, p, years), years)
+  return offerContract(prev, playerId, contractAsk(prev, p, years, clause), years, clause)
 }
 
 /** Fenster schließt: offene Angebote verfallen, Verhandlungen enden */

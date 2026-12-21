@@ -13,6 +13,7 @@ import { assignSlot, autoLineup, remapLineup, repairLineup, swapSlots } from '..
 import { changeTactics, runToEnd, stepMinute, substitute, type MatchState } from '../engine/match'
 import { startNewSeason } from '../engine/newseason'
 import { exerciseOption, lendPlayer, loanIn } from '../engine/loans'
+import { payClause } from '../engine/clauses'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
 import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, upgradeAcademy } from '../engine/youth'
@@ -160,7 +161,8 @@ export interface GameStore {
   answerOffer: (offerId: string, accept: boolean) => TransferFeedback
   offerPlayer: (playerId: string) => TransferFeedback
   extend: (playerId: string, years: number) => TransferFeedback
-  offerContract: (playerId: string, salary: number, years: number) => TransferFeedback
+  offerContract: (playerId: string, salary: number, years: number, clause?: number) => TransferFeedback
+  payClause: (playerId: string) => TransferFeedback
   takeContractCounter: (playerId: string) => TransferFeedback
   answerPress: (questionId: string, answer: number) => string
   hireStaff: (role: StaffRole, level: number) => TransferFeedback
@@ -422,7 +424,8 @@ export const useGame = create<GameStore>((set, get) => ({
   answerOffer: (offerId, accept) => applyTransfer(set, get, (g) => respondToOffer(g, offerId, accept)),
   offerPlayer: (playerId) => applyTransfer(set, get, (g) => requestOffer(g, playerId)),
   extend: (playerId, years) => applyTransfer(set, get, (g) => extendContract(g, playerId, years)),
-  offerContract: (playerId, salary, years) => applyTransfer(set, get, (g) => offerContract(g, playerId, salary, years)),
+  offerContract: (playerId, salary, years, clause = 0) => applyTransfer(set, get, (g) => offerContract(g, playerId, salary, years, clause)),
+  payClause: (playerId) => applyTransfer(set, get, (g) => payClause(g, playerId)),
   takeContractCounter: (playerId) => applyTransfer(set, get, (g) => acceptContractCounter(g, playerId)),
   hireStaff: (role, level) => applyTransfer(set, get, (g) => setStaff(g, role, level)),
   answerPress: (questionId, answer) => {

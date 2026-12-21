@@ -268,6 +268,7 @@ export function endLoans(state: GameState): LoanReturn {
     delete p.loan
     if (!state.teams.some((t) => t.id === fromId)) {
       p.teamId = null
+      delete p.releaseClause
       continue
     }
     shift(state, p, fromId)

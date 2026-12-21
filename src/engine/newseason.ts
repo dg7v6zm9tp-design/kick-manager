@@ -20,6 +20,7 @@ import { makePreview, previewNews } from './preview'
 import { resetDevelopment } from './development'
 import { coachesNewSeason } from './coaches'
 import { endLoans } from './loans'
+import { assignClauses, triggerClauses } from './clauses'
 import { tournamentFatigue } from './nations'
 import { renewYouthScout, setupYouth, youthIdOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
@@ -236,12 +237,14 @@ export function startNewSeason(prev: GameState): GameState {
         // neuer Vertrag, der in der kommenden Saison noch nicht ausläuft
         p.contractYears = Math.min(maxYears, rng.int(1, 3))
         p.salary = salaryFor(p.strength, p.age)
+        delete p.releaseClause
       } else {
         if (team.id === userId) userNews.push({ text: `Der Vertrag von ${playerName(p)} ist ausgelaufen – er verlässt den Verein.`, kind: 'transfer' })
         if (p.id === favorite?.id) favoriteLeft = true
         p.teamId = null
         p.shirt = 0
         p.contractYears = 0
+        delete p.releaseClause
       }
     }
   }
@@ -407,6 +410,9 @@ export function startNewSeason(prev: GameState): GameState {
   // Sommerfenster der KI-Vereine; der Ticker behält die letzte Saison
   trimTicker(state)
   aiMarket(state, rng)
+  // Vereine ziehen Ausstiegsklauseln eigener Spieler; KI-Spieler bekommen ihre Klauseln
+  for (const text of triggerClauses(state)) push(text, 'transfer')
+  assignClauses(state)
 
   // Saisonvorschau nach dem Sommerfenster
   state.preview = makePreview(state)

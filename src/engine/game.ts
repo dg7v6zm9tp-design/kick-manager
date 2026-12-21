@@ -15,6 +15,7 @@ import { objectiveFor } from './season'
 import { emptyStats } from './stats'
 import { generateIncomingOffers } from './transfers'
 import { createWorld, scheduleLeagues, syncDetail } from './world'
+import { assignClauses } from './clauses'
 
 export const SAVE_VERSION = 3
 /** Erste Saison: 2025/26 */
@@ -95,6 +96,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   const ids = { next: (prefix: string) => `${prefix}${state.nextId++}` }
   scheduleLeagues(state.leagues, rng, ids)
   syncDetail(state, rng, ids)
+  assignClauses(state)
   state.season.objective = objectiveFor(state, userTeamId)
   state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level
   createCups(state, rng)

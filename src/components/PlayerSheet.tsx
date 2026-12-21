@@ -131,6 +131,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
                 : p.contractYears === 0
                   ? 'endet zum Saisonende'
                   : `noch ${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`}
+            {!youth && p.releaseClause !== undefined && <span className="block text-xs text-mut">Klausel {formatMoney(p.releaseClause)}</span>}
           </Item>
         </dl>
         <IntlLine game={game} player={p} />

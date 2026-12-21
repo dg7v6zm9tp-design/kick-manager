@@ -2,6 +2,8 @@ import { useState } from 'react'
 import {
   askingPrice,
   buyBlocker,
+  CLAUSE_OPTIONS,
+  clauseAmount,
   contractAsk,
   contractTalk,
   extensionBlocker,
@@ -15,6 +17,7 @@ import {
 } from '../engine/transfers'
 import { FAVORITE_SALE, fanFavorite } from '../engine/fans'
 import { lendBlocker, lendTargets, loanInBlocker, loanInTerms, optionBlocker } from '../engine/loans'
+import { clauseBlocker, clauseRisk } from '../engine/clauses'
 import { leagueById, teamById } from '../engine/query'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
@@ -65,6 +68,7 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
     return (
       <div className="grid gap-2">
         <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">Der Verein gibt den Spieler derzeit nicht ab.</p>
+        <ClauseActions game={game} player={player} onResult={setFb} />
         <LoanInActions game={game} player={player} onResult={setFb} />
       </div>
     )
@@ -76,6 +80,7 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
       <div className="text-sm">
         Forderung <b>{formatMoney(asking)}</b> · Gehalt im neuen Vertrag <b>{formatMoney(newSalary(player))}</b>/Saison
       </div>
+      <ClauseActions game={game} player={player} onResult={setFb} inline />
       {!window.open && <p className="text-sm text-mut">{window.label}</p>}
       <label className="grid gap-1 text-sm">
         <span className="text-xs text-mut">Dein Gebot in Euro</span>
@@ -111,6 +116,52 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
       <Feedback fb={fb} />
       <LoanInActions game={game} player={player} onResult={setFb} />
     </div>
+  )
+}
+
+/** Ausstiegsklausel eines KI-Spielers ziehen: fester Preis, der Verein kann nicht ablehnen */
+function ClauseActions({ game, player, onResult, inline = false }: { game: GameState; player: Player; onResult: (fb: TransferFeedback) => void; inline?: boolean }) {
+  const pay = useGame((s) => s.payClause)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  if (player.releaseClause === undefined || !player.teamId || player.teamId === game.userTeamId) return null
+  const blocker = clauseBlocker(game, player)
+  const window = transferWindow(game)
+  return (
+    <div className={`grid gap-2 ${inline ? 'border-b border-line pb-2' : 'rounded-2xl bg-panel2 p-3'}`}>
+      <div className="text-sm">
+        <b>Ausstiegsklausel {formatMoney(player.releaseClause)}</b> – dafür muss der Verein ihn ziehen lassen.
+      </div>
+      {blocker && window.open && <p className="text-sm text-loss">{blocker}</p>}
+      <Button
+        variant="ghost"
+        className="border border-line"
+        disabled={!!blocker}
+        onClick={() => {
+          const r = pay(player.id)
+          if (r.outcome === 'angenommen') onResult(r)
+          else setFb(r)
+        }}
+      >
+        Klausel ziehen: {formatMoney(player.releaseClause)}
+      </Button>
+      <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Ausstiegsklausel eines eigenen Spielers mit dem Risiko je Fenster */
+function OwnClauseNote({ player }: { player: Player }) {
+  if (player.releaseClause === undefined) return null
+  const risk = clauseRisk(player)
+  const level = risk >= 0.4 ? 'hoch' : risk >= 0.15 ? 'mittel' : 'gering'
+  return (
+    <p className="text-sm">
+      <b>Ausstiegsklausel {formatMoney(player.releaseClause)}</b>
+      <span className="text-mut">
+        {' '}
+        – ein Verein kann ihn dafür in jedem Transferfenster holen. Risiko: {level} ({Math.round(risk * 100)} % je Fenster).
+      </span>
+    </p>
   )
 }
 
@@ -284,6 +335,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
           <span>Er ist der Publikumsliebling. Ein Verkauf kostet {-FAVORITE_SALE} Punkte Fanstimmung und kann einen Protest auslösen.</span>
         </p>
       )}
+      <OwnClauseNote player={player} />
       <ContractActions game={game} player={player} />
       {offer ? (
         <>
@@ -326,13 +378,14 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
   const allowed = extensionYears(player)
   const [years, setYears] = useState(() => preferredYears(player) || 1)
   const [step, setStep] = useState(OFFER_STEPS.length - 3)
+  const [clause, setClause] = useState(0)
   if (player.teamId !== game.userTeamId) return null
   if (player.contractYears >= 2) return <Feedback fb={fb} />
   if (allowed.length === 0) {
     return <p className="text-sm text-mut">{player.age} Jahre – der Spieler beendet nach Vertragsende seine Karriere.</p>
   }
   const y = allowed.includes(years) ? years : allowed[allowed.length - 1]
-  const ask = contractAsk(game, player, y)
+  const ask = contractAsk(game, player, y, clause)
   const amount = roundSalary((ask * OFFER_STEPS[step]) / 100)
   const talk = contractTalk(game, player.id)
   const blocker = extensionBlocker(game, player, y, amount)
@@ -378,6 +431,27 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
         </div>
       </div>
       <div className="grid gap-1">
+        <span className="text-xs text-mut">Ausstiegsklausel (weniger Gehalt, aber ein Verein kann ihn zum festen Preis holen)</span>
+        <div className="grid grid-cols-4 gap-1" role="group" aria-label="Ausstiegsklausel">
+          {CLAUSE_OPTIONS.map((o) => (
+            <button
+              key={o.factor}
+              aria-pressed={clause === o.factor}
+              onClick={() => setClause(o.factor)}
+              className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${clause === o.factor ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+            >
+              {o.factor === 0 ? 'Keine' : `${String(o.factor).replace('.', ',')}× MW`}
+              {o.discount > 0 && <span className="block text-[11px] font-normal">−{Math.round(o.discount * 100)} %</span>}
+            </button>
+          ))}
+        </div>
+        {clause > 0 && (
+          <span className="text-xs text-mut">
+            Klausel: {formatMoney(clauseAmount(player, clause))} (Marktwert {formatMoney(player.marketValue)})
+          </span>
+        )}
+      </div>
+      <div className="grid gap-1">
         <span className="text-xs text-mut">
           Forderung bei dieser Laufzeit: {formatMoney(ask)}/Saison · dein Angebot ({String(OFFER_STEPS[step]).replace('.', ',')} %):
         </span>
@@ -397,12 +471,13 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
           </Button>
         </div>
       </div>
-      <Button disabled={!!blocker} onClick={() => setFb(offer(player.id, amount, y))}>
+      <Button disabled={!!blocker} onClick={() => setFb(offer(player.id, amount, y, clause))}>
         Angebot machen
       </Button>
       {counter && (
         <Button variant="ghost" className="bg-panel" onClick={() => setFb(takeCounter(player.id))}>
           Forderung annehmen: {formatMoney(counter.salary)} · {counter.years === 1 ? '1 Saison' : `${counter.years} Saisons`}
+          {counter.clause ? ` · Klausel ${String(counter.clause).replace('.', ',')}× MW` : ''}
         </Button>
       )}
       {blocker && <p className="text-xs text-loss">{blocker}</p>}

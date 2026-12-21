@@ -31,6 +31,7 @@ import { advanceYouth, youthIdOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { internationalBreak, isBreakRound, playTournament } from './nations'
+import { triggerClauses } from './clauses'
 import { loanReminders } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
@@ -477,7 +478,10 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
     generateIncomingOffers(state, undefined, rng)
   }
   // Winterfenster der KI-Vereine
-  if (league.played === wb) aiMarket(state, rng)
+  if (league.played === wb) {
+    aiMarket(state, rng)
+    for (const text of triggerClauses(state)) state.news.push(newsItem(state, text, 'transfer'))
+  }
   if (rumorsDue(state)) spreadRumors(state, rng)
   if (league.played >= league.matchdays.length) {
     endSeason(state, rng)

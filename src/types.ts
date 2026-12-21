@@ -76,6 +76,8 @@ export interface Player {
   loan?: Loan
   /** Länderspiele (fehlt = nie nominiert) */
   intl?: IntlRecord
+  /** Ausstiegsklausel in Euro: Für diese Ablöse darf er im offenen Fenster wechseln */
+  releaseClause?: number
 }
 
 export type IntlLevel = 'A' | 'U21' | 'U19'
@@ -678,8 +680,8 @@ export interface ContractTalk {
   season: number
   /** gescheiterte Angebote */
   attempts: number
-  /** Gegenforderung des Spielers */
-  counter?: { salary: number; years: number }
+  /** Gegenforderung des Spielers (clause: Faktor der Ausstiegsklausel, 0 = keine) */
+  counter?: { salary: number; years: number; clause?: number }
   /** Gespräche bis Saisonende abgebrochen */
   closed?: boolean
 }
