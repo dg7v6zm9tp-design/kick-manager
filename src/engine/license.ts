@@ -9,7 +9,7 @@ import type { GameState, LicenseStatus, Transition } from '../types'
 import { payroll, salaryCap } from './finance'
 import { leagueById, newsItem, teamById, userLeague } from './query'
 import { formatMoney, roundMoney } from './value'
-import { homeLeagues, leagueIdOf, POOL_EXTERN, regionalligaOf } from './world'
+import { leagueIdOf, POOL_EXTERN } from './world'
 
 /** Höchste Spielklasse ohne Lizenzpflicht ist die Regionalliga (4) */
 export const LICENSE_MAX_LEVEL = 3
@@ -114,11 +114,10 @@ export function checkLicense(state: GameState, transition: Transition): LicenseS
     )
     return 'auflagen'
   }
-  // verweigert: eine Klasse tiefer als sportlich erreicht; aus der 3. Liga in die eigene Regionalliga
+  // verweigert: eine Klasse tiefer als sportlich erreicht; aus der 3. Liga in die Regionalliga
+  // der gewählten Region – auch Vereine aus anderen Regionen, denn nur diese wird gespielt
   const forced = target + 1
-  const team = teamById(state, userId)
   if (forced === current) delete transition.moves[userId]
-  else if (forced === 4 && regionalligaOf(team) !== homeLeagues(state.bezirk).rl) transition.moves[userId] = POOL_EXTERN
   else transition.moves[userId] = leagueIdOf(forced)
   transition.userMove = forced < current ? 'auf' : forced > current ? 'ab' : null
   state.news.push(

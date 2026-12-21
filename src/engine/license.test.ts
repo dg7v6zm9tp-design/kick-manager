@@ -145,8 +145,7 @@ describe('Lizenzprüfung', () => {
     expect(licenseVerdict(g).status).toBe('verweigert')
     const t: Transition = structuredClone(stay)
     expect(checkLicense(g, t)).toBe('verweigert')
-    const home = regionalligaOf(teamById(g, g.userTeamId)) === homeLeagues(g.bezirk).rl
-    expect(t.moves[g.userTeamId]).toBe(home ? leagueIdOf(4) : POOL_EXTERN)
+    expect(t.moves[g.userTeamId]).toBe(leagueIdOf(4))
     expect(t.userMove).toBe('ab')
     expect(g.news.at(-1)?.text).toMatch(/Lizenz verweigert/)
 
@@ -180,13 +179,23 @@ describe('Lizenzprüfung', () => {
     expect(licenseRelevant(next)).toBe(true)
   })
 
-  it('verweigerte Lizenz eines Vereins aus einer anderen Region: Abstieg in dessen Regionalliga', () => {
+  // Früher ging ein Verein aus einer anderen Region ins Sammelbecken seiner Regionalliga –
+  // die wird aber nicht gespielt, und der Saisonwechsel brach ab. Wie beim Abstieg aus der
+  // Regionalliga geht der eigene Verein deshalb in die Liga der gewählten Region.
+  it('verweigerte Lizenz eines Vereins aus einer anderen Region: Abstieg in die Regionalliga der Region', { timeout: 90_000 }, () => {
     let g = makeCareer(4, 3, 0)
     for (let pick = 1; regionalligaOf(teamById(g, g.userTeamId)) === homeLeagues(g.bezirk).rl; pick++) g = makeCareer(4, 3, pick)
-    setMoney(g, 0, payroll(g, g.userTeamId) * 2)
-    const t: Transition = structuredClone(stay)
-    checkLicense(g, t)
-    expect(t.moves[g.userTeamId]).toBe(POOL_EXTERN)
+    const end = finishSeason(g)
+    const t = structuredClone(end.transition!)
+    delete t.moves[end.userTeamId]
+    t.userMove = null
+    setMoney(end, 0, payroll(end, end.userTeamId) * 2)
+    expect(checkLicense(end, t)).toBe('verweigert')
+    expect(t.moves[end.userTeamId]).toBe(leagueIdOf(4))
+    expect(t.moves[end.userTeamId]).not.toBe(POOL_EXTERN)
+    end.transition = t
+    const next = startNewSeason(end)
+    expect(userLeague(next).level).toBe(4)
   })
 
   it('Punktabzüge gelten nur für die laufende Saison', () => {

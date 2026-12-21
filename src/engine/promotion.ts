@@ -100,7 +100,7 @@ export function computeTransition(state: GameState, rng: Rng): Transition {
     for (const id of down) {
       const team = teamById(state, id)
       if (l.level === LOWEST_LEVEL) moves[id] = OUT
-      else if (l.level === 3 && regionalligaOf(team) !== home.rl) moves[id] = POOL_EXTERN
+      else if (l.level === 3 && regionalligaOf(team) !== home.rl && id !== user.id) moves[id] = POOL_EXTERN
       else if (l.level === 4 && team.oberliga && team.oberliga !== home.oberliga && id !== user.id) moves[id] = POOL_OBERLIGA
       else moves[id] = leagueIdOf(l.level + 1)
     }

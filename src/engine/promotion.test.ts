@@ -6,7 +6,7 @@ import { leagueById, squadOf, teamById, userLeague } from './query'
 import { createRng } from './rng'
 import { leagueTable } from './table'
 import { finishSeason, makeCareer } from './testkit'
-import { leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_EXTERN, POOL_OBERLIGA, regionalligaOf, senior } from './world'
+import { homeLeagues, leagueIdOf, levelDef, LOWEST_LEVEL, OUT, POOL_EXTERN, POOL_OBERLIGA, regionalligaOf, senior } from './world'
 import { YOUTH_LEAGUE_ID, youthIdOf } from './youth'
 import { POOL_EUROPA } from './euro'
 
@@ -96,6 +96,17 @@ describe('Auf- und Abstieg', () => {
       if (to === OUT) expect(next.teams.some((t) => t.id === id)).toBe(false)
       else expect(teamById(next, id).leagueId).toBe(to)
     }
+  })
+
+  it('Abstieg aus der 3. Liga, Verein aus einer anderen Region: Regionalliga der gewählten Region', { timeout: 90_000 }, () => {
+    let g = makeCareer(4, 3, 0)
+    for (let pick = 1; regionalligaOf(teamById(g, g.userTeamId)) === homeLeagues(g.bezirk).rl; pick++) g = makeCareer(4, 3, pick)
+    const rigged = rig(finishSeason(g), false)
+    rigged.transition = computeTransition(rigged, createRng(1))
+    expect(rigged.transition.userMove).toBe('ab')
+    expect(rigged.transition.moves[rigged.userTeamId]).toBe(leagueIdOf(4))
+    const next = startNewSeason(rigged)
+    expect(userLeague(next).level).toBe(4)
   })
 
   it('eigener Aufstieg: neue Liga, Kader bleibt, Gegner bekommen Kader', () => {
