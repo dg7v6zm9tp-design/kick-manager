@@ -9,7 +9,9 @@ import { gatePrice, LEDGER_LABEL, mediaKind, mediaMoney, payroll, salaryCap, sea
 import { userLeague } from '../engine/query'
 import { teamById } from '../engine/season'
 import { formatMoney, formatPrice } from '../engine/value'
-import { CUP_RAISE, EURO_RAISE, GOAL_MET_RAISE, GOAL_MISSED_CUT, MAX_HEADROOM, PROFIT_CAP, PROFIT_SHARE, TITLE_RAISE, wagePlan } from '../engine/wages'
+import { CUP_RAISE, EURO_RAISE, GOAL_MET_RAISE, GOAL_MISSED_CUT, MAX_HEADROOM, PROFIT_CAP, PROFIT_SHARE, TITLE_RAISE } from '../engine/wages'
+import { wagePlan } from '../engine/wageplan'
+import { NextSeasonBox } from '../components/NextSeasonBox'
 import { playerName } from '../engine/query'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState } from '../types'
@@ -147,6 +149,7 @@ function WagePlanCard({ game }: { game: GameState }) {
           )}
         </div>
       </div>
+      {plan.next && <NextSeasonBox next={plan.next} />}
       {shown.length > 0 && (
         <ul className="grid gap-1 text-sm" aria-label="Auslaufende Verträge">
           {shown.map(({ player, ask }) => (

@@ -5,6 +5,7 @@ import { PlayerAvatar } from '../components/Face'
 import { PreviewReviewCard } from '../components/PreviewCard'
 import { DevelopmentCard } from '../components/DevelopmentCard'
 import { ContractActions } from '../components/TransferActions'
+import { NextSeasonBox } from '../components/NextSeasonBox'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { leagueById, leagueOf } from '../engine/query'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
@@ -14,6 +15,7 @@ import { describeEuroResult } from '../engine/euro'
 import { MAX_SQUAD } from '../engine/transfers'
 import { leavingYouth } from '../engine/youth'
 import { destinationName } from '../engine/world'
+import { nextSeasonView } from '../engine/wages'
 import { useGame } from '../store/game'
 import type { GameState, PlayoffResult, SeasonSummary } from '../types'
 import { IconTable } from '../components/Icons'
@@ -27,6 +29,8 @@ export function SeasonEnd() {
   const newSetup = useGame((s) => s.newSetup)
   const newSeason = useGame((s) => s.newSeason)
   const takeJob = useGame((s) => s.takeJob)
+  // Wer hier verlängert, bleibt mit seiner Rückmeldung in der Liste stehen
+  const [listed] = useState(() => new Set(Object.values(game.players).filter((p) => p.teamId === game.userTeamId && p.contractYears === 0).map((p) => p.id)))
   const summary = game.history.find((h) => h.season === game.season.number)
   if (!summary || !game.seasonEnded) {
     return (
@@ -45,7 +49,14 @@ export function SeasonEnd() {
   const t = game.transition
   const nextLeagueId = t?.moves[oldTeam.id]
   const nextLeague = nextLeagueId ? leagueById(game, nextLeagueId) : undefined
-  const expiring = game.gameOver || switched ? [] : squadOf(game, game.userTeamId).filter((p) => p.contractYears === 0).sort((a, b) => b.strength - a.strength)
+  // Leihspieler gehen ohnehin zu ihren Vereinen zurück
+  const expiring =
+    game.gameOver || switched
+      ? []
+      : squadOf(game, game.userTeamId)
+          .filter((p) => !p.loan && (p.contractYears === 0 || listed.has(p.id)))
+          .sort((a, b) => b.strength - a.strength)
+  const next = nextSeasonView(game)
   const headline = summary.move === 'auf' ? 'Aufstieg!' : summary.move === 'ab' ? 'Abstieg' : summary.place === 1 ? 'Meister!' : `Platz ${summary.place} von ${table.length}`
   const good = summary.objectiveMet && !summary.dismissed
 
@@ -111,6 +122,7 @@ export function SeasonEnd() {
           ) : (
             <>
               <p className="text-sm text-mut">Diese Spieler verlassen den Verein, wenn du nicht verlängerst. Spieler ab 34 können ihre Karriere beenden.</p>
+              {next && <NextSeasonBox next={next} />}
               <ul className="grid gap-2">
                 {expiring.map((p) => (
                   <li key={p.id} className="grid gap-2 rounded-xl bg-panel2 p-3">

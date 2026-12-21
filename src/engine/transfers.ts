@@ -8,6 +8,7 @@ import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
+import { nextSeasonView } from './wages'
 
 export const MIN_SQUAD = 18
 export const MAX_SQUAD = 25
@@ -492,6 +493,15 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
   if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
   const user = teamById(state, state.userTeamId)
   const pay = salary ?? contractAsk(state, p, years)
+  // Nach dem letzten Spieltag zählt schon die neue Saison: ohne Abgänge und Leihspieler,
+  // mit dem Budget, das der Verein voraussichtlich bekommt
+  const next = nextSeasonView(state, p.id)
+  if (next) {
+    if (next.payroll + pay > next.budget) {
+      return `Das neue Gehalt sprengt dein Gehaltsbudget für die neue Saison (voraussichtlich ${fmt(next.budget)}, frei ${fmt(Math.max(0, next.budget - next.payroll))}).`
+    }
+    return null
+  }
   if (payroll(state, user.id) - p.salary + pay > salaryCap(state, user)) return 'Das neue Gehalt sprengt dein Gehaltsbudget.'
   return null
 }

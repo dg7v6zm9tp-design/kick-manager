@@ -25,6 +25,7 @@ import { lendBlocker, lendTargets, loanInBlocker, loanInTerms, optionBlocker } f
 import { clauseBlocker, clauseRisk } from '../engine/clauses'
 import { leagueById, teamById } from '../engine/query'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
+import { nextSeasonView } from '../engine/wages'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { FavoriteMark } from './PlayerBits'
@@ -452,6 +453,14 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
     player.contractYears === 0
       ? 'Vertrag endet zum Saisonende.'
       : `Vertrag läuft noch ${player.contractYears === 1 ? 'eine Saison' : `${player.contractYears} Saisons`}.`
+  // Nach dem letzten Spieltag wird gegen Kader und Budget der neuen Saison gerechnet
+  const next = nextSeasonView(game, player.id)
+  const nextHint = next && (
+    <p className="text-xs text-mut">
+      Gerechnet wird schon mit der neuen Saison: Budget voraussichtlich <b className="whitespace-nowrap">{formatMoney(next.budget)}</b>, frei für ihn{' '}
+      <b className="whitespace-nowrap">{formatMoney(Math.max(0, next.budget - next.payroll))}</b>.
+    </p>
+  )
 
   if (!open) {
     return (
@@ -464,6 +473,7 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
             Verhandeln
           </Button>
         </div>
+        {nextHint}
         {(player.wantsOut || (talk?.closed && !counter)) && <p className="text-xs text-loss">{extensionBlocker(game, player, y)}</p>}
         <Feedback fb={fb} />
       </div>
@@ -475,6 +485,7 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
       <div className="text-sm">
         {status} Wunschlaufzeit: <b>{wish === 1 ? '1 Saison' : `${wish} Saisons`}</b>, aktuelles Gehalt {formatMoney(player.salary)}.
       </div>
+      {nextHint}
       <div className="grid gap-1">
         <span className="text-xs text-mut">
           Verlängerung um · danach noch {player.contractYears + y} {seasons(player.contractYears + y)} (höchstens {MAX_CONTRACT_YEARS})

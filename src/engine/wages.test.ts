@@ -6,7 +6,7 @@ import { computeTransition } from './promotion'
 import { squadOf, teamById, userLeague } from './query'
 import { createRng } from './rng'
 import { finishSeason, makeCareer, makePlayer } from './testkit'
-import { contractDemand, preferredYears, salaryFloor, VETERAN_CUT } from './transfers'
+import { contractAsk, contractDemand, extensionBlocker, offerContract, preferredYears, salaryFloor, VETERAN_CUT } from './transfers'
 import { roundMoney, salaryFor } from './value'
 import {
   budgetAfterPromotion,
@@ -14,14 +14,18 @@ import {
   describeRaises,
   MAX_HEADROOM,
   MIN_HEADROOM,
+  nextSeasonBudget,
+  nextSeasonPayroll,
+  nextSeasonView,
   PROFIT_CAP,
   PROFIT_SHARE,
   profitRaise,
   seasonSurplus,
   START_HEADROOM,
   successRaises,
-  wagePlan,
 } from './wages'
+import { wagePlan } from './wageplan'
+import { budgetFor, levelDef } from './world'
 
 const entry = (season: number, kind: LedgerKind, amount: number) => ({ season, matchday: 1, kind, amount, text: '' })
 
@@ -143,6 +147,142 @@ describe('Budget zur neuen Saison', () => {
     expect(after).toBeGreaterThanOrEqual(payroll(next, next.userTeamId))
     const msg = next.news.find((n) => n.text.startsWith('Gehaltsbudget für die neue Saison'))
     expect(msg?.text).toMatch(/Aufstieg \+.*Meisterschaft \+/)
+  })
+
+  describe('Verlängern nach dem letzten Spieltag', () => {
+    /** Saisonende ohne Auf- und Abstieg, Ziel erreicht; alle Verträge laufen noch zwei Saisons, Alter ≤ 30 */
+    function stayEnd(): GameState {
+      const g = structuredClone(end)
+      g.transition = { ...g.transition!, userMove: null }
+      delete g.transition.moves[g.userTeamId]
+      Object.assign(g.history.at(-1)!, { objectiveMet: true, place: 4, cup: undefined, euro: undefined })
+      delete g.debt
+      g.budgetShift = 0
+      g.contractTalks = []
+      for (const p of squadOf(g, g.userTeamId)) Object.assign(p, { contractYears: 2, wantsOut: false, age: Math.min(p.age, 30) })
+      return g
+    }
+
+    it('während der Saison gibt es keine Vorschau', () => {
+      const g = makeCareer(9, 6, 2)
+      expect(nextSeasonView(g)).toBeNull()
+    })
+
+    it('nach einem Vereinswechsel oder Rauswurf auch nicht', () => {
+      const g = stayEnd()
+      expect(nextSeasonView(g)).not.toBeNull()
+      expect(nextSeasonView({ ...g, gameOver: true })).toBeNull()
+      const other = userLeague(g).teamIds.find((id) => id !== g.userTeamId)!
+      expect(nextSeasonView({ ...g, userTeamId: other })).toBeNull()
+    })
+
+    it('zählt nur, wer bleibt: ohne Auslaufende und Leihspieler, mit Rückkehrern von der Leihe', () => {
+      const g = stayEnd()
+      const [leaving, borrowed, lent] = [...squadOf(g, g.userTeamId)].sort((a, b) => b.salary - a.salary)
+      const before = payroll(g, g.userTeamId)
+      leaving.contractYears = 0
+      borrowed.loan = { fromId: 'anderer', fee: 0, season: 1, matchday: 0 }
+      const other = userLeague(g).teamIds.find((id) => id !== g.userTeamId)!
+      lent.teamId = other
+      lent.loan = { fromId: g.userTeamId, fee: 0, season: 1, matchday: 0 }
+      const view = nextSeasonView(g)!
+      expect(view.payroll).toBe(before - leaving.salary - borrowed.salary)
+      expect(nextSeasonPayroll(g, lent.id)).toBe(view.payroll - lent.salary)
+      expect(view.move).toBeNull()
+      expect(view.level).toBe(userLeague(g).level)
+    })
+
+    it('rechnet das Budget wie der Saisonwechsel – die Vorschau liegt nie darüber', () => {
+      const g = stayEnd()
+      const team = teamById(g, g.userTeamId)
+      const view = nextSeasonView(g)!
+      const summary = g.history.at(-1)!
+      const expected = nextSeasonBudget({ before: team.salaryBudget, pay: Math.min(view.payroll, team.salaryBudget), move: null, summary, profit: profitRaise(g, team.salaryBudget), level: view.level })
+      expect(view.budget).toBe(expected.budget)
+      expect(view.parts).toEqual(expected.parts)
+      const next = startNewSeason(g)
+      expect(teamById(next, next.userTeamId).salaryBudget).toBeGreaterThanOrEqual(view.budget)
+    })
+
+    it('voller Gehaltsrahmen: Wer ausläuft, macht Platz für die Verlängerung eines anderen', () => {
+      const g = stayEnd()
+      const team = teamById(g, g.userTeamId)
+      const [leaving, ...rest] = [...squadOf(g, g.userTeamId)].sort((a, b) => b.salary - a.salary)
+      const keep = rest[0]
+      leaving.contractYears = 0
+      keep.contractYears = 0
+      keep.salary = roundMoney(keep.salary / 3) // will deutlich mehr verdienen
+      team.salaryBudget = payroll(g, team.id) // Rahmen bis auf den letzten Euro ausgeschöpft
+      const years = preferredYears(keep)
+      const ask = contractAsk(g, keep, years)
+      // Bisher: Die Forderung passt nicht in den laufenden Rahmen – während der Saison gilt das weiter
+      expect(payroll(g, team.id) - keep.salary + ask).toBeGreaterThan(team.salaryBudget)
+      expect(extensionBlocker({ ...g, seasonEnded: false }, keep, years, ask)).toBe('Das neue Gehalt sprengt dein Gehaltsbudget.')
+      // Jetzt zählt die neue Saison, in der der Topverdiener schon weg ist
+      expect(extensionBlocker(g, keep, years, ask)).toBeNull()
+      const res = offerContract(g, keep.id, ask, years)
+      expect(res.outcome).toBe('angenommen')
+      const next = startNewSeason(res.state)
+      expect(next.players[keep.id]?.teamId).toBe(next.userTeamId)
+      expect(next.players[leaving.id]?.teamId ?? null).not.toBe(next.userTeamId)
+      expect(payroll(next, next.userTeamId)).toBeLessThanOrEqual(teamById(next, next.userTeamId).salaryBudget)
+    })
+
+    it('Verlängerungen treiben die Vorschau nicht immer weiter nach oben', () => {
+      const g = stayEnd()
+      const team = teamById(g, g.userTeamId)
+      // Gehälter weit über dem Budget zählen höchstens bis zum bisherigen Budget
+      for (const p of squadOf(g, team.id)) p.salary *= 10
+      const view = nextSeasonView(g)!
+      const summary = g.history.at(-1)!
+      const capped = nextSeasonBudget({ before: team.salaryBudget, pay: team.salaryBudget, move: null, summary, profit: profitRaise(g, team.salaryBudget), level: view.level })
+      expect(view.budget).toBe(capped.budget)
+      expect(view.budget).toBeLessThanOrEqual(team.salaryBudget * MAX_HEADROOM)
+    })
+
+    it('nach dem Abstieg wird gegen das gekürzte Budget geprüft', () => {
+      const g = stayEnd()
+      const team = teamById(g, g.userTeamId)
+      const level = userLeague(g).level
+      const lower = g.leagues.find((l) => l.level === level + 1)!
+      g.transition = { ...g.transition!, userMove: 'ab', moves: { ...g.transition!.moves, [team.id]: lower.id } }
+      // Gehälter weit über dem Niveau der neuen Klasse
+      for (const p of squadOf(g, team.id)) p.salary *= 3
+      const keep = [...squadOf(g, team.id)].sort((a, b) => a.salary - b.salary)[0]
+      keep.contractYears = 0
+      team.salaryBudget = payroll(g, team.id)
+      const view = nextSeasonView(g, keep.id)!
+      expect(view.move).toBe('ab')
+      expect(view.level).toBe(level + 1)
+      expect(view.budget).toBe(roundMoney(Math.max(budgetFor(levelDef(level + 1).strength[1]), team.salaryBudget * 0.7)))
+      expect(view.payroll).toBeGreaterThan(view.budget)
+      const years = preferredYears(keep)
+      expect(extensionBlocker(g, keep, years)).toMatch(/Gehaltsbudget für die neue Saison \(voraussichtlich/)
+    })
+  })
+})
+
+describe('Budgetregeln der neuen Saison', () => {
+  const summary = { objectiveMet: true, place: 1, cup: 'DFB-Pokal: Sieger', euro: undefined }
+
+  it('Klassenerhalt: Erfolg und Überschuss mit Boden und Deckel', () => {
+    const step = nextSeasonBudget({ before: 1_000_000, pay: 900_000, move: null, summary, profit: 50_000, level: 5 })
+    expect(step).toEqual(budgetAfterSeason(1_000_000, 900_000, successRaises(summary), 50_000))
+  })
+
+  it('Aufstieg: Sprung in die neue Klasse, Saisonziel zählt nicht extra', () => {
+    const [low] = levelDef(4).strength
+    const step = nextSeasonBudget({ before: 1_000_000, pay: 900_000, move: 'auf', summary, profit: 50_000, level: 4 })
+    const jump = Math.max(900_000 * START_HEADROOM, 1_250_000, budgetFor(low + 2))
+    expect(step).toEqual(budgetAfterPromotion(1_000_000, jump, successRaises(summary, true), 50_000))
+    expect(step.parts.some((p) => p.label.startsWith('Saisonziel'))).toBe(false)
+  })
+
+  it('Abstieg: 70 %, mindestens das Budget eines Spitzenteams der neuen Klasse', () => {
+    const [, high] = levelDef(6).strength
+    const step = nextSeasonBudget({ before: 10_000_000, pay: 9_000_000, move: 'ab', summary, profit: 50_000, level: 6 })
+    expect(step.budget).toBe(roundMoney(Math.max(budgetFor(high), 7_000_000)))
+    expect(step.parts).toEqual([])
   })
 })
 

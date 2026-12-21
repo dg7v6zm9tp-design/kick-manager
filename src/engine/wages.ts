@@ -1,14 +1,13 @@
 // Gehaltsbudget über die Saisons: Spielraum beim Start, Wachstum durch Erfolg und
-// Überschuss, dazu die Planungshilfe für den Finanzbildschirm (welche Gehälter zum
-// Saisonende frei werden und was Verlängerungen kosten würden).
+// Überschuss, dazu die Vorschau aufs Budget der neuen Saison, gegen die Verlängerungen
+// nach dem letzten Spieltag geprüft werden (die Planungshilfe steht in wageplan.ts).
 // Fernsehgeld, Prämien und Mitarbeiterkosten hängen am Gehaltsbudget – ein größeres
 // Budget bedeutet also auch mehr Einnahmen. Deshalb wächst es nur mit Erfolg und
 // Gewinn, nicht schon dadurch, dass es ausgegeben wird.
-import type { GameState, Player, SeasonSummary } from '../types'
-import { payroll, salaryCap } from './finance'
-import { squadOf, teamById } from './query'
-import { contractAsk, extensionYears, preferredYears } from './transfers'
+import type { GameState, SeasonSummary } from '../types'
+import { leagueById, teamById, userLeague } from './query'
 import { roundMoney } from './value'
+import { budgetFor, levelDef } from './world'
 
 /** Spielraum beim Karrierestart, Vereinswechsel und Aufstieg: Budget so weit über den Gehältern */
 export const START_HEADROOM = 1.25
@@ -119,57 +118,87 @@ export function describeRaises(parts: BudgetStep['parts'], fmt: (n: number) => s
     .join(', ')
 }
 
-// ---------------------------------------------------------------- Planungshilfe
+// ---------------------------------------------------------------- neue Saison
 
-export interface ExpiringContract {
-  player: Player
-  /** erste Forderung des Beraters bei Wunschlaufzeit; null = beendet seine Karriere */
-  ask: number | null
-}
+/** Auf- oder Abstieg des eigenen Vereins (null = bleibt in seiner Klasse) */
+export type SeasonMove = 'auf' | 'ab' | null
 
-export interface WagePlan {
-  /** laufende Gehälter */
-  payroll: number
-  /** Gehaltsrahmen (Budget plus Umschichtung) */
-  cap: number
-  /** Verträge, die mit dieser Saison enden (eigene Spieler, keine Leihspieler) */
-  expiring: ExpiringContract[]
-  /** ausgeliehene Spieler, die zum Saisonende zurückgehen */
-  loansBack: Player[]
-  /** Gehälter, die zum Saisonende frei werden */
-  freed: number
-  /** Gehälter der Auslaufenden heute bzw. bei Verlängerung aller, die verlängern können */
-  renewNow: number
-  renewAsk: number
-  /** Überschuss der Saison bisher und sein Anteil fürs Budget */
-  surplus: number
+export interface NextBudgetInput {
+  /** bisheriges Gehaltsbudget */
+  before: number
+  /** Gehälter, an denen sich das neue Budget ausrichtet */
+  pay: number
+  move: SeasonMove
+  summary: Pick<SeasonSummary, 'objectiveMet' | 'place' | 'cup' | 'euro'>
+  /** Anteil am Überschuss (profitRaise) */
   profit: number
+  /** Klasse der neuen Saison (nach Auf- oder Abstieg) */
+  level: number
 }
 
-/** Gehaltsplanung des eigenen Vereins für den Finanzbildschirm */
-export function wagePlan(state: GameState): WagePlan {
-  const team = teamById(state, state.userTeamId)
-  const squad = squadOf(state, team.id)
-  const loansBack = squad.filter((p) => p.loan && p.loan.fromId !== team.id)
-  const own = squad.filter((p) => !(p.loan && p.loan.fromId !== team.id))
-  const expiring = own
-    .filter((p) => p.contractYears === 0)
-    .sort((a, b) => b.salary - a.salary)
-    .map((player) => {
-      const years = extensionYears(player).length > 0 ? preferredYears(player) : 0
-      return { player, ask: years > 0 && !player.wantsOut ? contractAsk(state, player, years) : null }
-    })
-  const freed = [...expiring.map((e) => e.player), ...loansBack].reduce((s, p) => s + p.salary, 0)
-  const renewable = expiring.filter((e) => e.ask !== null)
-  return {
-    payroll: payroll(state, team.id),
-    cap: salaryCap(state, team),
-    expiring,
-    loansBack,
-    freed,
-    renewNow: renewable.reduce((s, e) => s + e.player.salary, 0),
-    renewAsk: renewable.reduce((s, e) => s + (e.ask ?? 0), 0),
-    surplus: seasonSurplus(state),
-    profit: profitRaise(state, team.salaryBudget),
+/**
+ * Budget der neuen Saison für den eigenen Verein, der Verein bleibt derselbe:
+ * nach dem Abstieg 70 % (mindestens das Budget eines Spitzenteams der neuen
+ * Klasse), nach dem Aufstieg der Sprung in die neue Klasse, sonst Erfolg und
+ * Überschuss mit Boden und Deckel (budgetAfterSeason).
+ */
+export function nextSeasonBudget({ before, pay, move, summary, profit, level }: NextBudgetInput): BudgetStep {
+  const [low, high] = levelDef(level).strength
+  if (move === 'ab') return { budget: roundMoney(Math.max(budgetFor(high), before * 0.7)), parts: [] }
+  if (move === 'auf') {
+    const jump = Math.max(pay * START_HEADROOM, before * 1.25, budgetFor(low + 2))
+    return budgetAfterPromotion(before, jump, successRaises(summary, true), profit)
   }
+  return budgetAfterSeason(before, pay, successRaises(summary, false), profit)
+}
+
+/**
+ * Gehälter der kommenden Saison: eigene Spieler mit weiterlaufendem Vertrag und
+ * verliehene, die zurückkehren. Wer ausläuft und Leihspieler anderer Vereine
+ * zählen nicht mehr; `without` lässt einen Spieler weg (den, der gerade verlängert).
+ */
+export function nextSeasonPayroll(state: Pick<GameState, 'players' | 'userTeamId'>, without?: string): number {
+  const userId = state.userTeamId
+  let sum = 0
+  for (const p of Object.values(state.players)) {
+    if (p.id === without || p.contractYears <= 0) continue
+    const own = p.teamId === userId && !p.loan
+    const back = p.loan?.fromId === userId
+    if (own || back) sum += p.salary
+  }
+  return sum
+}
+
+export interface NextSeasonView {
+  /** bisheriges Gehaltsbudget */
+  before: number
+  /** Gehälter der kommenden Saison (ohne `without`) */
+  payroll: number
+  /** voraussichtliches Budget – die Platzierungsprämie ist noch nicht eingerechnet */
+  budget: number
+  parts: BudgetStep['parts']
+  move: SeasonMove
+  level: number
+}
+
+/**
+ * Vorschau auf die neue Saison, solange der Saisonabschluss vorliegt: Damit prüft
+ * der Verein Verlängerungen nach dem letzten Spieltag gegen den Kader und das
+ * Budget, mit denen er in die neue Saison geht. Die Gehälter zählen dabei höchstens
+ * bis zum bisherigen Budget – Verlängerungen heben die Vorschau also nicht immer
+ * weiter an. null während der Saison, nach einem Vereinswechsel oder Rauswurf.
+ */
+export function nextSeasonView(state: GameState, without?: string): NextSeasonView | null {
+  if (!state.seasonEnded || state.gameOver) return null
+  const summary = state.history[state.history.length - 1]
+  if (!summary || summary.teamId !== state.userTeamId) return null
+  const team = teamById(state, state.userTeamId)
+  const before = team.salaryBudget
+  const next = nextSeasonPayroll(state, without)
+  const target = state.transition?.moves[team.id]
+  const level = (target ? leagueById(state, target) : undefined)?.level ?? userLeague(state).level
+  const move = state.transition?.userMove ?? null
+  const profit = move === 'ab' ? 0 : profitRaise(state, before)
+  const step = nextSeasonBudget({ before, pay: Math.min(next, before), move, summary, profit, level })
+  return { before, payroll: next, budget: step.budget, parts: step.parts, move, level }
 }

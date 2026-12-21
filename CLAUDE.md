@@ -115,8 +115,20 @@ Transfers, Live-Ticker.
   Fernsehgeld und Überschuss auf). Aufstieg (ohne Deckel): mindestens +25 %
   (bzw. 25 % über den Gehältern oder Niveau der Klasse) plus Boni ohne Saisonziel.
   Abstieg unverändert (−30 %, mindestens Niveau der Klasse). Meldung mit allen Bausteinen.
-  Finanzbildschirm „Gehaltsplanung“: frei werdende Gehälter (auslaufende Verträge,
+  Die Regeln stecken in `nextSeasonBudget`, das startNewSeason und die Vorschau teilen.
+  Finanzbildschirm „Gehaltsplanung“ (src/engine/wageplan.ts, eigenes Modul wegen
+  transfers.ts → wages.ts): frei werdende Gehälter (auslaufende Verträge,
   Leihspieler), Forderungen der Auslaufenden, Überschuss und Budgetanteil bisher.
+- Verlängern nach dem letzten Spieltag (`nextSeasonView` in wages.ts): Solange der
+  Saisonabschluss vorliegt (nicht nach Vereinswechsel oder Rauswurf), prüft
+  extensionBlocker gegen die neue Saison statt gegen den laufenden Gehaltsrahmen:
+  Gehälter = eigene Spieler mit weiterlaufendem Vertrag plus verliehene Rückkehrer
+  (ohne Auslaufende, Leihspieler und den Verhandelnden), Budget = nextSeasonBudget
+  mit Auf-/Abstieg aus state.transition, Überschussanteil nach heutigem Stand (die
+  Platzierungsprämie kommt erst zum Saisonstart, die Vorschau ist also vorsichtig).
+  Die Gehälter zählen dabei höchstens bis zum bisherigen Budget, damit Verlängerungen
+  die Vorschau nicht immer weiter hochschaukeln. Anzeige im Saisonabschluss, in der
+  Gehaltsplanung und im Verhandlungsdialog (NextSeasonBox).
 - Potenzial: bei eigenen Spielern, U19 und Spielern ab 29 genau bekannt, sonst
   nur als Spanne geschätzt. Ein Scout-Bericht (2 Spieltage, höchstens 3
   gleichzeitig) verrät den genauen Wert.

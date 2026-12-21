@@ -31,8 +31,8 @@ import { objectiveFor } from './season'
 import { leagueTable } from './table'
 import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShirt } from './transfers'
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
-import { budgetAfterPromotion, budgetAfterSeason, describeRaises, profitRaise, START_HEADROOM, successRaises } from './wages'
-import { budgetFor, levelDef, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
+import { describeRaises, nextSeasonBudget, profitRaise, START_HEADROOM } from './wages'
+import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -330,7 +330,6 @@ export function startNewSeason(prev: GameState): GameState {
   }
 
   // 12. Budgets, Taktik und Aufstellungen
-  const [levelLow, levelHigh] = levelDef(league.level).strength
   for (const team of detailed) {
     const squad = squadOf(state, team.id)
     const total = payroll(state, team.id)
@@ -339,26 +338,24 @@ export function startNewSeason(prev: GameState): GameState {
     if (team.id === userId) {
       const before = team.salaryBudget
       if (!sameClub) team.salaryBudget = roundMoney(Math.max(pay * START_HEADROOM, budgetFor(team.rating)))
-      else if (userMove === 'ab') {
-        team.salaryBudget = roundMoney(Math.max(budgetFor(levelHigh), team.salaryBudget * 0.7))
-        if (total > team.salaryBudget) {
-          userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
-        }
-      } else if (lastSummary) {
-        // Erfolg und Überschuss heben das Budget, nach einem Aufstieg zusätzlich der Sprung in die neue Klasse
-        const promoted = userMove === 'auf'
-        const raises = successRaises(lastSummary, promoted)
-        const profit = profitRaise(state, before)
-        const step = promoted
-          ? budgetAfterPromotion(before, Math.max(pay * START_HEADROOM, before * 1.25, budgetFor(levelLow + 2)), raises, profit)
-          : budgetAfterSeason(before, pay, raises, profit)
+      else if (lastSummary) {
+        // Nach dem Abstieg wird gekürzt; sonst heben Erfolg und Überschuss das Budget,
+        // nach einem Aufstieg zusätzlich der Sprung in die neue Klasse
+        const profit = userMove === 'ab' ? 0 : profitRaise(state, before)
+        const step = nextSeasonBudget({ before, pay, move: userMove, summary: lastSummary, profit, level: league.level })
         team.salaryBudget = step.budget
-        const why = describeRaises(step.parts, formatMoney)
-        const diff = team.salaryBudget - before
-        userNews.push({
-          text: `Gehaltsbudget für die neue Saison: ${formatMoney(team.salaryBudget)} (${diff === 0 ? 'unverändert' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`})${why ? ` – ${why}` : ''}.`,
-          kind: 'vorstand',
-        })
+        if (userMove === 'ab') {
+          if (total > team.salaryBudget) {
+            userNews.push({ text: 'Nach dem Abstieg liegen die Gehälter über dem Budget – vor neuen Verpflichtungen musst du Spieler abgeben.', kind: 'vorstand' })
+          }
+        } else {
+          const why = describeRaises(step.parts, formatMoney)
+          const diff = team.salaryBudget - before
+          userNews.push({
+            text: `Gehaltsbudget für die neue Saison: ${formatMoney(team.salaryBudget)} (${diff === 0 ? 'unverändert' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`})${why ? ` – ${why}` : ''}.`,
+            kind: 'vorstand',
+          })
+        }
       }
       if (sameClub && userMove !== 'ab' && total > team.salaryBudget) {
         userNews.push({
