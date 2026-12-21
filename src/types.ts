@@ -248,6 +248,8 @@ export interface League {
   matchdays: Match[][]
   /** gespielte Spieltage */
   played: number
+  /** Punktabzüge der laufenden Saison je Verein */
+  deductions?: Record<string, number>
 }
 
 export type MatchEventType =
@@ -351,6 +353,8 @@ export interface TableRow {
   points: number
   /** letzte Ergebnisse, neueste zuletzt: S/U/N */
   formGuide: ('S' | 'U' | 'N')[]
+  /** abgezogene Punkte (schon in points eingerechnet) */
+  deducted?: number
 }
 
 export interface Objective {
@@ -394,6 +398,7 @@ export type LedgerKind =
   | 'fans'
   | 'fanartikel'
   | 'anlagen'
+  | 'schulden'
 
 export interface LedgerEntry {
   season: number
@@ -675,6 +680,18 @@ export interface PressPromise {
 }
 
 /** Laufende Vertragsgespräche mit einem eigenen Spieler */
+export type LicenseStatus = 'erteilt' | 'auflagen' | 'verweigert'
+
+export interface License {
+  season: number
+  status: LicenseStatus
+  /** geforderte Liquidität bis zur Winterpause (bei Auflagen) */
+  reserve: number
+  /** Auflage geprüft und erfüllt? */
+  checked?: boolean
+  met?: boolean
+}
+
 export interface ContractTalk {
   playerId: string
   season: number
@@ -768,6 +785,12 @@ export interface GameState {
    * (Jahresbetrag in Euro; positiv = vom Konto ins Budget, negativ = Vorschuss aufs Konto)
    */
   budgetShift: number
+  /** Verbindlichkeiten des eigenen Vereins (unbezahlte Rechnungen) */
+  debt?: number
+  /** Saison der letzten Insolvenz */
+  insolvency?: number
+  /** Lizenz für die Saison `season` (nur 1. bis 3. Liga) */
+  license?: License
   /** Trainingsschwerpunkt des eigenen Vereins */
   training: TrainingFocus
   /** Preisstufe der Eintrittskarten (Index in TICKET_LEVELS, 2 = normal) */

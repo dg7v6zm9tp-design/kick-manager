@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Feedback } from '../components/TransferActions'
+import { LicenseCard } from '../components/LicenseCard'
 import { SeasonTrends } from '../components/TrendChart'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { MAX_SHIFT_UP, shiftLimits, shiftNow } from '../engine/budget'
@@ -47,6 +48,8 @@ export function Finance() {
           )}
         </div>
       </Card>
+
+      <LicenseCard game={game} />
 
       <Card className="grid gap-3">
         <Title>Kontoverlauf {game.season.label}</Title>

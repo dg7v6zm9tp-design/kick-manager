@@ -280,6 +280,7 @@ export function scheduleLeagues(leagues: League[], rng: Rng, ids: IdSource): voi
   for (const l of leagues) {
     l.matchdays = generateSchedule(l.teamIds, rng, ids)
     l.played = 0
+    delete l.deductions
   }
 }
 

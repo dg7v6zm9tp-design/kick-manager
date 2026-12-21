@@ -8,6 +8,7 @@ import { PressCard } from '../components/PressCard'
 import { PreviewCard } from '../components/PreviewCard'
 import { DevelopmentCard } from '../components/DevelopmentCard'
 import { IntlBreakCard } from '../components/IntlBits'
+import { LicenseAlert } from '../components/LicenseCard'
 import { summerDevelopment } from '../engine/development'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
@@ -115,6 +116,7 @@ export function Dashboard() {
               </Card>
             )}
             <IntlBreakCard game={game} />
+            <LicenseAlert game={game} onOpen={() => go('finanzen')} />
           </>
         ) : (
           <Card>

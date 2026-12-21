@@ -83,7 +83,10 @@ export function LeagueTable({
                   </td>
                 )}
                 <td className="py-2 text-center">{r.goalDiff > 0 ? `+${r.goalDiff}` : r.goalDiff}</td>
-                <td className="py-2 pr-2 text-right font-display text-base font-bold">{r.points}</td>
+                <td className="py-2 pr-2 text-right font-display text-base font-bold" title={r.deducted ? `${r.deducted} Punkte Abzug` : undefined}>
+                  {r.points}
+                  {r.deducted ? <span className="align-super text-[10px] text-mut">*</span> : null}
+                </td>
                 {!compact && (
                   <td className="hidden py-2 pl-3 md:table-cell">
                     <FormGuide guide={r.formGuide} />
@@ -94,6 +97,15 @@ export function LeagueTable({
           })}
         </tbody>
       </table>
+      {all.some((r) => r.deducted) && (
+        <p className="px-2 pt-2 text-xs text-mut">
+          * Punktabzug:{' '}
+          {all
+            .filter((r) => r.deducted)
+            .map((r) => `${game.teams.find((t) => t.id === r.teamId)?.shortName ?? r.teamId} −${r.deducted}`)
+            .join(', ')}
+        </p>
+      )}
       {zones && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 px-2 pt-2 text-xs text-mut">
           <ZoneKey color={ZONE_COLOR.auf} label={zones.labels.auf} />

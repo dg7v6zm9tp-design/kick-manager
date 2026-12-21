@@ -28,7 +28,7 @@ export function compareRows(a: TableRow, b: TableRow, nameOf: (id: string) => st
 /** Tabelle einer Liga (bis einschließlich Spieltag `upTo`) */
 export function leagueTable(
   state: Pick<GameState, 'teams'>,
-  league: Pick<League, 'teamIds'> & { matchdays: Pick<Match, 'homeId' | 'awayId' | 'result'>[][] },
+  league: Pick<League, 'teamIds' | 'deductions'> & { matchdays: Pick<Match, 'homeId' | 'awayId' | 'result'>[][] },
   upTo = league.matchdays.length,
 ): TableRow[] {
   const rows = new Map(league.teamIds.map((id) => [id, emptyRow(id)]))
@@ -66,6 +66,14 @@ export function leagueTable(
         h.formGuide.push('U')
         a.formGuide.push('U')
       }
+    }
+  }
+  // Punktabzüge (Lizenzauflagen, Insolvenz)
+  for (const [id, pts] of Object.entries(league.deductions ?? {})) {
+    const row = rows.get(id)
+    if (row && pts > 0) {
+      row.points -= pts
+      row.deducted = pts
     }
   }
   const names = new Map(state.teams.map((t) => [t.id, t.name]))

@@ -298,6 +298,18 @@ Transfers, Live-Ticker.
   KI-Spieler der eigenen Liga haben zu 20 % eine Klausel (1,8–3× Marktwert, fest je
   Spieler, vergeben bei Karrierestart und Saisonwechsel); du kannst sie im offenen Fenster
   ziehen – auch bei Stammspielern, der Verein kann nicht ablehnen.
+- Lizenz und Verbindlichkeiten (src/engine/license.ts): Was der eigene Verein nicht bezahlen
+  kann (book), wird zur Verbindlichkeit (state.debt); nach jedem Spieltag tilgt der
+  Kontostand sie (Buchung „Schuldentilgung“). In der 1.–3. Liga: Verbindlichkeiten über
+  20 % der Gehälter = Insolvenz (einmal je Saison): 9 Punkte Abzug, Gläubiger verzichten auf
+  60 %, Vorstand −20. Lizenzprüfung zum Saisonende, wenn der Verein (nach Auf-/Abstieg) in
+  der 1.–3. Liga spielt: Liquidität = Kontostand − Verbindlichkeiten, Reserve 15 % der
+  Gehälter. Erteilt: Liquidität ≥ Reserve, keine Schulden, Gehälter ≤ 110 % des Budgets.
+  Verweigert: Liquidität < −15 % der Gehälter – eine Klasse tiefer als sportlich erreicht
+  (Aufsteiger bleibt, aus der 3. Liga in die eigene Regionalliga, sonst Karriereende wie beim
+  Abstieg in eine fremde Regionalliga). Sonst Auflagen: Bis zur Winterpause Liquidität ≥
+  Reserve, sonst 3 Punkte Abzug. Punktabzüge stehen in league.deductions (nur laufende
+  Saison, Tabelle mit Sternchen). Ein Jobwechsel lässt Schulden und Lizenz beim alten Verein.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
 - Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST

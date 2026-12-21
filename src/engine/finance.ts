@@ -1,4 +1,5 @@
-// Finanzen: Einnahmen, Ausgaben, Kontostand. Der Kontostand fällt nie unter 0.
+// Finanzen: Einnahmen, Ausgaben, Kontostand. Der Kontostand fällt nie unter 0;
+// was der eigene Verein nicht bezahlen kann, wird zur Verbindlichkeit (license.ts).
 // Alle Beträge skalieren mit dem Gehaltsbudget, damit das Spiel von der
 // untersten Kreisklasse bis zur Bundesliga funktioniert.
 import type { GameState, LedgerKind, Team } from '../types'
@@ -27,6 +28,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   fans: 'Fanarbeit',
   fanartikel: 'Fanartikel',
   anlagen: 'Trainingsgelände und Fanshop',
+  schulden: 'Schuldentilgung',
 }
 
 export function payroll(state: Pick<GameState, 'players'>, teamId: string): number {
@@ -206,6 +208,8 @@ export function book(
   if (!team) return 0
   const applied = amount < 0 ? -Math.min(team.balance, -amount) : amount
   team.balance += applied
+  // Was der eigene Verein nicht bezahlen kann, wird zur Verbindlichkeit
+  if (teamId === state.userTeamId && applied > amount) state.debt = (state.debt ?? 0) + (applied - amount)
   if (teamId === state.userTeamId && applied !== 0) {
     state.ledger.push({ season: state.season.number, matchday, kind, amount: applied, text })
   }

@@ -98,6 +98,10 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.scouting = {}
   state.youthScout = 0
   state.budgetShift = 0
+  // Schulden und Lizenz gehören zum alten Verein
+  delete state.debt
+  delete state.license
+  delete state.insolvency
   settleBuildOnLeave(state)
   state.ticket = NORMAL_TICKET
   state.sponsor = null

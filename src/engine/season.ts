@@ -32,6 +32,7 @@ import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { internationalBreak, isBreakRound, playTournament } from './nations'
 import { triggerClauses } from './clauses'
+import { checkLicense, licenseDeadline, settleDebt } from './license'
 import { loanReminders } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
@@ -463,6 +464,8 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
     const built = progressBuild(state)
     if (built) state.news.push(newsItem(state, built, 'info'))
   }
+  // Verbindlichkeiten tilgen, in den Profiligen droht bei hoher Verschuldung die Insolvenz
+  if (!state.gameOver) settleDebt(state)
   // Meldungen aus den Spielen tragen die Nummer dieses Spieltags
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
@@ -479,6 +482,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   }
   // Winterfenster der KI-Vereine
   if (league.played === wb) {
+    licenseDeadline(state)
     aiMarket(state, rng)
     for (const text of triggerClauses(state)) state.news.push(newsItem(state, text, 'transfer'))
   }
@@ -515,6 +519,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   finishEuro(state, rng)
   recordAllTime(state)
   const transition = computeTransition(state, rng)
+  // Lizenzprüfung für die neue Saison (kann den Verein eine Klasse tiefer schicken)
+  checkLicense(state, transition)
   state.transition = transition
   const summary = seasonSummary(state, transition)
   state.history.push(summary)
