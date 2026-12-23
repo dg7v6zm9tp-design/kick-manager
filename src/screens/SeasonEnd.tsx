@@ -6,6 +6,7 @@ import { PreviewReviewCard } from '../components/PreviewCard'
 import { DevelopmentCard } from '../components/DevelopmentCard'
 import { ContractActions } from '../components/TransferActions'
 import { NextSeasonBox } from '../components/NextSeasonBox'
+import { PreContractCard } from '../components/PreContractCard'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { leagueById, leagueOf } from '../engine/query'
 import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
@@ -143,6 +144,8 @@ export function SeasonEnd() {
           )}
         </Card>
       ) : null}
+
+      {!game.gameOver && <PreContractCard game={game} />}
 
       {!game.gameOver && !switched && <YouthLeaving game={game} />}
 

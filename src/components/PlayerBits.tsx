@@ -4,6 +4,7 @@ import { formatGrade, gradeTone } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { moraleLevel } from '../engine/morale'
 import { TRAITS, traitsOf, type TraitId } from '../engine/traits'
+import { useGame } from '../store/game'
 import type { Player, Position } from '../types'
 import { IconClose } from './Icons'
 
@@ -83,10 +84,19 @@ export function GradeText({ grade, digits = 1, className = '' }: { grade: number
 }
 
 export function StatusTag({ p }: { p: Player }) {
+  const userId = useGame((s) => s.game?.userTeamId)
+  const pre = useGame((s) => s.game?.preContracts?.find((c) => c.playerId === p.id))
+  const courted = useGame((s) => !!s.game?.preInterest?.some((c) => c.playerId === p.id))
   if (p.injuredMatches > 0)
     return <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">verletzt {p.injuredMatches}</span>
   if (p.suspendedMatches > 0)
     return <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">gesperrt {p.suspendedMatches}</span>
+  if (pre) {
+    if (pre.toId === userId) return <span className="shrink-0 rounded bg-win/20 px-1.5 py-0.5 text-[11px] font-semibold text-win">kommt im Sommer</span>
+    if (pre.fromId === userId) return <span className="shrink-0 rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">geht im Sommer</span>
+    return <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-mut">Vorabvertrag</span>
+  }
+  if (courted) return <span className="shrink-0 rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">umworben</span>
   if (p.wantsOut) return <span className="shrink-0 rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">will weg</span>
   if (p.loan) return <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-mut">Leihe</span>
   if (p.teamId && p.contractYears === 0)

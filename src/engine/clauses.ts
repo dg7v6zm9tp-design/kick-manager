@@ -5,7 +5,7 @@
 import type { GameState, Player } from '../types'
 import { leagueById, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, hashSeed, type Rng } from './rng'
-import { isDetailed, MAX_SQUAD, MIN_SQUAD, movePlayer, newSalary, signingYears, transferWindow, type TransferResult } from './transfers'
+import { isDetailed, MAX_SQUAD, MIN_SQUAD, movePlayer, newSalary, preSigned, signingYears, transferWindow, type TransferResult } from './transfers'
 import { planBlocker } from './etat'
 import { formatMoney, roundMoney } from './value'
 import { teamRating } from './world'
@@ -44,6 +44,7 @@ export function clauseBlocker(state: GameState, p: Player, years?: number): stri
   if (p.releaseClause === undefined) return 'Der Spieler hat keine Ausstiegsklausel.'
   if (!p.teamId || p.teamId === state.userTeamId) return 'Nur bei Spielern anderer Vereine.'
   if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
+  if (preSigned(state, p.id)) return 'Er hat bereits einen Vorabvertrag für die neue Saison unterschrieben.'
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
@@ -106,7 +107,7 @@ export function triggerClauses(state: GameState): string[] {
   const rng = createRng(`${state.seed}:klausel:${state.season.number}:${state.season.played}`)
   const out: string[] = []
   const own = squadOf(state, state.userTeamId)
-    .filter((p) => p.releaseClause !== undefined && !p.loan)
+    .filter((p) => p.releaseClause !== undefined && !p.loan && !preSigned(state, p.id))
     .sort((a, b) => a.id.localeCompare(b.id))
   for (const p of own) {
     if (!rng.chance(clauseRisk(p))) continue

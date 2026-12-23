@@ -138,9 +138,10 @@ export function nextSeasonEconomy({ before, move, summary, level }: NextEconomyI
  * verliehene, die zurückkehren. Wer ausläuft und Leihspieler anderer Vereine
  * zählen nicht mehr; `without` lässt einen Spieler weg (den, der gerade verlängert).
  */
-export function nextSeasonPayroll(state: Pick<GameState, 'players' | 'userTeamId'>, without?: string): number {
+export function nextSeasonPayroll(state: Pick<GameState, 'players' | 'userTeamId' | 'preContracts'>, without?: string): number {
   const userId = state.userTeamId
-  let sum = 0
+  // Zugänge per Vorabvertrag stehen schon fest
+  let sum = (state.preContracts ?? []).filter((c) => c.toId === userId).reduce((a, c) => a + c.salary, 0)
   for (const p of Object.values(state.players)) {
     if (p.id === without || p.contractYears <= 0) continue
     const own = p.teamId === userId && !p.loan

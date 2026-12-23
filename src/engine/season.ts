@@ -10,6 +10,7 @@ import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, SOLD_OUT, tic
 import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
+import { aiPreContracts } from './precontract'
 import { computeTransition } from './promotion'
 import { leagueById, leagueOf, newsItem, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { advanceLeague } from './quicksim'
@@ -494,6 +495,8 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
     for (const text of triggerClauses(state)) state.news.push(newsItem(state, text, 'transfer'))
   }
   if (rumorsDue(state)) spreadRumors(state, rng)
+  // Ab der Winterpause: Vorabverträge der KI für eigene Auslaufende
+  if (league.played < league.matchdays.length) aiPreContracts(state)
   if (league.played >= league.matchdays.length) {
     endSeason(state, rng)
     return

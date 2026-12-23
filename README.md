@@ -7,7 +7,7 @@ Transfermarkt handeln, Talente für Spielpraxis verleihen und Spieler (auch mit 
 Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
 den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
 Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
-Verträge über bis zu fünf Saisons aushandeln (auf Wunsch mit Ausstiegsklausel; nach dem letzten Spieltag schon gegen das Budget der neuen Saison), Klauseln fremder Spieler ziehen, einen Trainerstab (Co-Trainer, Torwarttrainer,
+Verträge über bis zu fünf Saisons aushandeln (auf Wunsch mit Ausstiegsklausel; nach dem letzten Spieltag schon gegen das Budget der neuen Saison), Klauseln fremder Spieler ziehen, ab der Winterpause Vorabverträge mit Spielern schließen, deren Vertrag ausläuft (und eigene Spieler gegen Abwerbeversuche halten), einen Kader mit bis zu 30 Spielern führen, einen Trainerstab (Co-Trainer, Torwarttrainer,
 Physio, Chefscout) einstellen, im Transferticker Gerüchte und Wechsel verfolgen,
 jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1–6) lesen,
 im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,
@@ -71,7 +71,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote und Trainerruf,
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
-  Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Lizenzierung,
+  Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Vorabverträge, Lizenzierung,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
   Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Kaderetat, Finanzplan und Gehaltsplanung, Siegchance per Simulation,
   Saisonwechsel, Speicherformat

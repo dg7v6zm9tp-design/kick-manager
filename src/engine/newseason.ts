@@ -33,6 +33,7 @@ import { generateIncomingOffers, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD, nextShi
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
 import { describeRaises, nextSeasonEconomy, START_HEADROOM } from './wages'
 import { ETAT_TOLERANCE, etatOf, grantEtatGrace } from './etat'
+import { settlePreContracts } from './precontract'
 import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -200,6 +201,10 @@ export function startNewSeason(prev: GameState): GameState {
   closeCareerSeason(state)
   closeGrowthSeason(state)
   updateLegends(state)
+  // Vorabverträge: Wer unterschrieben hat, wechselt jetzt ablösefrei (die alte Saison zählt noch beim alten Verein)
+  const pre = settlePreContracts(state)
+  for (const text of pre.news) userNews.push({ text, kind: 'transfer' })
+  if (favorite && pre.moved.has(favorite.id) && state.players[favorite.id]?.teamId !== userId) favoriteLeft = true
   const ownYouth = youthIdOf(userId)
   const academy = academyLevel(state)
   for (const p of Object.values(state.players)) {
@@ -215,7 +220,7 @@ export function startNewSeason(prev: GameState): GameState {
         p.marketValue = playerValue(p)
       }
     }
-    if (rng.chance(retirementChance(p.age, p.teamId !== null))) {
+    if (!pre.moved.has(p.id) && rng.chance(retirementChance(p.age, p.teamId !== null))) {
       if (p.teamId === userId) userNews.push({ text: retireOrLeaveText(p), kind: 'info' })
       delete state.players[p.id]
     }

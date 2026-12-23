@@ -99,6 +99,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.youthScout = 0
   state.etatWarning = 0
   delete state.etatGrace
+  // Anfragen für Spieler des alten Vereins sind nicht mehr deine Sache
+  state.preInterest = []
   // Schulden und Lizenz gehören zum alten Verein
   delete state.debt
   delete state.license

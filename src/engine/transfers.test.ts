@@ -157,7 +157,7 @@ describe('Kaufen', () => {
     expect(makeBid(g, p.id, asking).outcome).toBe('fehler')
   })
 
-  it('Kadergrenze von 25 Spielern wird eingehalten', () => {
+  it('Kadergrenze von MAX_SQUAD Spielern wird eingehalten', () => {
     let g = newGame(11)
     const free = Object.values(g.players).filter((p) => p.teamId === null)
     let signed = 0

@@ -167,6 +167,9 @@ describe('Wirtschaftskraft zur neuen Saison', () => {
       Object.assign(g.history.at(-1)!, { objectiveMet: true, place: 4, cup: undefined, euro: undefined })
       delete g.debt
       g.contractTalks = []
+      // Vorabverträge aus der Rückrunde spielen hier keine Rolle
+      g.preContracts = []
+      g.preInterest = []
       for (const p of squadOf(g, g.userTeamId)) Object.assign(p, { contractYears: 2, wantsOut: false, age: Math.min(p.age, 30) })
       return g
     }

@@ -6,6 +6,7 @@ import { StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { BuyActions } from '../components/TransferActions'
 import { TransferTicker } from '../components/TransferTicker'
+import { PreContractCard } from '../components/PreContractCard'
 import { Button, Card, Empty, Stat, Tabs } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { etatOf, planRoom } from '../engine/etat'
@@ -29,6 +30,7 @@ export function Market() {
   const [maxPrice, setMaxPrice] = useState(0)
   const [minStrength, setMinStrength] = useState(0)
   const [freeOnly, setFreeOnly] = useState(false)
+  const [expiringOnly, setExpiringOnly] = useState(false)
   const [limit, setLimit] = useState(30)
   const [openId, setOpenId] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -45,12 +47,13 @@ export function Market() {
     return Object.values(game.players)
       .filter((p) => p.teamId !== game.userTeamId && p.loan?.fromId !== game.userTeamId && !isYouthPlayer(game, p))
       .filter((p) => !freeOnly || p.teamId === null)
+      .filter((p) => !expiringOnly || (p.teamId !== null && p.contractYears === 0 && !p.loan))
       .filter((p) => pos === 'Alle' || p.position === pos)
       .filter((p) => p.strength >= minStrength)
       .map((p) => ({ p, price: p.teamId === null ? signingFee(p) : askingPrice(game, p) }))
       .filter((r) => !maxPrice || (r.price !== null && r.price <= maxPrice))
       .sort((a, b) => b.p.strength - a.p.strength || (a.price ?? 0) - (b.price ?? 0))
-  }, [game, pos, maxPrice, minStrength, freeOnly])
+  }, [game, pos, maxPrice, minStrength, freeOnly, expiringOnly])
 
   const open = openId ? game.players[openId] : null
 
@@ -73,6 +76,8 @@ export function Market() {
           Finanzen ansehen
         </Button>
       </Card>
+
+      <PreContractCard game={game} onOpen={setOpenId} />
 
       <Tabs
         fit
@@ -99,7 +104,7 @@ export function Market() {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <select id="max-price" value={maxPrice} onChange={(e) => setMaxPrice(Number(e.target.value))} className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base">
               {PRICE_LIMITS.map((v) => (
                 <option key={v} value={v}>
@@ -114,9 +119,13 @@ export function Market() {
                 </option>
               ))}
             </select>
-            <label className="col-span-2 flex min-h-11 items-center gap-2 rounded-xl bg-panel px-3 text-sm sm:col-span-1">
-              <input id="free-only" type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} className="size-5 accent-[var(--club)]" />
+            <label className="flex min-h-11 items-center gap-2 rounded-xl bg-panel px-3 text-sm">
+              <input id="free-only" type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} className="size-5 shrink-0 accent-[var(--club)]" />
               Nur vereinslose
+            </label>
+            <label className="flex min-h-11 items-center gap-2 rounded-xl bg-panel px-3 text-sm">
+              <input id="expiring-only" type="checkbox" checked={expiringOnly} onChange={(e) => setExpiringOnly(e.target.checked)} className="size-5 shrink-0 accent-[var(--club)]" />
+              Vertrag endet
             </label>
           </div>
           <Card className="p-2">

@@ -23,7 +23,17 @@ import {
 import { FAVORITE_SALE, fanFavorite } from '../engine/fans'
 import { lendBlocker, lendTargets, loanInBlocker, loanInTerms, optionBlocker } from '../engine/loans'
 import { clauseBlocker, clauseRisk } from '../engine/clauses'
-import { leagueById, teamById } from '../engine/query'
+import {
+  deadlineText,
+  preContractAsk,
+  preContractBlocker,
+  preContractEligibility,
+  preContractFee,
+  preContractOf,
+  preContractPhase,
+  preInterestOf,
+} from '../engine/precontract'
+import { leagueById, playerName, teamById, userLeague, winterBreak } from '../engine/query'
 import { formatMoney, roundMoney, roundSalary } from '../engine/value'
 import { extensionWarning, financePlan, frameWarning, nextEtat, type PlanChange } from '../engine/etat'
 import { useGame, type TransferFeedback } from '../store/game'
@@ -115,9 +125,13 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
   }
 
   if (player.loan) return <LoanNote game={game} player={player} />
+  const pre = <PreContractActions game={game} player={player} />
+  // Mit Vorabvertrag ist er für die neue Saison gebunden: kein Kauf mehr
+  if (preContractOf(game, player.id)) return <div className="grid gap-2">{pre}</div>
   if (asking === null) {
     return (
       <div className="grid gap-2">
+        {pre}
         <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">Der Verein gibt den Spieler derzeit nicht ab.</p>
         <ClauseActions game={game} player={player} onResult={setFb} years={years} onYears={setYears} />
         <LoanInActions game={game} player={player} onResult={setFb} />
@@ -127,6 +141,8 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
   const blocker = buyBlocker(game, player, amount, years)
   const broken = talksBroken(game, player.id)
   return (
+    <div className="grid gap-2">
+    {pre}
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
       <div className="text-sm">
         Forderung des Vereins <b>{formatMoney(asking)}</b>
@@ -168,6 +184,163 @@ export function BuyActions({ game, player }: { game: GameState; player: Player }
       )}
       <Feedback fb={fb} />
       <LoanInActions game={game} player={player} onResult={setFb} />
+    </div>
+    </div>
+  )
+}
+
+/** Vorabvertrag: fremder Spieler mit auslaufendem Vertrag, ab der Winterpause */
+function PreContractActions({ game, player }: { game: GameState; player: Player }) {
+  const offer = useGame((s) => s.offerPreContract)
+  const takeCounter = useGame((s) => s.takePreCounter)
+  const [fb, setFb] = useState<TransferFeedback | null>(null)
+  const [open, setOpen] = useState(false)
+  const [chosen, setYears] = useState(() => signingWish(player))
+  const [step, setStep] = useState(OFFER_STEPS.length - 3)
+  if (!player.teamId || player.teamId === game.userTeamId || player.loan || player.contractYears > 0) return null
+  const signed = preContractOf(game, player.id)
+  if (signed) {
+    const mine = signed.toId === game.userTeamId
+    return (
+      <div className="grid gap-1 rounded-2xl bg-panel2 p-3 text-sm">
+        <PreTag mine={mine} />
+        <span>
+          {mine
+            ? `Kommt zur neuen Saison ablösefrei: ${formatMoney(signed.salary)} pro Saison, ${signed.years} ${seasons(signed.years)}.`
+            : `Hat bei ${teamById(game, signed.toId).name} unterschrieben und wechselt im Sommer.`}
+        </span>
+        <Feedback fb={fb} />
+      </div>
+    )
+  }
+  const reason = preContractEligibility(game, player)
+  if (reason) return null
+  if (!preContractPhase(game)) {
+    return (
+      <p className="rounded-2xl bg-panel2 p-3 text-sm text-mut">
+        Sein Vertrag läuft zum Saisonende aus. Ab der Winterpause (nach dem {winterBreak(game)}. Spieltag) kann er bei dir einen Vorabvertrag unterschreiben und
+        im Sommer ablösefrei kommen.
+      </p>
+    )
+  }
+  const options = signingYears(player)
+  const years = options.includes(chosen) ? chosen : signingWish(player)
+  const ask = preContractAsk(game, player, years)
+  const amount = roundSalary((ask * OFFER_STEPS[step]) / 100)
+  const fee = preContractFee(player)
+  const talk = contractTalk(game, player.id)
+  const blocker = preContractBlocker(game, player, years, amount)
+  const counter = talk?.counter
+  if (!open) {
+    return (
+      <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
+        <p className="text-sm">
+          <b>Vertrag endet zum Saisonende.</b> Mit einem Vorabvertrag kommt er im Sommer ablösefrei – nur das Handgeld ({formatMoney(fee)}) ist gleich fällig.
+        </p>
+        <Button variant="ghost" className="border border-line" onClick={() => setOpen(true)} disabled={!!talk?.closed && !counter}>
+          Vorabvertrag verhandeln
+        </Button>
+        {talk?.closed && !counter && <p className="text-xs text-loss">{blocker}</p>}
+        <Feedback fb={fb} />
+      </div>
+    )
+  }
+  return (
+    <div className="grid gap-3 rounded-2xl bg-panel2 p-3">
+      <div className="text-sm">
+        <b>Vorabvertrag ab der neuen Saison</b> · Handgeld {formatMoney(fee)} jetzt, Gehalt erst ab Sommer.
+      </div>
+      <div className="grid gap-1">
+        <span className="text-xs text-mut">
+          Vertragslaufzeit · Wunsch des Spielers: {signingWish(player)} {seasons(signingWish(player))}
+        </span>
+        <div className="grid grid-cols-5 gap-1" role="group" aria-label="Laufzeit Vorabvertrag">
+          {options.map((n) => (
+            <button
+              key={n}
+              aria-pressed={years === n}
+              onClick={() => setYears(n)}
+              className={`min-h-11 rounded-xl px-1 text-sm font-semibold leading-tight ${years === n ? 'bg-club text-club-ink' : 'bg-panel text-mut hover:text-ink'}`}
+            >
+              {n}
+              <span className="block text-[11px] font-normal">{seasons(n)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-1">
+        <span className="text-xs text-mut">
+          Forderung des Beraters: {formatMoney(ask)}/Saison · dein Angebot ({String(OFFER_STEPS[step]).replace('.', ',')} %):
+        </span>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" className="w-12 bg-panel text-xl" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0} aria-label="Weniger bieten">
+            −
+          </Button>
+          <span className="flex-1 text-center font-display text-2xl font-bold num">{formatMoney(amount)}</span>
+          <Button
+            variant="ghost"
+            className="w-12 bg-panel text-xl"
+            onClick={() => setStep(Math.min(OFFER_STEPS.length - 1, step + 1))}
+            disabled={step === OFFER_STEPS.length - 1}
+            aria-label="Mehr bieten"
+          >
+            +
+          </Button>
+        </div>
+      </div>
+      <Button disabled={!!blocker} onClick={() => setFb(offer(player.id, amount, years))}>
+        Vorabvertrag anbieten
+      </Button>
+      {counter && (
+        <Button variant="ghost" className="bg-panel" onClick={() => setFb(takeCounter(player.id))}>
+          Forderung annehmen: {formatMoney(counter.salary)} · {counter.years} {seasons(counter.years)}
+        </Button>
+      )}
+      {blocker && <p className="text-xs text-loss">{blocker}</p>}
+      {!blocker && <EtatNote text={frameWarning(game, { pay: fee, salaryNext: amount })} />}
+      {talk && !talk.closed && (
+        <p className="text-xs text-mut">
+          Gescheiterte Angebote: {talk.attempts} von {MAX_CONTRACT_OFFERS} – danach bricht er die Gespräche ab.
+        </p>
+      )}
+      <Feedback fb={fb} />
+    </div>
+  )
+}
+
+/** Kennzeichen für Vorabverträge (Text, nicht nur Farbe) */
+function PreTag({ mine }: { mine: boolean }) {
+  return (
+    <span className={`w-fit rounded px-1.5 py-0.5 text-[11px] font-semibold ${mine ? 'bg-win/15 text-win' : 'bg-loss/15 text-loss'}`}>
+      {mine ? '✓ Vorabvertrag bei dir' : '→ Vorabvertrag woanders'}
+    </span>
+  )
+}
+
+/** Eigener Spieler: Interesse eines KI-Vereins oder bereits unterschriebener Vorabvertrag */
+function PreContractNote({ game, player }: { game: GameState; player: Player }) {
+  const signed = preContractOf(game, player.id)
+  if (signed && signed.fromId === game.userTeamId) {
+    return (
+      <div className="grid gap-1 rounded-xl border border-loss/40 p-3 text-sm">
+        <PreTag mine={false} />
+        <span>
+          {playerName(player)} hat bei <b>{teamById(game, signed.toId).name}</b> einen Vorabvertrag unterschrieben ({formatMoney(signed.salary)} pro Saison). Er
+          spielt die Saison bei dir zu Ende und geht im Sommer ablösefrei.
+        </span>
+      </div>
+    )
+  }
+  const interest = preInterestOf(game, player.id)
+  if (!interest) return null
+  return (
+    <div className="grid gap-1 rounded-xl border border-draw/50 p-3 text-sm">
+      <span className="w-fit rounded bg-draw/15 px-1.5 py-0.5 text-[11px] font-semibold text-draw">! Abwerbeversuch</span>
+      <span>
+        <b>{teamById(game, interest.teamId).name}</b> bietet ihm einen Vorabvertrag über {formatMoney(interest.salary)} pro Saison. Verlängere{' '}
+        <b>{deadlineText(interest.deadline, userLeague(game).matchdays.length)}</b> – mindestens zu diesem Gehalt –, sonst unterschreibt er dort
+        und geht im Sommer ablösefrei.
+      </span>
     </div>
   )
 }
@@ -407,6 +580,7 @@ export function SellActions({ game, player }: { game: GameState; player: Player 
         </p>
       )}
       <OwnClauseNote player={player} />
+      <PreContractNote game={game} player={player} />
       <ContractActions game={game} player={player} />
       {offer ? (
         <>
@@ -452,6 +626,8 @@ export function ContractActions({ game, player }: { game: GameState; player: Pla
   const [clause, setClause] = useState(0)
   if (player.teamId !== game.userTeamId) return null
   if (player.contractYears > EXTEND_FROM) return <Feedback fb={fb} />
+  const gone = preContractOf(game, player.id)
+  if (gone) return <p className="text-sm text-loss">→ Wechselt im Sommer per Vorabvertrag zu {teamById(game, gone.toId).name}.</p>
   if (allowed.length === 0) {
     return <p className="text-sm text-mut">{player.age} Jahre – der Spieler beendet nach Vertragsende seine Karriere.</p>
   }

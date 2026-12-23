@@ -170,7 +170,8 @@ describe('Klauseln eigener Spieler', () => {
 
   it('im Sommer werden Klauseln gezogen und KI-Spieler bekommen ihre', () => {
     const g = newGame(2)
-    for (const p of squadOf(g, g.userTeamId)) p.releaseClause = Math.round(p.marketValue * 0.8)
+    // Verträge laufen weiter: Auslaufende gehen im Sommer ohnehin
+    for (const p of squadOf(g, g.userTeamId)) Object.assign(p, { releaseClause: Math.round(p.marketValue * 0.8), contractYears: 2 })
     const end = finishSeason(g)
     const next = startNewSeason(end)
     expect(next.news.some((n) => n.text.includes('zieht die Ausstiegsklausel'))).toBe(true)

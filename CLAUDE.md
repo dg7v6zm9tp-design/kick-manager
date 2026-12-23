@@ -357,6 +357,25 @@ Transfers, Live-Ticker.
   KI-Spieler der eigenen Liga haben zu 20 % eine Klausel (1,8–3× Marktwert, fest je
   Spieler, vergeben bei Karrierestart und Saisonwechsel); du kannst sie im offenen Fenster
   ziehen – auch bei Stammspielern, der Verein kann nicht ablehnen.
+- Vorabverträge (src/engine/precontract.ts, state.preContracts / state.preInterest): Ab der
+  Winterpause (season.played ≥ winterBreak) bis zum Start der neuen Saison dürfen Spieler mit
+  auslaufendem Vertrag (contractYears 0) für die neue Saison unterschreiben – ablösefrei.
+  Eigenes Angebot an fremde Spieler: Mindestgehalt = newSalary × Laufzeitfaktor × Ansehen
+  (fremder Verein größer: bis +15 %) × Laune; Berater fordert 5–13 % mehr; Gegenforderung ab
+  92 %, nach drei Absagen Schluss (wie Verlängerungen, contractTalks). Handgeld (15 % MW)
+  sofort, Gehalt erst ab Sommer (planBlocker mit salaryNext); Sperren: Star (≥ 10 über eigener
+  Stärke), Kader der neuen Saison voll (nextSquadSize ≥ 30), Karriereende. KI-Vereine: nach
+  jedem Ligaspieltag ab der Winterpause meldet sich mit 4 % × (stark 1,5 / schwach 0,4) ×
+  (≤ 29 J. 1,2 / sonst 0,7) × (wechselwillig 3) ein Verein (±2 Klassen, Stärke passend) für
+  einen eigenen Auslaufenden (< 34 J.) mit Gehalt 110–125 % (max. aus Gehalt und
+  salaryFor). Frist 3 Spieltage (wechselwillig 1, höchstens bis Saisonende); wer bis dahin
+  nicht verlängert, unterschreibt dort. Verlängern kostet mindestens das Gegenangebot
+  (contractAsk/offerContract mit rivalSalary). Vorabverträge sperren Kauf, Klausel, Leihe,
+  KI-Markt und Angebote; nextSeasonPayroll zählt Zugänge mit. Beim Saisonstart (nach
+  closeCareerSeason/updateLegends, vor Karriereende und Verträgen) wechseln alle; offene
+  Anfragen gelten als unterschrieben. Eigener Zufall je Spieltag (hashSeed), damit der
+  übrige Ablauf unberührt bleibt. Kader höchstens 30 Spieler (MAX_SQUAD). Zu Spielbeginn
+  laufen Verträge 0–4 weitere Saisons (0 = endet nach der ersten Saison).
 - Lizenz und Verbindlichkeiten (src/engine/license.ts): Was der eigene Verein nicht bezahlen
   kann (book), wird zur Verbindlichkeit (state.debt); nach jedem Spieltag tilgt der
   Kontostand sie (Buchung „Schuldentilgung“). In der 1.–3. Liga: Verbindlichkeiten über
@@ -371,7 +390,7 @@ Transfers, Live-Ticker.
   Saison, Tabelle mit Sternchen). Ein Jobwechsel lässt Schulden und Lizenz beim alten Verein.
 - Sieg 3 Punkte, Unentschieden 1, Niederlage 0
 - Tabelle: Punkte > Tordifferenz > geschossene Tore
-- Kader: 18–25 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST
+- Kader: 18–30 Spieler, Positionen TW, IV, AV, ZM, OM, FL, ST
 - Gesichter (src/engine/face.ts, Zeichnung in src/components/Face.tsx): jeder Spieler
   hat ein erfundenes, gezeichnetes Gesicht aus ID und Name (nichts davon im Speicherstand).
   Hautton, Kopfform, Augen, Nase, Mund, Frisur und Haarfarbe bleiben ein Leben lang gleich;

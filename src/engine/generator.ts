@@ -68,7 +68,8 @@ export function generatePlayer(rng: Rng, ids: IdSource, spec: PlayerSpec): Playe
     form: rng.int(4, 7),
     marketValue: marketValue(strength, age, potential),
     salary: salaryFor(strength, age),
-    contractYears: rng.int(1, 4),
+    // 0 = läuft zum Saisonende aus (schon in der ersten Saison für Vorabverträge interessant)
+    contractYears: rng.int(0, 4),
     teamId: spec.teamId,
     shirt: spec.shirt,
     injuredMatches: 0,

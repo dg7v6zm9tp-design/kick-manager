@@ -3,7 +3,8 @@ import { PlayerAvatar } from '../components/Face'
 import { NationTag } from '../components/IntlBits'
 import { FavoriteMark, FitnessBar, FormMeter, GradeText, MoraleText, StatusTag } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
-import { SellActions } from '../components/TransferActions'
+import { BuyActions, SellActions } from '../components/TransferActions'
+import { PreContractCard } from '../components/PreContractCard'
 import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
@@ -104,6 +105,8 @@ export function Squad() {
           </select>
         </label>
       </Card>
+
+      <PreContractCard game={game} onOpen={setOpenId} />
 
       {youth && (
         <Button variant="ghost" onClick={() => go('jugend')} className="justify-between">
@@ -220,7 +223,9 @@ export function Squad() {
         </Card>
       )}
 
-      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={<SellActions game={game} player={open} />} />}
+      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} actions={
+            open.teamId === game.userTeamId || open.loan?.fromId === game.userTeamId ? <SellActions game={game} player={open} /> : <BuyActions game={game} player={open} />
+          } />}
     </div>
   )
 }

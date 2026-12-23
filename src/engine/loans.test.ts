@@ -234,6 +234,8 @@ describe('Verleihen', () => {
   it('zur neuen Saison kommt der Spieler mit Spielpraxis zurück', () => {
     const g = newGame()
     const { p, teamId } = lendable(g)
+    // sein Vertrag läuft weiter, sonst ginge er nach der Leihe ablösefrei
+    g.players[p.id].contractYears = 2
     const lent = lendPlayer(g, p.id, teamId).state
     const end = finishSeason(lent)
     // der Spieler ist während der Saison weg

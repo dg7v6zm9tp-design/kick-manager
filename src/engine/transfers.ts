@@ -11,7 +11,7 @@ import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } fr
 import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
 
 export const MIN_SQUAD = 18
-export const MAX_SQUAD = 25
+export const MAX_SQUAD = 30
 export const MAX_FAILED_BIDS = 3
 
 export interface WindowInfo {
@@ -79,6 +79,8 @@ export function buyBlocker(state: GameState, p: Player, cost: number, years?: nu
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (p.teamId === state.userTeamId) return 'Der Spieler gehört bereits zu deinem Kader.'
   if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
+  const pre = preSigned(state, p.id)
+  if (pre) return `${playerName(p)} hat bereits einen Vorabvertrag bei ${teamById(state, pre.toId).name} unterschrieben.`
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`
   const user = teamById(state, state.userTeamId)
   if (cost > user.balance) return 'Dafür reicht dein Kontostand nicht.'
@@ -96,6 +98,16 @@ export function nextShirt(state: GameState, teamId: string, pos: Player['positio
   for (const n of preferred) if (!used.has(n)) return n
   for (let n = 2; n < 100; n++) if (!used.has(n) && !(pos !== 'TW' && [1, 12, 22].includes(n))) return n
   return 99
+}
+
+/** Vorabvertrag eines Spielers (gelesen ohne Import, precontract.ts baut auf diesem Modul auf) */
+export function preSigned(state: Pick<GameState, 'preContracts'>, playerId: string) {
+  return state.preContracts?.find((c) => c.playerId === playerId)
+}
+
+/** Gehalt, das ein KI-Verein einem eigenen Auslaufenden für einen Vorabvertrag bietet */
+export function rivalSalary(state: Pick<GameState, 'preInterest'>, playerId: string): number {
+  return state.preInterest?.find((c) => c.playerId === playerId)?.salary ?? 0
 }
 
 function news(state: GameState, text: string) {
@@ -287,7 +299,7 @@ export function generateIncomingOffers(state: GameState, count?: number, externa
   if (!transferWindow(state).open) return []
   const rng = external ?? createRng(state.rngState)
   const n = count ?? rng.weighted([0, 1, 2, 3], (k) => [1, 3, 3, 1][k])
-  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0 && !p.loan)
+  const squad = squadOf(state, state.userTeamId).filter((p) => p.marketValue > 0 && !p.loan && !preSigned(state, p.id))
   const created: IncomingOffer[] = []
   for (let i = 0; i < n && squad.length > 0; i++) {
     const rumored = (id: string) => state.rumors?.some((r) => r.status === 'offen' && r.playerId === id && r.fromId === state.userTeamId)
@@ -323,6 +335,7 @@ export function requestOffer(prev: GameState, playerId: string): TransferResult 
   if (!transferWindow(state).open) return { state: prev, outcome: 'fehler', message: 'Das Transferfenster ist geschlossen.' }
   if (!p || p.teamId !== state.userTeamId) return { state: prev, outcome: 'fehler', message: 'Nur eigene Spieler können angeboten werden.' }
   if (p.loan) return { state: prev, outcome: 'fehler', message: 'Leihspieler gehören ihrem Stammverein.' }
+  if (preSigned(state, playerId)) return { state: prev, outcome: 'fehler', message: `${playerName(p)} wechselt im Sommer per Vorabvertrag.` }
   if (state.offers.some((o) => o.playerId === playerId && o.status === 'offen'))
     return { state: prev, outcome: 'fehler', message: 'Für diesen Spieler liegt schon ein Angebot vor.' }
   const rng = createRng(state.rngState)
@@ -476,9 +489,9 @@ export function contractDemand(p: Player, years: number, clause = 0): number {
 }
 
 /** Erste Forderung des Beraters: 5–13 % über dem Mindestgehalt (fest je Spieler und Saison) */
-export function contractAsk(state: Pick<GameState, 'season'>, p: Player, years: number, clause = 0): number {
+export function contractAsk(state: Pick<GameState, 'season' | 'preInterest'>, p: Player, years: number, clause = 0): number {
   const spread = 0.05 + (hashSeed(`${p.id}:${state.season.number}`) % 9) / 100
-  return roundSalary(contractDemand(p, years, clause) * (1 + spread))
+  return roundSalary(Math.max(contractDemand(p, years, clause), rivalSalary(state, p.id)) * (1 + spread))
 }
 
 export function contractTalk(state: Pick<GameState, 'contractTalks'>, playerId: string): ContractTalk | undefined {
@@ -491,6 +504,8 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
   if (p.contractYears > EXTEND_FROM) return `Der Vertrag läuft noch lange genug – verlängern geht ab ${EXTEND_FROM} Saisons Restlaufzeit.`
   if (!Number.isInteger(years) || years < 1 || years > MAX_CONTRACT_AGE - p.age) return 'Der Spieler möchte seine Karriere bald beenden.'
   if (p.contractYears + years > MAX_CONTRACT_YEARS) return `Verträge laufen höchstens ${MAX_CONTRACT_YEARS} Saisons.`
+  const pre = preSigned(state, p.id)
+  if (pre) return `${playerName(p)} hat bei ${teamById(state, pre.toId).name} einen Vorabvertrag unterschrieben und wechselt im Sommer.`
   if (p.wantsOut) return `${playerName(p)} will den Verein verlassen und verlängert nicht.`
   if (contractTalk(state, p.id)?.closed) return `${playerName(p)} hat die Gespräche bis Saisonende abgebrochen.`
   const pay = salary ?? contractAsk(state, p, years)
@@ -500,6 +515,8 @@ export function extensionBlocker(state: GameState, p: Player, years: number, sal
 function sign(state: GameState, p: Player, salary: number, years: number, clause = 0): string {
   p.salary = salary
   p.contractYears += years
+  // Wer verlängert, ist für Interessenten nicht mehr ablösefrei zu haben
+  if (state.preInterest) state.preInterest = state.preInterest.filter((c) => c.playerId !== p.id)
   // Der neue Vertrag ersetzt eine alte Klausel
   if (clause > 0) p.releaseClause = clauseAmount(p, clause)
   else delete p.releaseClause
@@ -521,7 +538,8 @@ export function offerContract(prev: GameState, playerId: string, salary: number,
   if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
   const state = structuredClone(prev)
   const p = state.players[playerId]
-  const demand = contractDemand(p, years, clause)
+  // Liegt ein Angebot für einen Vorabvertrag vor, verlängert er nicht für weniger
+  const demand = Math.max(contractDemand(p, years, clause), rivalSalary(state, playerId))
   if (salary >= demand) return { state, outcome: 'angenommen', message: sign(state, p, salary, years, clause) }
   let talk = contractTalk(state, playerId)
   if (!talk) {

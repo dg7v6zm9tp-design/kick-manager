@@ -11,7 +11,7 @@ import { autoLineup, repairLineup } from './lineup'
 import { MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { leagueById, newsItem, playerName, squadOf, teamById, userLeague } from './query'
 import { hashSeed } from './rng'
-import { askingPrice, isDetailed, MAX_SQUAD, MIN_SQUAD, newSalary, nextShirt, recordTransfer, transferWindow, type TransferResult } from './transfers'
+import { askingPrice, isDetailed, MAX_SQUAD, MIN_SQUAD, newSalary, nextShirt, preSigned, recordTransfer, transferWindow, type TransferResult } from './transfers'
 import { careerLine } from './stats'
 import { roundMoney } from './value'
 import { teamRating } from './world'
@@ -96,6 +96,7 @@ export function loanInBlocker(state: GameState, p: Player, withOption = false): 
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (!p.teamId || p.teamId === state.userTeamId) return 'Ausleihen geht nur bei anderen Vereinen.'
   if (p.loan) return 'Der Spieler ist selbst nur ausgeliehen.'
+  if (preSigned(state, p.id)) return 'Er hat bereits einen Vorabvertrag für die neue Saison unterschrieben.'
   const owner = teamById(state, p.teamId)
   if (owner.youthOf || !isDetailed(state, p.teamId)) return 'Der Verein verleiht den Spieler nicht.'
   if (squadOf(state, p.teamId).length <= MIN_SQUAD) return 'Der Verein hat zu wenige Spieler und verleiht nicht.'
@@ -200,6 +201,7 @@ export function lendBlocker(state: GameState, p: Player): string | null {
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (p.teamId !== state.userTeamId) return 'Nur eigene Spieler lassen sich verleihen.'
   if (p.loan) return 'Leihspieler lassen sich nicht weiterverleihen.'
+  if (preSigned(state, p.id)) return 'Er wechselt im Sommer per Vorabvertrag.'
   if (squadOf(state, state.userTeamId).length <= MIN_SQUAD) return `Dein Kader braucht mindestens ${MIN_SQUAD} Spieler.`
   if (loanedOut(state).length >= MAX_LOANS_OUT) return `Höchstens ${MAX_LOANS_OUT} Spieler gleichzeitig verliehen.`
   if (p.position === 'TW' && squadOf(state, state.userTeamId).filter((x) => x.position === 'TW').length <= 2) return 'Du brauchst mindestens zwei Torhüter.'

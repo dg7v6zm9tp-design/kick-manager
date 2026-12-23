@@ -714,6 +714,33 @@ export interface ContractTalk {
   closed?: boolean
 }
 
+/** Vorabvertrag: Der Spieler wechselt zur neuen Saison ablösefrei */
+export interface PreContract {
+  playerId: string
+  /** Name für Meldungen und Listen */
+  name: string
+  position: Position
+  /** Verein bei der Unterschrift */
+  fromId: string
+  /** neuer Verein */
+  toId: string
+  /** Gehalt pro Saison im neuen Vertrag */
+  salary: number
+  /** Laufzeit ab der neuen Saison */
+  years: number
+  season: number
+}
+
+/** Ein KI-Verein will einen eigenen Spieler mit auslaufendem Vertrag per Vorabvertrag holen */
+export interface PreContractInterest {
+  playerId: string
+  teamId: string
+  salary: number
+  years: number
+  /** Nach diesem Ligaspieltag unterschreibt er, wenn bis dahin nicht verlängert ist */
+  deadline: number
+}
+
 export type StaffRole = 'co' | 'torwart' | 'physio' | 'scout'
 
 /** Mitarbeiter im Trainerstab (Stufe 1–3) */
@@ -800,6 +827,10 @@ export interface GameState {
    * akzeptiert der Vorstand in dieser Saison (die übernommenen Verträge)
    */
   etatGrace?: number
+  /** Vorabverträge (in beide Richtungen), erledigt zum Saisonstart */
+  preContracts?: PreContract[]
+  /** Anfragen von KI-Vereinen für eigene Spieler mit auslaufendem Vertrag */
+  preInterest?: PreContractInterest[]
   /** Verbindlichkeiten des eigenen Vereins (unbezahlte Rechnungen) */
   debt?: number
   /** Saison der letzten Insolvenz */
