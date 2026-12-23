@@ -6,7 +6,7 @@ import { Pitch } from '../components/Pitch'
 import { PlayerSheet } from '../components/PlayerSheet'
 import { SeasonTrends } from '../components/TrendChart'
 import { DevelopmentCard } from '../components/DevelopmentCard'
-import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
+import { Card, Empty, Segmented, Stat, Tabs, Title } from '../components/ui'
 import { ACHIEVEMENT_GROUPS, ACHIEVEMENTS, seasonsAtClub } from '../engine/achievements'
 import { describeCupResult } from '../engine/cup'
 import { describeEuroResult } from '../engine/euro'
@@ -441,13 +441,17 @@ function AllTimeTab() {
 
 // ---------------------------------------------------------------- Erfolge
 
+type AchievementFilter = 'alle' | 'offen' | 'erreicht'
+
 function AchievementsTab() {
   const game = useGame((s) => s.game)!
+  const [filter, setFilter] = useState<AchievementFilter>('alle')
   const count = ACHIEVEMENTS.filter((a) => game.achievements[a.id]).length
   const pct = Math.round((count / ACHIEVEMENTS.length) * 100)
+  const shown = (id: string) => filter === 'alle' || (filter === 'erreicht') === !!game.achievements[id]
   return (
     <div className="grid gap-4">
-      <Card className="grid gap-2">
+      <Card className="grid gap-3">
         <div className="flex items-end justify-between gap-3">
           <Title>Erfolge</Title>
           <span className="font-display text-2xl font-bold num">
@@ -457,35 +461,69 @@ function AchievementsTab() {
         <div className="h-2 rounded-full bg-line" role="meter" aria-valuenow={count} aria-valuemin={0} aria-valuemax={ACHIEVEMENTS.length} aria-label="Freigeschaltete Erfolge">
           <div className="h-full rounded-full bg-club" style={{ width: `${pct}%` }} />
         </div>
+        <Segmented label="Anzeigen" value={filter} options={['alle', 'offen', 'erreicht'] as const} onChange={setFilter} />
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
-        {ACHIEVEMENT_GROUPS.map((group) => (
-          <Card key={group} className="grid content-start gap-2">
-            <Title>{group}</Title>
-            <ul className="grid gap-2">
-              {ACHIEVEMENTS.filter((a) => a.group === group).map((a) => {
-                const u = game.achievements[a.id]
-                return (
-                  <li key={a.id} className={`flex items-start gap-3 rounded-xl p-3 ${u ? 'bg-club/15' : 'bg-panel2'}`}>
-                    <span className={`grid size-9 shrink-0 place-items-center rounded-full ${u ? 'bg-club text-club-ink' : 'bg-line text-mut'}`}>
-                      {u ? <IconTable className="size-5" /> : <IconLock className="size-4" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className={`block font-semibold ${u ? '' : 'text-mut'}`}>{a.title}</span>
-                      <span className="block text-sm text-mut">{a.text}</span>
-                      {u && (
-                        <span className="mt-0.5 block text-xs font-semibold text-mut num">
-                          {u.season}
-                          {u.matchday > 0 ? `, ${u.matchday}. Spieltag` : ', Saisonstart'}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          </Card>
-        ))}
+        {ACHIEVEMENT_GROUPS.map((group) => {
+          const all = ACHIEVEMENTS.filter((a) => a.group === group)
+          const list = all.filter((a) => shown(a.id))
+          if (list.length === 0) return null
+          const got = all.filter((a) => game.achievements[a.id]).length
+          return (
+            <Card key={group} className="grid content-start gap-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <Title>{group}</Title>
+                <span className="text-sm font-semibold text-mut num">
+                  {got}/{all.length}
+                </span>
+              </div>
+              <ul className="grid gap-2">
+                {list.map((a) => {
+                  const u = game.achievements[a.id]
+                  const progress = !u && a.progress ? a.progress(game) : null
+                  return (
+                    <li key={a.id} className={`flex items-start gap-3 rounded-xl p-3 ${u ? 'bg-club/15' : 'bg-panel2'}`}>
+                      <span
+                        className={`grid size-9 shrink-0 place-items-center rounded-full ${u ? 'bg-club text-club-ink' : 'bg-line text-mut'}`}
+                        aria-label={u ? 'erreicht' : 'offen'}
+                        role="img"
+                      >
+                        {u ? <IconTable className="size-5" /> : <IconLock className="size-4" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block font-semibold ${u ? '' : 'text-mut'}`}>{a.title}</span>
+                        <span className="block text-sm text-mut">{a.text}</span>
+                        {u && (
+                          <span className="mt-0.5 block text-xs font-semibold text-mut num">
+                            Erreicht {u.season}
+                            {u.matchday > 0 ? `, ${u.matchday}. Spieltag` : ', Saisonstart'}
+                          </span>
+                        )}
+                        {progress && progress[0] > 0 && (
+                          <span className="mt-1.5 flex items-center gap-2">
+                            <span
+                              className="h-1.5 flex-1 rounded-full bg-line"
+                              role="meter"
+                              aria-valuenow={progress[0]}
+                              aria-valuemin={0}
+                              aria-valuemax={progress[1]}
+                              aria-label={`Fortschritt ${a.title}`}
+                            >
+                              <span className="block h-full rounded-full bg-mut" style={{ width: `${(progress[0] / progress[1]) * 100}%` }} />
+                            </span>
+                            <span className="text-xs font-semibold text-mut num">
+                              {progress[0]}/{progress[1]}
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          )
+        })}
       </div>
     </div>
   )

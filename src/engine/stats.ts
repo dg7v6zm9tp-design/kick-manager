@@ -34,6 +34,35 @@ export function emptyStats(startLevel: number): ManagerStats {
     euroMatches: 0,
     euroTitles: 0,
     meisterTitles: 0,
+    hatTricks: 0,
+    maxPlayerGoals: 0,
+    lateWinners: 0,
+    jokerGoals: 0,
+    maxMatchGoals: 0,
+    bestComeback: 0,
+    cleanStreak: 0,
+    bestCleanStreak: 0,
+    seasonGames: 0,
+    seasonDraws: 0,
+    seasonLosses: 0,
+    homeGames: 0,
+    homeLosses: 0,
+    awayWins: 0,
+    buys: 0,
+    bestBuy: 0,
+    sales: 0,
+    bestSale: 0,
+    freeSignings: 0,
+    loans: 0,
+    seasonSignings: 0,
+    homegrownSale: 0,
+    bestGrowth: 0,
+    worldClass: 0,
+    bestPromotedPotential: 0,
+    intlCalls: 0,
+    maxIntlCalls: 0,
+    homegrownIntl: 0,
+    tournamentPlayers: 0,
   }
 }
 
@@ -42,6 +71,51 @@ export function resetSeasonStats(stats: ManagerStats): void {
   stats.cleanSheets = 0
   stats.soldOut = 0
   stats.ownPotm = 0
+  stats.seasonGames = 0
+  stats.seasonDraws = 0
+  stats.seasonLosses = 0
+  stats.homeGames = 0
+  stats.homeLosses = 0
+  stats.awayWins = 0
+}
+
+/** Ab dieser Stärke gilt ein Spieler als Weltklasse */
+export const WORLD_CLASS = 85
+
+/** Minute, ab der ein Siegtor als Last-Minute-Tor zählt */
+export const LATE_MINUTE = 88
+
+/** Kennzahlen eines Spiels aus eigener Sicht: Tore je eigenem Spieler, Jokertore, Last-Minute-Siegtor */
+export function matchFeats(events: MatchEvent[], side: Side): { goalsBy: Map<string, number>; joker: number; lateWinner: boolean } {
+  const goalsBy = new Map<string, number>()
+  const subs = new Set<string>()
+  let joker = 0
+  let last: MatchEvent | null = null
+  let levelBefore = false
+  let own = 0
+  let opp = 0
+  for (const e of events) {
+    if (e.type === 'sub' && e.side === side && e.inId) subs.add(e.inId)
+    if (e.type !== 'goal') continue
+    const [h, a] = e.score
+    const nowOwn = side === 'home' ? h : a
+    const nowOpp = side === 'home' ? a : h
+    if (nowOwn > own) {
+      if (e.side === side && e.playerId) {
+        goalsBy.set(e.playerId, (goalsBy.get(e.playerId) ?? 0) + 1)
+        if (subs.has(e.playerId)) joker++
+      }
+      levelBefore = own === opp
+      last = e
+    } else if (nowOpp > opp) {
+      last = e
+      levelBefore = false
+    }
+    own = nowOwn
+    opp = nowOpp
+  }
+  const lateWinner = !!last && own === opp + 1 && levelBefore && last.minute >= LATE_MINUTE
+  return { goalsBy, joker, lateWinner }
 }
 
 const teamName = (state: Pick<GameState, 'teams'>, id: string) => state.teams.find((t) => t.id === id)?.name ?? 'ehemaliger Verein'
@@ -107,7 +181,25 @@ export function recordUserMatch(state: GameState, m: UserMatch): 'S' | 'U' | 'N'
     s.bestUnbeaten = Math.max(s.bestUnbeaten, s.unbeaten)
     if (m.opp === 0) s.cleanSheets++
     if (m.home && m.soldOut) s.soldOut++
+    s.cleanStreak = m.opp === 0 ? (s.cleanStreak ?? 0) + 1 : 0
+    s.bestCleanStreak = Math.max(s.bestCleanStreak ?? 0, s.cleanStreak)
+    s.seasonGames = (s.seasonGames ?? 0) + 1
+    if (outcome === 'U') s.seasonDraws = (s.seasonDraws ?? 0) + 1
+    if (outcome === 'N') s.seasonLosses = (s.seasonLosses ?? 0) + 1
+    if (m.home) {
+      s.homeGames = (s.homeGames ?? 0) + 1
+      if (outcome === 'N') s.homeLosses = (s.homeLosses ?? 0) + 1
+    } else if (outcome === 'S') s.awayWins = (s.awayWins ?? 0) + 1
   }
+  const feats = matchFeats(m.events, m.side)
+  for (const n of feats.goalsBy.values()) {
+    if (n >= 3) s.hatTricks = (s.hatTricks ?? 0) + 1
+    s.maxPlayerGoals = Math.max(s.maxPlayerGoals ?? 0, n)
+  }
+  s.jokerGoals = (s.jokerGoals ?? 0) + feats.joker
+  if (outcome === 'S' && feats.lateWinner) s.lateWinners = (s.lateWinners ?? 0) + 1
+  s.maxMatchGoals = Math.max(s.maxMatchGoals ?? 0, m.own + m.opp)
+  if (outcome === 'S') s.bestComeback = Math.max(s.bestComeback ?? 0, maxDeficit(m.events, m.side))
   const record = (): MatchRecord => ({
     season: state.season.label,
     team: teamName(state, state.userTeamId),

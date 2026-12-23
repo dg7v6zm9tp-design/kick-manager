@@ -536,6 +536,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   const summary = seasonSummary(state, transition)
   state.history.push(summary)
   state.seasonEnded = true
+  // Neuzugänge zählen ab jetzt für die kommende Saison (Sommer- und Winterpause)
+  state.stats.seasonSignings = 0
   coachesSeasonEnd(state, transition, rng)
   if (!state.gameOver) loanReminders(state)
   playTournament(state)

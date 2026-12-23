@@ -276,9 +276,20 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts) werden nach jedem Spieltag, zum Saisonstart,
-  beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts freigeschaltet.
-  Titel und Aufstiege zählen nur in Saisons ohne Entlassung.
+- Erfolge (src/engine/achievements.ts, 138 in zehn Gruppen) werden nach jedem Spieltag,
+  zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
+  freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
+  (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der
+  Saison betreut hat (stats.seasonGames). Kader, Stadion und Finanzen zählen nur, was in der
+  eigenen Amtszeit passiert: Ausbau über eine Platzmarke (stadium.built), Spieler wird
+  Weltklasse (Stärke 85 überschritten), Nominierung für die A-Nationalmannschaft – ein Start
+  bei einem großen Verein schenkt außer der Spielklasse nichts. Zähler in ManagerStats:
+  Hattricks, Jokertore, Last-Minute-Siege (Siegtor ab der 88. Minute), Zu-null-Serie,
+  Heim-/Auswärtsbilanz der Saison, Transfers (recordTransfer zählt eigene Käufe, Verkäufe,
+  Leihen, Ablösefreie; Neuzugänge von Saisonende zu Saisonende), Entwicklung zum Saisonstart,
+  Nominierungen. Eigengewächse tragen player.homegrown (Vereins-ID). Zähl-Erfolge haben
+  progress für den Fortschrittsbalken; unlockAchievements rechnet Tabelle, Kader und
+  Trainerrangliste je Prüflauf nur einmal (memo).
 - Moral (src/engine/morale.ts): 0–100 nur für eigene Spieler (fehlt = 60), wirkt
   auf die Stärke (−3 bis +2 %). Rolle im Kader: Stammspieler = Ideal-Elf der
   Formation, Rotation bis zum 1,6-Fachen der Plätze im Mannschaftsteil, sonst

@@ -122,11 +122,12 @@ export function isDetailed(state: GameState, teamId: string): boolean {
 /** Eintrag im Transferticker (verändert state) */
 export function recordTransfer(
   state: GameState,
-  p: Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength'>,
+  p: Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength' | 'homegrown'>,
   fromId: string | null,
   toId: string,
   fee: number,
   flavor = false,
+  loan = false,
 ): TransferRecord {
   const rec: TransferRecord = {
     id: `tr${state.nextId++}`,
@@ -140,9 +141,33 @@ export function recordTransfer(
     toId,
     fee,
     ...(flavor ? { flavor: true } : {}),
+    ...(loan ? { loan: true } : {}),
   }
   ;(state.transferLog ??= []).push(rec)
+  if (!state.gameOver) noteUserTransfer(state, rec, p.homegrown === state.userTeamId)
   return rec
+}
+
+/** Transferzähler des Trainers (für Erfolge) */
+function noteUserTransfer(state: GameState, rec: TransferRecord, homegrown: boolean): void {
+  const s = state.stats
+  const user = state.userTeamId
+  if (rec.toId === user) {
+    s.seasonSignings = (s.seasonSignings ?? 0) + 1
+    if (rec.loan) s.loans = (s.loans ?? 0) + 1
+    else if (rec.fromId === null) s.freeSignings = (s.freeSignings ?? 0) + 1
+    else if (rec.fee > 0) {
+      s.buys = (s.buys ?? 0) + 1
+      s.bestBuy = Math.max(s.bestBuy ?? 0, rec.fee)
+    }
+  } else if (rec.fromId === user) {
+    if (rec.loan) s.loans = (s.loans ?? 0) + 1
+    else if (rec.fee > 0) {
+      s.sales = (s.sales ?? 0) + 1
+      s.bestSale = Math.max(s.bestSale ?? 0, rec.fee)
+      if (homegrown) s.homegrownSale = Math.max(s.homegrownSale ?? 0, rec.fee)
+    }
+  }
 }
 
 /**

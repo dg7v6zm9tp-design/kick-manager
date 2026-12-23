@@ -127,7 +127,7 @@ export function loanIn(prev: GameState, playerId: string, withOption = false): T
   const loan: Loan = { fromId, fee, season: state.season.number, matchday: state.season.played }
   if (withOption) loan.option = terms.option
   p.loan = loan
-  recordTransfer(state, p, fromId, state.userTeamId, fee).loan = true
+  recordTransfer(state, p, fromId, state.userTeamId, fee, false, true)
   shift(state, p, state.userTeamId)
   const opt = withOption ? ` Kaufoption: ${roundMoney(terms.option).toLocaleString('de-DE')} €.` : ''
   return { state, outcome: 'angenommen', message: `${playerName(p)} kommt bis zum Saisonende auf Leihbasis.${opt}` }
@@ -223,7 +223,7 @@ export function lendPlayer(prev: GameState, playerId: string, teamId: string): T
     book(state, teamId, -target.fee, 'ablöse-aus', `Leihgebühr ${playerName(p)}`)
   }
   p.loan = { fromId: state.userTeamId, fee: target.fee, season: state.season.number, matchday: state.season.played }
-  recordTransfer(state, p, state.userTeamId, teamId, target.fee).loan = true
+  recordTransfer(state, p, state.userTeamId, teamId, target.fee, false, true)
   shift(state, p, teamId)
   delete p.morale
   const team = teamById(state, teamId)

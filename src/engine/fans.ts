@@ -146,7 +146,7 @@ export function clubRecord(state: Pick<GameState, 'userTeamId'>, p: Player): Clu
     apps: (club?.apps ?? 0) + p.stats.apps,
     goals: (club?.goals ?? 0) + p.stats.goals,
     seasons: club ? club.to - club.from + 1 : 0,
-    homegrown: (p.career ?? []).some((l) => l[1] === youthIdOf(state.userTeamId)),
+    homegrown: p.homegrown === state.userTeamId || (p.career ?? []).some((l) => l[1] === youthIdOf(state.userTeamId)),
   }
 }
 

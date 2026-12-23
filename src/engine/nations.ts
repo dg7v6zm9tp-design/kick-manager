@@ -264,6 +264,15 @@ function listText(state: GameState, reports: BreakReport[]): string {
  * Länderspielpause nach dem gerade gespielten Spieltag (verändert state).
  * Eigener Zufall je Pause, damit der Spielverlauf sonst gleich bleibt.
  */
+/** Zähler für Erfolge: A-Nominierungen eigener Spieler (verändert state) */
+function noteCallUps(state: GameState, reports: BreakReport[]): void {
+  const a = reports.filter((r) => r.level === 'A' && state.players[r.playerId].teamId === state.userTeamId)
+  const s = state.stats
+  s.intlCalls = (s.intlCalls ?? 0) + a.length
+  s.maxIntlCalls = Math.max(s.maxIntlCalls ?? 0, a.length)
+  s.homegrownIntl = (s.homegrownIntl ?? 0) + a.filter((r) => state.players[r.playerId].homegrown === state.userTeamId).length
+}
+
 export function internationalBreak(state: GameState): BreakReport[] {
   const rng = createRng(`${state.seed}:intl:${state.season.number}:${state.season.played}`)
   const called = callUps(state)
@@ -293,6 +302,7 @@ export function internationalBreak(state: GameState): BreakReport[] {
     const teamId = state.players[r.playerId].teamId
     return teamId === state.userTeamId || teamId === youthId
   })
+  if (!state.gameOver) noteCallUps(state, reports)
   if (!state.gameOver) {
     const intro = `Länderspielpause nach dem ${state.season.played}. Spieltag`
     const rest = pro ? ' Die übrigen Spieler haben sich erholt.' : ''
@@ -346,6 +356,7 @@ export function playTournament(state: GameState): BreakReport[] {
     reports.push(r)
   }
   const own = reports.filter((r) => state.players[r.playerId].teamId === state.userTeamId)
+  if (!state.gameOver) state.stats.tournamentPlayers = (state.stats.tournamentPlayers ?? 0) + own.length
   if (own.length > 0 && !state.gameOver) {
     state.news.push(newsItem(state, `${name}: ${listText(state, own)}. Die Turnierfahrer starten müde in die Vorbereitung.`, 'info'))
   }

@@ -13,7 +13,7 @@ import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { createEuro, driftEuroRatings, germanEntrants } from './euro'
 import { unlockAchievements } from './achievements'
-import { closeCareerSeason, closeGrowthSeason, resetSeasonStats } from './stats'
+import { closeCareerSeason, closeGrowthSeason, resetSeasonStats, WORLD_CLASS } from './stats'
 import { updateLegends } from './museum'
 import { FAVORITE_FREE, fanFavorite, fansAfterSeason, recordMood, shiftFans } from './fans'
 import { makePreview, previewNews } from './preview'
@@ -214,7 +214,12 @@ export function startNewSeason(prev: GameState): GameState {
     // Einsätze während einer Leihe zählen für die Entwicklung
     const loanApps = loans.practice.get(p.id)
     if (loanApps !== undefined) p.stats.apps = Math.max(p.stats.apps, loanApps)
+    const before = p.strength
     developPlayer(p, rng)
+    if (p.teamId === userId && !state.gameOver && p.strength > before) {
+      state.stats.bestGrowth = Math.max(state.stats.bestGrowth ?? 0, p.strength - before)
+      if (before < WORLD_CLASS && p.strength >= WORLD_CLASS) state.stats.worldClass = (state.stats.worldClass ?? 0) + 1
+    }
     if (p.teamId === ownYouth && academy > 0) {
       // Talente der Jugendakademie entwickeln sich schneller
       const extra = Math.min(academyGrowth(academy, rng), Math.max(0, p.potential - p.strength))

@@ -82,6 +82,8 @@ export interface Player {
   nation?: string
   /** Herkunft der Familie, wenn sie von der Nationalität abweicht (bestimmt Name und Gesicht) */
   origin?: string
+  /** Verein, aus dessen U19 er in die erste Mannschaft aufgerückt ist */
+  homegrown?: string
 }
 
 export type IntlLevel = 'A' | 'U21' | 'U19'
@@ -585,6 +587,49 @@ export interface ManagerStats {
   euroMatches: number
   euroTitles: number
   meisterTitles: number
+  /** Hattricks eigener Spieler und die meisten Tore eines eigenen Spielers in einem Pflichtspiel */
+  hatTricks: number
+  maxPlayerGoals: number
+  /** Siege mit dem entscheidenden Tor ab der 88. Minute */
+  lateWinners: number
+  /** Tore eingewechselter Spieler */
+  jokerGoals: number
+  /** die meisten Tore (beide Seiten) in einem eigenen Pflichtspiel */
+  maxMatchGoals: number
+  /** größter aufgeholter Rückstand bei einem Sieg */
+  bestComeback: number
+  /** Ligaspiele in Folge ohne Gegentor */
+  cleanStreak: number
+  bestCleanStreak: number
+  /** laufende Saison (Liga): Spiele, Remis, Niederlagen, Heimspiele, Heimniederlagen, Auswärtssiege */
+  seasonGames: number
+  seasonDraws: number
+  seasonLosses: number
+  homeGames: number
+  homeLosses: number
+  awayWins: number
+  /** Transfers: Zugänge gegen Ablöse, Abgänge gegen Ablöse, Rekorde, ablösefreie Zugänge, Leihen */
+  buys: number
+  bestBuy: number
+  sales: number
+  bestSale: number
+  freeSignings: number
+  loans: number
+  /** Zugänge in der laufenden Saison (Sommer und Winter) */
+  seasonSignings: number
+  /** höchste Ablöse für ein Eigengewächs */
+  homegrownSale: number
+  /** Entwicklung im eigenen Kader zum Saisonstart: größter Sprung, Spieler neu in der Weltklasse */
+  bestGrowth: number
+  worldClass: number
+  /** höchstes Potenzial eines hochgezogenen Talents */
+  bestPromotedPotential: number
+  /** Nominierungen eigener Spieler für die A-Nationalmannschaft (gesamt, meiste in einer Pause, Eigengewächse) */
+  intlCalls: number
+  maxIntlCalls: number
+  homegrownIntl: number
+  /** eigene Spieler bei großen Turnieren */
+  tournamentPlayers: number
 }
 
 /** Ewige Tabelle: [Name, Saisons, Siege, Unentschieden, Niederlagen, Tore, Gegentore, Meisterschaften] */

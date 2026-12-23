@@ -336,12 +336,14 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   p.shirt = nextShirt(state, state.userTeamId, p.position)
   p.contractYears = 3
   p.salary = youthContractSalary(p)
+  p.homegrown = state.userTeamId
   // U19-Statistik zählt nicht für die Liga, bleibt aber in den Karrieredaten
   if (p.stats.apps > 0) (p.career ??= []).push(careerLine(state.season.number, own.id, p.stats))
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
   const text = `${p.firstName} ${p.lastName} rückt aus der U19 in den Kader auf (Vertrag über 3 Saisons).`
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
   state.stats.promotedYouth++
+  state.stats.bestPromotedPotential = Math.max(state.stats.bestPromotedPotential ?? 0, p.potential)
   shiftFans(state, 1, `Eigengewächs ${p.firstName} ${p.lastName} rückt auf`)
   unlockAchievements(state)
   return { state, outcome: 'angenommen', message: text }
