@@ -21,7 +21,7 @@ mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bu
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
 desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste; die anderen Trainer machen eigene
 Karrieren mit Entlassungen, Wechseln und Ruhestand im Trainerkarussell). Eine Saisonvorschau der Experten
-(Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen. Statistiken über
+(Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen; nach jedem Spieltag zeigt eine Simulation der restlichen Saison, wie wahrscheinlich jeder Verein auf welchem Platz landet (Meister, Aufstieg, Relegation, Abstieg). Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
 und über den Sommer, Saisonverlauf von Tabellenplatz,
@@ -73,7 +73,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
   Formationen (auch eigene), Spielanweisungen und Rollen, U19, Jugendliga und Jugendakademie, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Vorabverträge, Lizenzierung,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
-  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Kaderetat, Finanzplan und Gehaltsplanung, Siegchance per Simulation,
+  Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Kaderetat, Finanzplan und Gehaltsplanung, Siegchance per Simulation, Ligaprognose mit Platzierungswahrscheinlichkeiten,
   Saisonwechsel, Speicherformat
 - `src/store/` – Zustand-Store und Zugriff auf den localStorage
 - `src/screens/`, `src/components/` – Oberfläche (React + Tailwind)

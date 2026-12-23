@@ -7,6 +7,7 @@ import { MatchLine } from '../components/MatchLine'
 import { OddsBar, OddsInfo, useNextMatchOdds } from '../components/Odds'
 import { PressCard } from '../components/PressCard'
 import { PreviewCard } from '../components/PreviewCard'
+import { ForecastLine } from '../components/Forecast'
 import { DevelopmentCard } from '../components/DevelopmentCard'
 import { IntlBreakCard } from '../components/IntlBits'
 import { LicenseAlert } from '../components/LicenseCard'
@@ -178,6 +179,7 @@ export function Dashboard() {
             </button>
           </div>
           <LeagueTable game={game} rows={slice} compact level={league.level} size={table.length} offset={start} />
+          {game.season.played > 3 && <ForecastLine game={game} />}
         </Card>
         <Card>
           <Title>Nachrichten</Title>

@@ -3,6 +3,7 @@ import { FAVOURITES, previewOf, reviewPreview, type PreviewReview } from '../eng
 import { userLeague } from '../engine/query'
 import type { GameState, SeasonPreview, Team } from '../types'
 import { Crest } from './Crest'
+import { ForecastSection } from './Forecast'
 import { Sheet } from './PlayerBits'
 import { Button, Card, Title } from './ui'
 
@@ -98,6 +99,7 @@ export function PreviewCard({ game, compact = false, onMore }: { game: GameState
           <> von {league.teamIds.length}. Saisonziel: {game.season.objective.label}.</>
         )}
       </p>
+      <ForecastSection game={game} compact={compact} />
       {!compact && review && <ReviewLine review={review} />}
       {!compact && (
         <Button variant="ghost" onClick={() => setOpen(true)}>

@@ -357,6 +357,16 @@ Transfers, Live-Ticker.
   KI-Spieler der eigenen Liga haben zu 20 % eine Klausel (1,8–3× Marktwert, fest je
   Spieler, vergeben bei Karrierestart und Saisonwechsel); du kannst sie im offenen Fenster
   ziehen – auch bei Stammspielern, der Verein kann nicht ablehnen.
+- Ligaprognose (src/engine/forecast.ts): forecastSim spielt die offenen Spiele der eigenen
+  Liga ab der aktuellen Tabelle (mit Punktabzügen) per quickScore durch, 1000 Läufe
+  (FORECAST_RUNS); je Lauf schwankt jede Stärke um normal(0, 2 × Anteil offener Spiele).
+  Sortierung wie compareRows (Punkte, Differenz, Tore, Name). Ergebnis: Wahrscheinlichkeit
+  je Endplatz, Ø Platz und Ø Punkte; Zonen (forecastZones): Meister, Meisterpokal (1. Liga,
+  Plätze bis GERMAN_SLOTS.meister), Aufstieg, Relegation, Abstieg nach zoneOf. Eigener Zufall
+  je Spieltag (reproduzierbar). Die Oberfläche (components/Forecast.tsx) rechnet in
+  12-ms-Häppchen und merkt sich das Ergebnis je Spielstand (WeakMap); Anzeige in der
+  Saisonvorschau, unter der Tabelle der Übersicht (ab Spieltag 4) und als Liste aller
+  Vereine mit Verteilungsstreifen und aufklappbaren Prozenten je Platz.
 - Vorabverträge (src/engine/precontract.ts, state.preContracts / state.preInterest): Ab der
   Winterpause (season.played ≥ winterBreak) bis zum Start der neuen Saison dürfen Spieler mit
   auslaufendem Vertrag (contractYears 0) für die neue Saison unterschreiben – ablösefrei.
