@@ -11,7 +11,7 @@ import { changeMorale } from './morale'
 import { repairLineup } from './lineup'
 import { newsItem, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { createRng, hashSeed, type Rng } from './rng'
-import { youthIdOf } from './youth'
+import { youthIdsOf } from './youth'
 import { playerValue } from './value'
 
 export { CAP_BONUS, CAP_BONUS_MAX, intlBonus, YOUTH_BONUS, YOUTH_BONUS_MAX } from './value'
@@ -148,8 +148,7 @@ export function nextBreak(state: GameState): number | null {
 
 /** Spieler, die an Länderspielpausen teilnehmen können: eigene Liga und eigene U19 */
 function pool(state: GameState): Player[] {
-  const ids = new Set(userLeague(state).teamIds)
-  ids.add(youthIdOf(state.userTeamId))
+  const ids = new Set([...userLeague(state).teamIds, ...youthIdsOf(state.userTeamId)])
   return Object.values(state.players).filter((p) => p.teamId !== null && ids.has(p.teamId) && p.injuredMatches === 0)
 }
 
@@ -277,7 +276,7 @@ export function internationalBreak(state: GameState): BreakReport[] {
   const rng = createRng(`${state.seed}:intl:${state.season.number}:${state.season.played}`)
   const called = callUps(state)
   const calledIds = new Set(called.map((c) => c.playerId))
-  const youthId = youthIdOf(state.userTeamId)
+  const youthIds = youthIdsOf(state.userTeamId)
   const reports: BreakReport[] = []
   for (const c of called) {
     const p = state.players[c.playerId]
@@ -289,7 +288,7 @@ export function internationalBreak(state: GameState): BreakReport[] {
   const pro = userLeague(state).level <= 3
   for (const p of Object.values(state.players)) {
     if (calledIds.has(p.id) || p.teamId === null) continue
-    if (!userLeague(state).teamIds.includes(p.teamId) && p.teamId !== youthId) continue
+    if (!userLeague(state).teamIds.includes(p.teamId) && !youthIds.includes(p.teamId)) continue
     if (pro) delete p.fitness
     if (p.injuredMatches > 1) p.injuredMatches--
   }
@@ -300,7 +299,7 @@ export function internationalBreak(state: GameState): BreakReport[] {
   }
   const own = reports.filter((r) => {
     const teamId = state.players[r.playerId].teamId
-    return teamId === state.userTeamId || teamId === youthId
+    return teamId === state.userTeamId || (teamId !== null && youthIds.includes(teamId))
   })
   if (!state.gameOver) noteCallUps(state, reports)
   if (!state.gameOver) {

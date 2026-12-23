@@ -1,6 +1,6 @@
 // Jugendakademie: Die Ausbaustufe des Vereins bestimmt, wie viele Talente
-// (15–18 Jahre) im Nachwuchs Platz haben, wie viele jedes Jahr neu kommen und
-// wie schnell sie sich entwickeln. Ausbau kostet einmalig, jede Stufe hat
+// (13–18 Jahre, Jahrgänge U15, U17, U19) im Nachwuchs Platz haben, wie viele
+// Kandidaten zum Sichtungstag kommen und wie schnell sie sich entwickeln. Ausbau kostet einmalig, jede Stufe hat
 // einen jährlichen Unterhalt. Beides skaliert mit der Wirtschaftskraft.
 import type { GameState, Team } from '../types'
 import { book } from './finance'
@@ -12,8 +12,10 @@ export interface AcademyLevel {
   name: string
   /** grammatisches Geschlecht des Namens (für „die/das“, „zur/zum“) */
   feminine: boolean
-  /** Plätze für Talente */
+  /** Plätze für Talente in allen drei Jahrgängen */
   capacity: number
+  /** Kandidaten beim Sichtungstag (ohne Jugendscouting) */
+  candidates: number
   /** einmalige Baukosten als Anteil der Wirtschaftskraft */
   build: number
   /** Unterhalt je Saison als Anteil der Wirtschaftskraft */
@@ -23,11 +25,11 @@ export interface AcademyLevel {
 }
 
 export const ACADEMY_LEVELS: AcademyLevel[] = [
-  { name: 'Jugendabteilung', feminine: true, capacity: 18, build: 0, upkeep: 0, growth: 0 },
-  { name: 'Nachwuchszentrum', feminine: false, capacity: 25, build: 0.05, upkeep: 0.005, growth: 0.4 },
-  { name: 'Leistungszentrum', feminine: false, capacity: 32, build: 0.1, upkeep: 0.01, growth: 0.8 },
-  { name: 'Nachwuchsleistungszentrum', feminine: false, capacity: 40, build: 0.18, upkeep: 0.02, growth: 1.2 },
-  { name: 'Jugendakademie', feminine: true, capacity: 50, build: 0.3, upkeep: 0.03, growth: 1.6 },
+  { name: 'Jugendabteilung', feminine: true, capacity: 36, candidates: 6, build: 0, upkeep: 0, growth: 0 },
+  { name: 'Nachwuchszentrum', feminine: false, capacity: 45, candidates: 9, build: 0.05, upkeep: 0.005, growth: 0.4 },
+  { name: 'Leistungszentrum', feminine: false, capacity: 54, candidates: 12, build: 0.1, upkeep: 0.01, growth: 0.8 },
+  { name: 'Nachwuchsleistungszentrum', feminine: false, capacity: 64, candidates: 16, build: 0.18, upkeep: 0.02, growth: 1.2 },
+  { name: 'Jugendakademie', feminine: true, capacity: 75, candidates: 20, build: 0.3, upkeep: 0.03, growth: 1.6 },
 ]
 export const MAX_ACADEMY = ACADEMY_LEVELS.length - 1
 

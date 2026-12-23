@@ -168,12 +168,12 @@ export function applyTraining(state: GameState, rng: Rng): Player[] {
 }
 
 /** Meldung zur Talentförderung: Profis mit Namen, die U19 zusammengefasst */
-export function trainingNews(improved: Player[], youthTeamId?: string): string | null {
+export function trainingNews(improved: Player[], youthTeamIds: string[] = []): string | null {
   if (improved.length === 0) return null
-  const pros = improved.filter((p) => p.teamId !== youthTeamId)
+  const pros = improved.filter((p) => p.teamId === null || !youthTeamIds.includes(p.teamId))
   const youth = improved.length - pros.length
   const parts = pros.map((p) => `${playerName(p)} (jetzt Stärke ${p.strength})`)
-  if (youth > 0) parts.push(youth === 1 ? 'ein Talent der U19' : `${youth} Talente der U19`)
+  if (youth > 0) parts.push(youth === 1 ? 'ein Talent der Akademie' : `${youth} Talente der Akademie`)
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} und ${parts[parts.length - 1]}` : parts[0]
   return `Talentförderung: ${list} ${improved.length === 1 ? 'hat' : 'haben'} sich verbessert.`
 }

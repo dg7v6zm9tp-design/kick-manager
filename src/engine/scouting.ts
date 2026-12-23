@@ -8,7 +8,7 @@ import { teamById } from './query'
 import type { TransferResult } from './transfers'
 import { estimateHalfWidth, scoutDuration, scoutSlots } from './staff'
 import { roundMoney } from './value'
-import { youthIdOf } from './youth'
+import { isOwnYouthTeam } from './youth'
 
 /** Spieltage bis zum Bericht */
 export const SCOUT_DURATION = 2
@@ -30,7 +30,7 @@ export interface PotentialView {
 
 /** Kennen wir das Potenzial? Eigene Spieler, U19, fertige Scout-Berichte, Spieler ab 29 */
 export function knowsPotential(state: Pick<GameState, 'userTeamId' | 'scouting' | 'season'>, p: Player): boolean {
-  if (p.teamId === state.userTeamId || p.teamId === youthIdOf(state.userTeamId)) return true
+  if (p.teamId === state.userTeamId || isOwnYouthTeam(state, p.teamId)) return true
   if (p.age >= 29) return true
   const r = state.scouting[p.id]
   return !!r && reportReady(state, r)

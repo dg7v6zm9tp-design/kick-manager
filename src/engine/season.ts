@@ -29,7 +29,7 @@ import { coCohesion, keeperBoost, keeperNews, keeperTraining, payStaff, physioDu
 import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfSeason, type PlayedMatch } from './stats'
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
-import { advanceYouth, youthIdOf } from './youth'
+import { advanceYouth, trialMatchday, youthIdsOf } from './youth'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { internationalBreak, isBreakRound, playTournament } from './nations'
@@ -383,7 +383,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
 
   // Trainingswoche bis zum nächsten Spieltag
   if (managing) {
-    const text = trainingNews(applyTraining(state, rng), youthIdOf(state.userTeamId))
+    const text = trainingNews(applyTraining(state, rng), youthIdsOf(state.userTeamId))
     if (text) state.news.push(newsItem(state, text, 'info'))
     const keepers = keeperNews(keeperTraining(state, rng))
     if (keepers) state.news.push(newsItem(state, keepers, 'info'))
@@ -498,6 +498,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   if (rumorsDue(state)) spreadRumors(state, rng)
   // Ab der Winterpause: Vorabverträge der KI für eigene Auslaufende
   if (league.played < league.matchdays.length) aiPreContracts(state)
+  for (const text of trialMatchday(state)) state.news.push(newsItem(state, text, 'transfer'))
   if (league.played >= league.matchdays.length) {
     endSeason(state, rng)
     return

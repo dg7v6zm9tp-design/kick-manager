@@ -5,16 +5,23 @@ import { createRng } from './rng'
 import { playMatchday, squadOf, teamById, topScorers } from './season'
 import { finishSeason, makeCareer } from './testkit'
 import { askingPrice, MAX_SQUAD } from './transfers'
+import { academyCapacity, academyLevel } from './academy'
 import {
   clubBaseName,
   createYouthPlayer,
+  GROUP_AGES,
+  groupOfAge,
   leavingYouth,
+  PRO_CONTRACT_AGE,
   promoteYouth,
   releaseYouth,
   setYouthScout,
+  YOUTH_GROUPS,
   YOUTH_LEAGUE_SIZE,
   YOUTH_MAX_AGE,
+  YOUTH_MIN_AGE,
   youthIdOf,
+  youthIdsOf,
   youthLeague,
   youthLeagueName,
   youthLevelStrength,
@@ -23,27 +30,53 @@ import {
   youthTeam,
 } from './youth'
 
-describe('U19 und Jugendliga', () => {
-  it('zum Karrierestart gibt es eine U19 mit 15- bis 18-Jährigen in einer eigenen Liga', () => {
+describe('Jahrgänge und Jugendligen', () => {
+  it('zum Karrierestart gibt es U19, U17 und U15 mit 13- bis 18-Jährigen, jede in einer eigenen Liga', () => {
     const g = makeCareer(1, 8)
     const team = youthTeam(g)!
     expect(team.id).toBe(youthIdOf(g.userTeamId))
     expect(team.youthOf).toBe(g.userTeamId)
     const squad = youthSquad(g)
-    expect(squad.length).toBe(18)
+    // rund 85 % der Plätze belegt (mindestens 11 je Jahrgang), der Rest bleibt für den Sichtungstag
+    expect(squad.length).toBeGreaterThanOrEqual(Math.round(academyCapacity(academyLevel(g)) * 0.85))
+    expect(squad.length).toBeLessThanOrEqual(academyCapacity(academyLevel(g)))
     for (const p of squad) {
-      expect(p.age).toBeGreaterThanOrEqual(15)
+      expect(p.age).toBeGreaterThanOrEqual(YOUTH_MIN_AGE)
       expect(p.age).toBeLessThanOrEqual(YOUTH_MAX_AGE)
       expect(p.potential).toBeGreaterThanOrEqual(p.strength)
     }
-    expect(squad.filter((p) => p.position === 'TW').length).toBeGreaterThanOrEqual(2)
-    const league = youthLeague(g)!
-    expect(league.kind).toBe('jugend')
-    expect(league.teamIds).toHaveLength(YOUTH_LEAGUE_SIZE)
-    expect(league.matchdays).toHaveLength(2 * (YOUTH_LEAGUE_SIZE - 1))
-    expect(league.name).toBe(youthLeagueName(8))
-    // U19-Spieler gehören nicht zum Kader der ersten Mannschaft
+    for (const grp of YOUTH_GROUPS) {
+      const t = youthTeam(g, grp)!
+      expect(t.ageGroup).toBe(grp)
+      expect(t.name.endsWith(` ${grp}`)).toBe(true)
+      const players = youthSquad(g, grp)
+      expect(players.length).toBeGreaterThanOrEqual(11)
+      for (const p of players) expect(groupOfAge(p.age)).toBe(grp)
+      expect(players.filter((p) => p.position === 'TW').length).toBeGreaterThanOrEqual(grp === 'U19' ? 2 : 1)
+      const league = youthLeague(g, grp)!
+      expect(league.kind).toBe('jugend')
+      expect(league.ageGroup).toBe(grp)
+      expect(league.teamIds).toHaveLength(YOUTH_LEAGUE_SIZE)
+      expect(league.teamIds[0]).toBe(t.id)
+      expect(league.matchdays).toHaveLength(2 * (YOUTH_LEAGUE_SIZE - 1))
+      expect(league.name).toBe(youthLeagueName(8, 'by', grp))
+    }
+    expect(youthIdsOf(g.userTeamId)).toEqual(YOUTH_GROUPS.map((grp) => youthIdOf(g.userTeamId, grp)))
+    // Ältere Jahrgänge sind stärker
+    expect(youthLevelStrength(8, 'U19')).toBeGreaterThan(youthLevelStrength(8, 'U17'))
+    expect(youthLevelStrength(8, 'U17')).toBeGreaterThan(youthLevelStrength(8, 'U15'))
+    // Jugendspieler gehören nicht zum Kader der ersten Mannschaft
     expect(squadOf(g, g.userTeamId).some((p) => p.age < 17)).toBe(false)
+  })
+
+  it('Jahrgang nach Alter', () => {
+    expect(groupOfAge(13)).toBe('U15')
+    expect(groupOfAge(14)).toBe('U15')
+    expect(groupOfAge(15)).toBe('U17')
+    expect(groupOfAge(16)).toBe('U17')
+    expect(groupOfAge(17)).toBe('U19')
+    expect(groupOfAge(18)).toBe('U19')
+    expect(GROUP_AGES.U15).toEqual([13, 14])
   })
 
   it('die U19 gehört zum Verein, nicht zur zweiten Mannschaft; jeder Ort nur einmal', () => {
@@ -58,6 +91,7 @@ describe('U19 und Jugendliga', () => {
         const team = youthTeam(g)!
         expect(team.name.endsWith(' U19')).toBe(true)
         expect(team.name).not.toMatch(/ II+ U19$/)
+        expect(youthTeam(g, 'U15')!.name).not.toMatch(/ II+ U15$/)
         const names = youthLeague(g)!.teamIds.map((id) => teamById(g, id).shortName)
         expect(new Set(names).size).toBe(names.length)
         for (const n of names) expect(n).not.toMatch(/ II+$/)
@@ -73,6 +107,10 @@ describe('U19 und Jugendliga', () => {
     expect(youthLeagueName(4)).toBe('A-Junioren-Bayernliga')
     expect(youthLeagueName(4, 'wf')).toBe('A-Junioren-Westfalenliga')
     expect(youthLeagueName(10)).toBe('A-Junioren-Kreisliga')
+    expect(youthLeagueName(1, 'by', 'U17')).toBe('B-Junioren-Bundesliga')
+    // C-Junioren haben keine Bundesliga
+    expect(youthLeagueName(1, 'by', 'U15')).toBe('C-Junioren-Regionalliga')
+    expect(youthLeagueName(8, 'by', 'U15')).toBe('C-Junioren-Bezirksoberliga')
   })
 
   it('Profi-Talente sind stärker als Talente vom Dorf', () => {
@@ -89,18 +127,22 @@ describe('U19 und Jugendliga', () => {
     expect(avg(3)).toBeGreaterThan(avg(0) + 3)
   })
 
-  it('die Jugendliga läuft mit, Tore und Einsätze werden verteilt', () => {
+  it('die Jugendligen laufen mit, Tore und Einsätze werden im eigenen Jahrgang verteilt', () => {
     let g = makeCareer(2, 8)
     for (let i = 0; i < 10; i++) g = playMatchday(g)
-    const league = youthLeague(g)!
-    expect(league.played).toBeGreaterThan(0)
-    const own = league.matchdays.flat().filter((m) => m.result && (m.homeId === youthTeam(g)!.id || m.awayId === youthTeam(g)!.id))
-    expect(own.length).toBe(league.played)
+    for (const grp of YOUTH_GROUPS) {
+      const league = youthLeague(g, grp)!
+      const id = youthTeam(g, grp)!.id
+      expect(league.played).toBeGreaterThan(0)
+      const own = league.matchdays.flat().filter((m) => m.result && (m.homeId === id || m.awayId === id))
+      expect(own.length).toBe(league.played)
+      const players = youthSquad(g, grp)
+      const goals = players.reduce((s, p) => s + p.stats.goals, 0)
+      const scored = own.reduce((s, m) => s + (m.homeId === id ? m.result!.homeGoals : m.result!.awayGoals), 0)
+      expect(goals).toBe(scored)
+      expect(players.some((p) => p.stats.apps > 0)).toBe(true)
+    }
     const squad = youthSquad(g)
-    const goals = squad.reduce((s, p) => s + p.stats.goals, 0)
-    const scored = own.reduce((s, m) => s + (m.homeId === youthTeam(g)!.id ? m.result!.homeGoals : m.result!.awayGoals), 0)
-    expect(goals).toBe(scored)
-    expect(squad.some((p) => p.stats.apps > 0)).toBe(true)
     // U19-Tore zählen nicht für die Torjägerliste der ersten Mannschaft
     const youthIds = new Set(squad.map((p) => p.id))
     expect(topScorers(g).some((r) => youthIds.has(r.player.id))).toBe(false)
@@ -115,7 +157,7 @@ describe('U19 und Jugendliga', () => {
 describe('Hochziehen und Freigeben', () => {
   it('zieht einen Spieler mit Profivertrag in den Kader', () => {
     const g = makeCareer(1, 8)
-    const p = youthSquad(g)[0]
+    const p = youthSquad(g, 'U19')[0]
     const r = promoteYouth(g, p.id)
     expect(r.outcome).toBe('angenommen')
     const q = r.state.players[p.id]
@@ -127,29 +169,37 @@ describe('Hochziehen und Freigeben', () => {
     expect(youthSquad(r.state)).toHaveLength(youthSquad(g).length - 1)
   })
 
-  it('nicht bei vollem Kader', () => {
+  it('nicht bei vollem Kader und nicht unter 15', () => {
     const g = structuredClone(makeCareer(1, 8))
-    const extra = youthSquad(g).slice(0, MAX_SQUAD - squadOf(g, g.userTeamId).length)
+    const old = () => youthSquad(s).filter((p) => p.age >= PRO_CONTRACT_AGE)
     let s = g
+    const extra = old().slice(0, MAX_SQUAD - squadOf(g, g.userTeamId).length)
     for (const p of extra) s = promoteYouth(s, p.id).state
     expect(squadOf(s, s.userTeamId)).toHaveLength(MAX_SQUAD)
-    const r = promoteYouth(s, youthSquad(s)[0].id)
+    const r = promoteYouth(s, old()[0].id)
     expect(r.outcome).toBe('fehler')
     expect(r.state).toBe(s)
+    const kid = youthSquad(g, 'U15')[0]
+    const young = promoteYouth(g, kid.id)
+    expect(young.outcome).toBe('fehler')
+    expect(young.message).toContain(`${PRO_CONTRACT_AGE}`)
   })
 
-  it('freigeben entfernt den Spieler, aber die U19 behält mindestens 13', () => {
+  it('freigeben entfernt den Spieler aus jedem Jahrgang', () => {
     let g = makeCareer(1, 8)
-    const first = youthSquad(g)[0]
-    g = releaseYouth(g, first.id).state
-    expect(g.players[first.id]).toBeUndefined()
-    while (youthSquad(g).length > 13) g = releaseYouth(g, youthSquad(g)[0].id).state
-    expect(releaseYouth(g, youthSquad(g)[0].id).outcome).toBe('fehler')
+    for (const grp of YOUTH_GROUPS) {
+      const first = youthSquad(g, grp)[0]
+      const r = releaseYouth(g, first.id)
+      expect(r.outcome).toBe('angenommen')
+      g = r.state
+      expect(g.players[first.id]).toBeUndefined()
+    }
+    expect(releaseYouth(g, squadOf(g, g.userTeamId)[0].id).outcome).toBe('fehler')
   })
 })
 
-describe('Saisonwechsel der U19', () => {
-  it('Zu alte gehen, neue Talente kommen, Gegner werden neu bestimmt', { timeout: 30000 }, () => {
+describe('Saisonwechsel der Jugend', () => {
+  it('Zu alte gehen, alle rücken nach Alter auf, Gegner werden neu bestimmt', { timeout: 30000 }, () => {
     const g = finishSeason(makeCareer(3, 9))
     const old = leavingYouth(g)
     expect(old.length).toBeGreaterThan(0)
@@ -160,14 +210,26 @@ describe('Saisonwechsel der U19', () => {
     expect(next.players[kept.id].teamId).toBe(next.userTeamId)
     for (const p of old.slice(1)) expect(next.players[p.id]).toBeUndefined()
     const squad = youthSquad(next)
-    for (const p of squad) expect(p.age).toBeLessThanOrEqual(YOUTH_MAX_AGE)
-    expect(squad.filter((p) => p.age <= 16 && !g.players[p.id]).length).toBeGreaterThanOrEqual(4)
-    for (const p of squad) expect(p.stats.apps).toBe(0)
-    const league = youthLeague(next)!
-    expect(league.played).toBe(0)
-    expect(league.teamIds).toHaveLength(YOUTH_LEAGUE_SIZE)
-    // nur ein Jugendliga-Satz an Teams
-    expect(next.teams.filter((t) => t.youthOf)).toHaveLength(YOUTH_LEAGUE_SIZE)
+    for (const p of squad) {
+      expect(p.age).toBeLessThanOrEqual(YOUTH_MAX_AGE)
+      expect(p.stats.apps).toBe(0)
+      // jeder steht im Team seines Jahrgangs
+      expect(p.teamId).toBe(youthIdOf(next.userTeamId, groupOfAge(p.age)))
+    }
+    // wer im Vorjahr 14 war, ist jetzt in der U17
+    const moved = Object.values(g.players).filter((p) => p.teamId === youthIdOf(g.userTeamId, 'U15') && p.age === 14)
+    expect(moved.length).toBeGreaterThan(0)
+    for (const p of moved) expect(next.players[p.id].teamId).toBe(youthIdOf(next.userTeamId, 'U17'))
+    // Neue Talente kommen über den Sichtungstag, nicht von selbst
+    expect(next.youthTrial?.season).toBe(next.season.number)
+    expect(next.youthTrial!.candidates.length).toBeGreaterThan(0)
+    for (const grp of YOUTH_GROUPS) {
+      const league = youthLeague(next, grp)!
+      expect(league.played).toBe(0)
+      expect(league.teamIds).toHaveLength(YOUTH_LEAGUE_SIZE)
+    }
+    // nur ein Jugendliga-Satz an Teams je Jahrgang
+    expect(next.teams.filter((t) => t.youthOf)).toHaveLength(3 * YOUTH_LEAGUE_SIZE)
   })
 })
 

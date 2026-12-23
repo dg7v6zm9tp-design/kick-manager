@@ -9,7 +9,7 @@ import { newsItem, playerName, squadOf, teamById, userLeague } from './query'
 import type { TransferResult } from './transfers'
 import { formatMoney, roundMoney } from './value'
 import { teamRating } from './world'
-import { youthIdOf } from './youth'
+import { youthIdsOf } from './youth'
 
 export const FAN_NEUTRAL = 60
 export const PROTEST_START = 25
@@ -146,7 +146,7 @@ export function clubRecord(state: Pick<GameState, 'userTeamId'>, p: Player): Clu
     apps: (club?.apps ?? 0) + p.stats.apps,
     goals: (club?.goals ?? 0) + p.stats.goals,
     seasons: club ? club.to - club.from + 1 : 0,
-    homegrown: p.homegrown === state.userTeamId || (p.career ?? []).some((l) => l[1] === youthIdOf(state.userTeamId)),
+    homegrown: p.homegrown === state.userTeamId || (p.career ?? []).some((l) => youthIdsOf(state.userTeamId).includes(l[1])),
   }
 }
 

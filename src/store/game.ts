@@ -16,7 +16,7 @@ import { exerciseOption, lendPlayer, loanIn } from '../engine/loans'
 import { payClause } from '../engine/clauses'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
-import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, upgradeAcademy } from '../engine/youth'
+import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, signTrial, upgradeAcademy } from '../engine/youth'
 import { setWageShare } from '../engine/etat'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
@@ -176,6 +176,8 @@ export interface GameStore {
   // Nachwuchs und Scouting
   promote: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
+  /** Sichtungstag: einem Kandidaten einen Platz geben */
+  signTrialCandidate: (index: number) => TransferFeedback
   setYouthScouting: (level: number) => TransferFeedback
   /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
   changeAcademy: (dir: 1 | -1) => TransferFeedback
@@ -447,6 +449,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
+  signTrialCandidate: (index) => applyTransfer(set, get, (g) => signTrial(g, index)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
   changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),

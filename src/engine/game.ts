@@ -108,7 +108,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   state.stats.startLevel = state.leagues.find((l) => l.id === team.leagueId)!.level
   createCups(state, rng)
   const euroNews = createEuro(state, firstSeasonEntrants(state), rng)
-  setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
+  setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
   openSponsorTalks(state, rng)
   state.sideDeals = []
   state.sideOffers = createSideOffers(state)

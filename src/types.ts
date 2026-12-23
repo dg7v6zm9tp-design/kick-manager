@@ -202,8 +202,9 @@ export interface Team {
   oberliga?: string
   /** Zweite Mannschaft eines Profivereins */
   reserve: boolean
-  /** Jugendmannschaft (U19) eines Vereins */
+  /** Jugendmannschaft eines Vereins (Jahrgang in ageGroup, fehlt = U19) */
   youthOf?: string
+  ageGroup?: YouthGroup
   /** Europäischer Verein (nur Europapokal): Länderkürzel */
   country?: string
   /** Ausbaustufe der Jugendakademie (0–4); fehlt = Standard der Spielklasse */
@@ -291,6 +292,37 @@ export interface League {
   played: number
   /** Punktabzüge der laufenden Saison je Verein */
   deductions?: Record<string, number>
+  /** Jahrgang einer Jugendliga (fehlt = U19) */
+  ageGroup?: YouthGroup
+}
+
+/** Jahrgänge der Jugendakademie */
+export type YouthGroup = 'U19' | 'U17' | 'U15'
+
+/** Kandidat beim Sichtungstag: noch kein Spieler des Vereins */
+export interface TrialCandidate {
+  /** vollständiger Spieler (teamId null), kommt erst bei einer Zusage in den Spielstand */
+  player: Player
+  /** Schätzung der Scouts zum Potenzial */
+  potLo: number
+  potHi: number
+  /** einmalige Förderprämie bei Zusage */
+  bonus: number
+  /** ein anderer Verein wirbt um das Talent (Name) */
+  rival?: string
+}
+
+/** Sichtungstag zum Saisonstart: Kandidaten für die freien Plätze der Akademie */
+export interface YouthTrial {
+  season: number
+  /** Zusagen bis einschließlich zu diesem Ligaspieltag (gespielte Spieltage) */
+  deadline: number
+  candidates: TrialCandidate[]
+  /** Zugesagt (Namen) und an andere Vereine verloren (Name, Verein) */
+  signed: string[]
+  lost: { name: string; club: string }[]
+  /** Frist abgelaufen, Jahrgänge aufgefüllt */
+  closed?: boolean
 }
 
 export type MatchEventType =
@@ -891,6 +923,8 @@ export interface GameState {
   scouting: Record<string, ScoutReport>
   /** Jugendscouting-Stufe 0–3 */
   youthScout: number
+  /** Sichtungstag der laufenden Saison */
+  youthTrial?: YouthTrial
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
   /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */

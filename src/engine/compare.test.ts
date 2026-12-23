@@ -4,7 +4,7 @@ import { better, compareCandidates, comparePlayers, compareScore, scorerRate } f
 import { positionGroup } from './lineup'
 import { squadOf, userLeague } from './query'
 import { makeCareer, playRound } from './testkit'
-import { youthIdOf } from './youth'
+import { youthIdsOf, youthSquad } from './youth'
 
 let g: GameState = makeCareer(3)
 for (let i = 0; i < 4; i++) g = playRound(g)
@@ -76,12 +76,12 @@ describe('comparePlayers', () => {
 })
 
 describe('compareCandidates', () => {
-  it('Kader: eigene Spieler und U19, ohne den Spieler selbst, Stärkste zuerst', () => {
+  it('Kader: eigene Spieler und Jugend, ohne den Spieler selbst, Stärkste zuerst', () => {
     const p = own[0]
     const list = compareCandidates(g, p, { scope: 'kader', limit: 500 })
     expect(list.some((x) => x.id === p.id)).toBe(false)
-    expect(list.every((x) => x.teamId === g.userTeamId || x.teamId === youthIdOf(g.userTeamId))).toBe(true)
-    expect(list.length).toBe(own.length - 1 + squadOf(g, youthIdOf(g.userTeamId)).length)
+    expect(list.every((x) => x.teamId === g.userTeamId || youthIdsOf(g.userTeamId).includes(x.teamId!))).toBe(true)
+    expect(list.length).toBe(own.length - 1 + youthSquad(g).length)
     for (let i = 1; i < list.length; i++) expect(list[i - 1].strength).toBeGreaterThanOrEqual(list[i].strength)
   })
 

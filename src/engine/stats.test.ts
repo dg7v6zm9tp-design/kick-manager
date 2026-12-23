@@ -248,7 +248,7 @@ describe('Saisonverlauf', () => {
   it('übernimmt U19-Einsätze beim Hochziehen in die Karriere', () => {
     let g = makeCareer(8)
     for (let i = 0; i < 6; i++) g = playRound(g)
-    const talent = youthSquad(g).find((p) => p.stats.apps > 0)!
+    const talent = youthSquad(g, 'U19').find((p) => p.stats.apps > 0)!
     const res = promoteYouth(g, talent.id)
     const p = res.state.players[talent.id]
     expect(p.stats.apps).toBe(0)

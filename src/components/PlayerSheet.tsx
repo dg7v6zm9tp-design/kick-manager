@@ -9,7 +9,7 @@ import { potentialText, potentialView, scoutBlocker, scoutFee } from '../engine/
 import { playerName } from '../engine/season'
 import { careerRows, growthRows } from '../engine/stats'
 import { formatMoney } from '../engine/value'
-import { isYouthPlayer } from '../engine/youth'
+import { groupOf, isYouthPlayer } from '../engine/youth'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, Player } from '../types'
 import { FitnessBar, FitnessText, FormMeter, GradeText, HeartIcon, MoraleText, PosBadge, Sheet, StatusTag, StrengthBar, TraitList } from './PlayerBits'
@@ -125,7 +125,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
           <Item label="Gehalt">{youth ? '–' : `${formatMoney(p.salary)}/Saison`}</Item>
           <Item label="Vertrag">
             {youth
-              ? 'U19'
+              ? `Jugend (${groupOf(game.teams.find((t) => t.id === p.teamId) ?? {})})`
               : p.teamId === null
                 ? 'vereinslos'
                 : p.contractYears === 0

@@ -110,7 +110,7 @@ export function Squad() {
 
       {youth && (
         <Button variant="ghost" onClick={() => go('jugend')} className="justify-between">
-          <span>U19 · {youthCount} Talente</span>
+          <span>Jugend U15–U19 · {youthCount} Talente</span>
           <span aria-hidden>→</span>
         </Button>
       )}

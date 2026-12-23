@@ -16,12 +16,13 @@ import { startNewSeason } from './newseason'
 import { teamById } from './query'
 import { createRng } from './rng'
 import { finishSeason, makeCareer } from './testkit'
-import { downgradeAcademy, upgradeAcademy, youthIntake, youthSquad, youthTeam } from './youth'
+import { downgradeAcademy, groupOfAge, trialCount, upgradeAcademy, youthIdOf, youthSquad, youthTeam } from './youth'
 
 describe('Jugendakademie', () => {
-  it('fünf Stufen von 18 bis 50 Plätzen, jede teurer und wirksamer', () => {
-    expect(ACADEMY_LEVELS.map((l) => l.capacity)).toEqual([18, 25, 32, 40, 50])
-    expect(academyCapacity(MAX_ACADEMY)).toBe(50)
+  it('fünf Stufen von 36 bis 75 Plätzen für drei Jahrgänge, jede teurer und wirksamer', () => {
+    expect(ACADEMY_LEVELS.map((l) => l.capacity)).toEqual([36, 45, 54, 64, 75])
+    expect(ACADEMY_LEVELS.map((l) => l.candidates)).toEqual([6, 9, 12, 16, 20])
+    expect(academyCapacity(MAX_ACADEMY)).toBe(75)
     for (let i = 1; i <= MAX_ACADEMY; i++) {
       expect(ACADEMY_LEVELS[i].build).toBeGreaterThan(ACADEMY_LEVELS[i - 1].build)
       expect(ACADEMY_LEVELS[i].upkeep).toBeGreaterThan(ACADEMY_LEVELS[i - 1].upkeep)
@@ -39,27 +40,22 @@ describe('Jugendakademie', () => {
     expect(defaultAcademy(8)).toBe(0)
     const pro = makeCareer(2, 1)
     expect(academyLevel(pro)).toBe(3)
-    // Kader passt zur Stufe: rund 90 % der Plätze belegt
-    expect(youthSquad(pro).length).toBe(36)
+    // Akademie passt zur Stufe: rund 85 % der Plätze belegt
+    expect(youthSquad(pro).length).toBeGreaterThanOrEqual(Math.round(64 * 0.85))
+    expect(youthSquad(pro).length).toBeLessThanOrEqual(64)
     expect(teamById(pro, pro.userTeamId).academy).toBe(3)
     const amateur = makeCareer(1, 8)
     expect(academyLevel(amateur)).toBe(0)
-    expect(youthSquad(amateur)).toHaveLength(18)
+    expect(youthSquad(amateur).length).toBeGreaterThanOrEqual(Math.round(36 * 0.85))
+    expect(youthSquad(amateur).length).toBeLessThanOrEqual(36)
   })
 
-  it('Zugänge: etwa ein Viertel der Plätze, nach einem Ausbau mehr, nie über die Kapazität', () => {
-    const rng = createRng(5)
-    for (let i = 0; i < 50; i++) {
-      const small = youthIntake(rng, 18, 14, 0)
-      expect(small).toBeGreaterThanOrEqual(4)
-      expect(small).toBeLessThanOrEqual(4)
-      const big = youthIntake(rng, 50, 38, 0)
-      expect(big).toBeGreaterThanOrEqual(11)
-      expect(big).toBeLessThanOrEqual(12)
-      // frisch ausgebaut: mindestens die Hälfte der freien Plätze
-      expect(youthIntake(rng, 50, 14, 0)).toBe(18)
-      expect(youthIntake(rng, 25, 25, 3)).toBe(0)
-    }
+  it('Sichtungstag: mehr Kandidaten mit größerer Akademie und besserem Scouting', () => {
+    expect(trialCount(0, 0)).toBe(6)
+    expect(trialCount(4, 0)).toBe(20)
+    expect(trialCount(4, 3)).toBe(26)
+    for (let a = 1; a <= MAX_ACADEMY; a++) expect(trialCount(a, 0)).toBeGreaterThan(trialCount(a - 1, 0))
+    expect(makeCareer(2, 1).youthTrial!.candidates).toHaveLength(trialCount(3, makeCareer(2, 1).youthScout))
   })
 
   it('Ausbau kostet Geld, bringt sofort Talente und schaltet am Ende einen Erfolg frei', () => {
@@ -73,11 +69,13 @@ describe('Jugendakademie', () => {
     expect(r.outcome).toBe('angenommen')
     expect(academyLevel(r.state)).toBe(1)
     expect(teamById(r.state, r.state.userTeamId).balance).toBe(10_000_000 - cost)
-    expect(youthSquad(r.state).length).toBe(before + Math.min(25 - before, Math.round(7 * 0.4)))
+    expect(youthSquad(r.state).length).toBe(before + Math.min(45 - before, Math.round(9 * 0.4)))
+    // neue Talente landen im Jahrgang ihres Alters
+    for (const p of youthSquad(r.state)) expect(p.teamId).toBe(youthIdOf(r.state.userTeamId, groupOfAge(p.age)))
     expect(r.state.ledger.at(-1)).toMatchObject({ kind: 'akademie', amount: -cost })
     g = r.state
     while (academyLevel(g) < MAX_ACADEMY) g = upgradeAcademy(g).state
-    expect(youthSquad(g).length).toBeLessThanOrEqual(50)
+    expect(youthSquad(g).length).toBeLessThanOrEqual(75)
     expect(g.achievements[achievementById('jugendakademie')!.id]).toBeDefined()
     expect(upgradeAcademy(g).outcome).toBe('fehler')
     // Rückbau ist kostenlos und spart Unterhalt
@@ -103,7 +101,7 @@ describe('Jugendakademie', () => {
     expect(academyGrowth(0, rng)).toBe(0)
   })
 
-  it('neue Saison: Unterhalt wird gebucht, die Akademie füllt sich bis zur Kapazität', { timeout: 60000 }, () => {
+  it('neue Saison: Unterhalt wird gebucht, Jahrgänge bleiben spielfähig und unter der Kapazität', { timeout: 60000 }, () => {
     let g = makeCareer(6, 8)
     teamById(g, g.userTeamId).balance = 50_000_000
     g = upgradeAcademy(upgradeAcademy(g).state).state
@@ -113,10 +111,12 @@ describe('Jugendakademie', () => {
     const upkeep = next.ledger.find((e) => e.season === next.season.number && e.kind === 'akademie')
     expect(upkeep?.amount).toBe(-academyUpkeep(club, 2))
     const squad = youthSquad(next)
-    expect(squad.length).toBeGreaterThan(18)
+    expect(squad.length).toBeGreaterThanOrEqual(33)
     // Torhüter werden notfalls über die Kapazität hinaus ergänzt
-    expect(squad.length).toBeLessThanOrEqual(32 + 3)
-    expect(squad.filter((p) => p.position === 'TW').length).toBeGreaterThanOrEqual(3)
+    expect(squad.length).toBeLessThanOrEqual(54 + 4)
+    expect(squad.filter((p) => p.position === 'TW').length).toBeGreaterThanOrEqual(4)
+    // Sichtungstag mit den Kandidaten dieser Stufe
+    expect(next.youthTrial!.candidates).toHaveLength(trialCount(2, next.youthScout))
     expect(youthTeam(next)?.youthOf).toBe(next.userTeamId)
   })
 })

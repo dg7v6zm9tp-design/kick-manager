@@ -7,7 +7,7 @@ import { createRng } from './rng'
 import { squadOf, teamById } from './season'
 import { extendContract, extensionBlocker, MAX_CONTRACT_AGE, MAX_SQUAD, MIN_SQUAD } from './transfers'
 import { levelDef, senior } from './world'
-import { youthIdOf } from './youth'
+import { PRO_CONTRACT_AGE, YOUTH_MIN_AGE, youthIdsOf } from './youth'
 
 const newGame = (seed = 3) => makeCareer(seed)
 
@@ -17,8 +17,8 @@ function checkLeague(g: GameState) {
     expect(l.teamIds, l.name).toHaveLength(levelDef(l.level).size)
     for (const id of l.teamIds) expect(g.teams.find((t) => t.id === id)?.leagueId).toBe(l.id)
   }
-  // Spieler gibt es nur in der eigenen Liga und in der eigenen U19
-  for (const p of Object.values(g.players)) if (p.teamId) expect([...own.teamIds, youthIdOf(g.userTeamId)]).toContain(p.teamId)
+  // Spieler gibt es nur in der eigenen Liga und in der eigenen Jugend (U19, U17, U15)
+  for (const p of Object.values(g.players)) if (p.teamId) expect([...own.teamIds, ...youthIdsOf(g.userTeamId)]).toContain(p.teamId)
   for (const id of own.teamIds) {
     const t = teamById(g, id)
     const squad = squadOf(g, t.id)
@@ -31,8 +31,9 @@ function checkLeague(g: GameState) {
     for (const id of t.lineup) if (id) expect(g.players[id]?.teamId).toBe(t.id)
   }
   for (const p of Object.values(g.players)) {
-    // U19-Spieler (und aus ihr hochgezogene) können ab 15 sein
-    expect(p.age).toBeGreaterThanOrEqual(15)
+    // Jugend ab 13 (U15), aus ihr hochgezogene Profis ab 15
+    const youth = !!p.teamId && youthIdsOf(g.userTeamId).includes(p.teamId)
+    expect(p.age).toBeGreaterThanOrEqual(youth ? YOUTH_MIN_AGE : PRO_CONTRACT_AGE)
     expect(p.age).toBeLessThanOrEqual(36)
     expect(p.strength).toBeGreaterThanOrEqual(1)
     expect(p.strength).toBeLessThanOrEqual(100)

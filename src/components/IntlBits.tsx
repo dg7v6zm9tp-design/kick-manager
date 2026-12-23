@@ -1,6 +1,6 @@
 import { callUps, intlText, nationOf, nextBreak } from '../engine/nations'
 import { playerName } from '../engine/query'
-import { youthIdOf } from '../engine/youth'
+import { isOwnYouthTeam } from '../engine/youth'
 import type { GameState, Player } from '../types'
 import { Card } from './ui'
 
@@ -9,10 +9,9 @@ export function IntlBreakCard({ game }: { game: GameState }) {
   const round = nextBreak(game)
   // erst kurz vorher anzeigen (höchstens zwei Spieltage)
   if (round === null || game.gameOver || round - game.season.played > 2) return null
-  const youthId = youthIdOf(game.userTeamId)
   const own = callUps(game)
     .map((c) => ({ c, p: game.players[c.playerId] }))
-    .filter(({ p }) => p.teamId === game.userTeamId || p.teamId === youthId)
+    .filter(({ p }) => p.teamId === game.userTeamId || isOwnYouthTeam(game, p.teamId))
   const soon = round === game.season.played + 1
   const names = own
     .slice()

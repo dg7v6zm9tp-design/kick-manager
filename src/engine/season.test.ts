@@ -27,7 +27,7 @@ import {
 } from './season'
 import { makeCareer, playRound, skipCups } from './testkit'
 import { senior } from './world'
-import { youthIdOf } from './youth'
+import { youthIdsOf } from './youth'
 
 const newGame = (seed = 1) => makeCareer(seed)
 
@@ -124,7 +124,7 @@ describe('Saisonablauf', () => {
     const own = userLeague(end)
     const goals = own.matchdays.flat().reduce((sum, m) => sum + (m.result ? m.result.homeGoals + m.result.awayGoals : 0), 0)
     const scored = Object.values(end.players)
-      .filter((p) => p.teamId !== youthIdOf(end.userTeamId))
+      .filter((p) => !p.teamId || !youthIdsOf(end.userTeamId).includes(p.teamId))
       .reduce((sum, p) => sum + p.stats.goals, 0)
     expect(scored).toBe(goals)
     const top = topScorers(end, 5)
@@ -166,7 +166,7 @@ describe('Saisonablauf', () => {
 
   it('nur die eigene Liga hat Spieler, die Zuschauer passen zur Klasse', () => {
     const s = playRound(newGame(10))
-    const own = new Set([...userLeague(s).teamIds, youthIdOf(s.userTeamId)])
+    const own = new Set([...userLeague(s).teamIds, ...youthIdsOf(s.userTeamId)])
     for (const p of Object.values(s.players)) if (p.teamId) expect(own.has(p.teamId)).toBe(true)
     const m = nextMatchFor(s, s.userTeamId)!
     expect([m.homeId, m.awayId]).toContain(s.userTeamId)

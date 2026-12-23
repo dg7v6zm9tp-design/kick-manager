@@ -169,10 +169,11 @@ describe('Klauseln eigener Spieler', () => {
   })
 
   it('im Sommer werden Klauseln gezogen und KI-Spieler bekommen ihre', () => {
-    const g = newGame(2)
+    // Klauseln erst zum Saisonende setzen: sonst ziehen sie schon in der Winterpause
+    // und der Kader steht im Sommer an der Mindestgröße
+    const end = finishSeason(newGame(2))
     // Verträge laufen weiter: Auslaufende gehen im Sommer ohnehin
-    for (const p of squadOf(g, g.userTeamId)) Object.assign(p, { releaseClause: Math.round(p.marketValue * 0.8), contractYears: 2 })
-    const end = finishSeason(g)
+    for (const p of squadOf(end, end.userTeamId)) Object.assign(p, { releaseClause: Math.round(p.marketValue * 0.8), contractYears: 2 })
     const next = startNewSeason(end)
     expect(next.news.some((n) => n.text.includes('zieht die Ausstiegsklausel'))).toBe(true)
     const ai = Object.values(next.players).filter((p) => p.teamId && p.teamId !== next.userTeamId && userLeague(next).teamIds.includes(p.teamId))

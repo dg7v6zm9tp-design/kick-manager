@@ -8,7 +8,7 @@ import { foldText, userLeague } from './query'
 import { potentialView } from './scouting'
 import { careerRows } from './stats'
 import { formatMoney } from './value'
-import { isYouthPlayer, youthIdOf } from './youth'
+import { groupOf, isYouthPlayer, youthIdsOf } from './youth'
 
 export type Better = 'a' | 'b' | null
 
@@ -33,7 +33,7 @@ export function better(a: number | null, b: number | null, lowerIsBetter = false
 const num = (v: number) => v.toLocaleString('de-DE')
 
 function contractText(state: GameState, p: Player): string {
-  if (isYouthPlayer(state, p)) return 'U19'
+  if (isYouthPlayer(state, p)) return groupOf(state.teams.find((t) => t.id === p.teamId)!)
   if (p.teamId === null) return 'vereinslos'
   return p.contractYears === 0 ? 'endet' : `${p.contractYears} ${p.contractYears === 1 ? 'Saison' : 'Saisons'}`
 }
@@ -120,7 +120,7 @@ export function compareCandidates(
   exclude: Player,
   opts: { scope: CompareScope; group?: PositionGroup | null; query?: string; limit?: number },
 ): Player[] {
-  const own = new Set([state.userTeamId, youthIdOf(state.userTeamId)])
+  const own = new Set([state.userTeamId, ...youthIdsOf(state.userTeamId)])
   const league = new Set(userLeague(state).teamIds)
   const q = foldText((opts.query ?? '').trim())
   return Object.values(state.players)

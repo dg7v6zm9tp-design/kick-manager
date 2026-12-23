@@ -22,7 +22,7 @@ import { coachesNewSeason } from './coaches'
 import { endLoans } from './loans'
 import { assignClauses, triggerClauses } from './clauses'
 import { tournamentFatigue } from './nations'
-import { renewYouthScout, setupYouth, youthIdOf } from './youth'
+import { renewYouthScout, setupYouth, youthIdsOf } from './youth'
 import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
 import { payFacilityUpkeep } from './facilities'
 import { aiMarket, trimTicker } from './market'
@@ -208,7 +208,7 @@ export function startNewSeason(prev: GameState): GameState {
   const pre = settlePreContracts(state)
   for (const text of pre.news) userNews.push({ text, kind: 'transfer' })
   if (favorite && pre.moved.has(favorite.id) && state.players[favorite.id]?.teamId !== userId) favoriteLeft = true
-  const ownYouth = youthIdOf(userId)
+  const ownYouth = new Set(youthIdsOf(userId))
   const academy = academyLevel(state)
   for (const p of Object.values(state.players)) {
     // Einsätze während einer Leihe zählen für die Entwicklung
@@ -220,7 +220,7 @@ export function startNewSeason(prev: GameState): GameState {
       state.stats.bestGrowth = Math.max(state.stats.bestGrowth ?? 0, p.strength - before)
       if (before < WORLD_CLASS && p.strength >= WORLD_CLASS) state.stats.worldClass = (state.stats.worldClass ?? 0) + 1
     }
-    if (p.teamId === ownYouth && academy > 0) {
+    if (p.teamId !== null && ownYouth.has(p.teamId) && academy > 0) {
       // Talente der Jugendakademie entwickeln sich schneller
       const extra = Math.min(academyGrowth(academy, rng), Math.max(0, p.potential - p.strength))
       if (extra > 0) {
@@ -379,7 +379,7 @@ export function startNewSeason(prev: GameState): GameState {
   const euroNews = createEuro(state, euroEntrants, rng)
   state.etatWarning = 0
   delete state.etatGrace
-  const youthNews = setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
+  const youthNews = setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
   const facilityNews = payFacilityUpkeep(state)

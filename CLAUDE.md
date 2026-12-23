@@ -72,19 +72,33 @@ Transfers, Live-Ticker.
   plus einige weitere), Länderkontingente wie 2025/26, Spieler erfunden. Prämien,
   höhere Zuschauerzahl und Eintrittspreise; KI-Vereine der eigenen Liga verlieren
   nach Europapokalspielen Kraft.
-- Eigene U19 (15–18 Jahre) spielt parallel in einer Jugendliga
-  mit 10 Teams (U19 von Vereinen der eigenen Liga), Schnellsimulation mit
-  Torschützen. Hochziehen = Profivertrag über 3 Saisons; wer 19 wird und nicht
-  hochgezogen ist, verlässt den Verein. Jugendscouting (Region/Bundesland/Deutschland)
-  verbessert Stärke und Potenzial der Neuzugänge.
+- Eigene Jugend in drei Jahrgängen: U15 (13–14), U17 (15–16), U19 (17–18), Team-IDs
+  `y15-`/`y17-`/`y-<Verein>` (youthIdOf(id, group), youthIdsOf), Ligen `jugend-u15`/
+  `jugend-u17`/`jugend` (League.ageGroup), je 10 Teams (Jugend von Vereinen der eigenen
+  Liga, A-/B-/C-Junioren, C ohne Bundesliga), Stärke U17 −6, U15 −12 gegenüber der U19.
+  Schnellsimulation mit Torschützen je Jahrgang. Jeden Sommer rückt jeder nach Alter in
+  seinen Jahrgang (groupOfAge); wer 19 wird und nicht hochgezogen ist, verlässt den
+  Verein. Hochziehen ab 15 (PRO_CONTRACT_AGE) = Profivertrag über 3 Saisons.
+  setupYouth nutzt einen eigenen Zufall (`jugend:seed:saison:verein`). Neuer Verein:
+  85 % der Plätze, mindestens 11 je Jahrgang.
+- Sichtungstag (state.youthTrial): Zum Saisonstart stellen sich Kandidaten vor
+  (13 meist, 14, selten 15–16), Zahl = 6/9/12/16/20 je Akademiestufe + 2 je
+  Jugendscouting-Stufe; Qualität wie Jugendscouting + Akademie × 0,25. Potenzial als
+  Spanne um den wahren Wert (± 10/7/5/3 je Scouting-Stufe). Zusagen bis zum 3. Ligaspieltag
+  gegen eine Förderprämie (Wirtschaftskraft × 0,0003 × (1 + (Pot − 50)/10), × 1,5 wenn
+  umworben, mind. 250 €), nur bei freiem Platz. Umworbene Talente (Chance 5–60 % nach
+  Potenzial) gehen je Spieltag mit 30 %, andere mit 2–20 %; nach der Frist gehen alle
+  Übrigen, dann füllen Kinder aus dem Breitensport Jahrgänge unter 11 Spielern auf
+  (Potenzial −6, nur bis zur Kapazität). Eigener Zufall je Spieltag (`sichtung:…`).
 - Jugendakademie (src/engine/academy.ts): Stufen Jugendabteilung, Nachwuchszentrum,
-  Leistungszentrum, Nachwuchsleistungszentrum, Jugendakademie mit 18/25/32/40/50 Plätzen
+  Leistungszentrum, Nachwuchsleistungszentrum, Jugendakademie mit 36/45/54/64/75 Plätzen
+  (für alle drei Jahrgänge), 6/9/12/16/20 Kandidaten beim Sichtungstag
   und +0/0,4/0,8/1,2/1,6 Stärke je Saison für Talente. Ausbau einmalig 5/10/18/30 % des
   der Wirtschaftskraft, Unterhalt je Saison 0,5/1/2/3 %, Rückbau kostenlos. Vereine bringen eine
   Stufe nach Klasse mit (1./2. Liga 3, 3. Liga 2, Regionalliga 1, sonst 0); die Stufe
-  gehört zum Verein. Beim Start rund 90 % der Plätze belegt; jährlich kommt etwa ein
-  Viertel der Plätze neu (nach einem Ausbau mindestens die Hälfte der freien), nie mehr
-  als frei ist. Ein Ausbau besetzt sofort 40 % der neuen Plätze.
+  gehört zum Verein. Neue Talente kommen nur über den Sichtungstag (und den Breitensport
+  nach der Frist). Ein Ausbau besetzt sofort 40 % der neuen Plätze (13–16 Jahre, im Jahrgang
+  ihres Alters).
 - Vereinsgelände (Reiter „Verein“, src/screens/Grounds.tsx, Zeichnung src/components/GroundsMap.tsx):
   Stadion, Trainingsgelände, Jugendakademie, Fanshop, Geschäftsstelle (Sponsor, Trainerstab)
   und Museum zum Antippen; die Zeichnung wächst mit Plätzen und Ausbaustufen.
@@ -444,7 +458,7 @@ Transfers, Live-Ticker.
   Abschluss, Karten ×2, Verletzungen ×2,2 bzw. ×0,45, Kraftverlust ×0,8, Führung +1 % für
   höchstens zwei, Freistoß +10, Elfmeter −8 Prozentpunkte gegen Elfmeterkiller), beim
   Training (Fleißig ×1,5 Entwicklung) und im Ticker (eigene Sätze ohne Zufall).
-- Spielerwerte: Stärke 1–100, Alter 17–36 (U19 ab 15), Form 1–10, Potenzial,
+- Spielerwerte: Stärke 1–100, Alter 17–36 (Jugend ab 13), Form 1–10, Potenzial,
   Marktwert in Euro, Vertragslaufzeit in Saisons
 - Formationen: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2, dazu eigene (src/engine/formations.ts,
   Editor src/components/FormationEditor.tsx, Taktik → „+ Eigene Formation“). Die zehn Feldspieler

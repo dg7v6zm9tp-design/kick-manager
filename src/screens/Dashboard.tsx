@@ -23,6 +23,7 @@ import { computeTable, expectedStyle, outcomeFor, playedMatchesOf, squadOf, team
 import { potmLine } from '../engine/stats'
 import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
+import { openTrial } from '../engine/youth'
 import { useGame } from '../store/game'
 
 export function Dashboard() {
@@ -47,6 +48,7 @@ export function Dashboard() {
   const report = last.find((m) => m.id === reportId)
   const tired = game.gameOver ? [] : tiredStarters(game)
   const leaving = game.gameOver ? [] : squadOf(game, team.id).filter((p) => p.wantsOut)
+  const trial = openTrial(game)
   const fans = fansOf(game)
 
   // Tabellenausschnitt um den eigenen Platz
@@ -79,6 +81,18 @@ export function Dashboard() {
               </Card>
             )}
             <PressCard />
+            {trial && (
+              <Card className="grid gap-2">
+                <Title>Sichtungstag</Title>
+                <p className="text-sm text-mut">
+                  {trial.candidates.length} Talente stellen sich der Akademie vor. Zusagen bis zum {trial.deadline}. Spieltag
+                  {trial.candidates.some((c) => c.rival) ? ' – andere Vereine sind schon an manchen dran.' : '.'}
+                </p>
+                <Button variant="ghost" onClick={() => go('jugend')}>
+                  Kandidaten ansehen
+                </Button>
+              </Card>
+            )}
             {leaving.length > 0 && (
               <Card className="grid gap-2 bg-loss/10">
                 <Title>Unruhe im Kader</Title>

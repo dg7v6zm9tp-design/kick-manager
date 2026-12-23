@@ -152,7 +152,7 @@ function BuildingDetail({ game, id }: { game: GameState; id: BuildingId }) {
         <Stack>
           <AcademyCard game={game} />
           <Button variant="ghost" onClick={() => go('jugend')}>
-            Zur U19
+            Zur Jugend
           </Button>
         </Stack>
       )

@@ -6,7 +6,7 @@ import { parseSave, serializeSave } from './save'
 import { advance, buildMatchSide, squadOf } from './season'
 import { makeCareer, makeSide, makeSquad, playRound } from './testkit'
 import { applyTraining, formChance, growthChance, TRAINING, TRAINING_LIST, trainingMods, trainingNews, VETERAN_AGE, YOUNG_MAX_AGE } from './training'
-import { youthIdOf, youthSquad } from './youth'
+import { youthIdsOf, youthSquad } from './youth'
 
 const withFocus = (g: GameState, training: TrainingFocus): GameState => ({ ...structuredClone(g), training })
 
@@ -107,17 +107,18 @@ describe('Trainingsschwerpunkte', () => {
     expect(left(kond)).toBeLessThan(8 * 6)
   })
 
-  it('Meldung nennt die verbesserten Profis und fasst die U19 zusammen', () => {
+  it('Meldung nennt die verbesserten Profis und fasst die Akademie zusammen', () => {
     const g = makeCareer(7)
     const [a, b] = squadOf(g, g.userTeamId)
-    const [y1, y2] = youthSquad(g)
-    const yid = youthIdOf(g.userTeamId)
+    const y1 = youthSquad(g, 'U19')[0]
+    const y2 = youthSquad(g, 'U15')[0]
+    const yid = youthIdsOf(g.userTeamId)
     expect(trainingNews([], yid)).toBeNull()
     expect(trainingNews([a], yid)).toBe(`Talentförderung: ${a.firstName} ${a.lastName} (jetzt Stärke ${a.strength}) hat sich verbessert.`)
     expect(trainingNews([a, b], yid)).toContain(' und ')
     expect(trainingNews([a, b], yid)).toContain('haben sich verbessert')
-    expect(trainingNews([y1], yid)).toBe('Talentförderung: ein Talent der U19 hat sich verbessert.')
-    expect(trainingNews([a, y1, y2], yid)).toContain('und 2 Talente der U19 haben')
+    expect(trainingNews([y1], yid)).toBe('Talentförderung: ein Talent der Akademie hat sich verbessert.')
+    expect(trainingNews([a, y1, y2], yid)).toContain('und 2 Talente der Akademie haben')
   })
 })
 

@@ -25,7 +25,7 @@ import { parseSave, serializeSave } from './save'
 import { squadOf } from './season'
 import { finishSeason, makeCareer, makePlayer } from './testkit'
 import { CAP_BONUS_MAX, intlBonus, marketValue, playerValue } from './value'
-import { youthIdOf } from './youth'
+import { youthIdsOf } from './youth'
 
 /** Bundesliga-Karriere mit dem stärksten Verein */
 const topCareer = (seed = 4) => makeCareer(seed, 1, 0)
@@ -93,7 +93,7 @@ describe('Länderspielpausen', () => {
     expect(all.length).toBeGreaterThan(30)
     const per = new Map<string, number>()
     const club = new Map<string, number>()
-    const allowed = new Set([...userLeague(g).teamIds, youthIdOf(g.userTeamId)])
+    const allowed = new Set([...userLeague(g).teamIds, ...youthIdsOf(g.userTeamId)])
     for (const c of all) {
       const p = g.players[c.playerId]
       expect(allowed.has(p.teamId!)).toBe(true)

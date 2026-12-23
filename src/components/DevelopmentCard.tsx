@@ -84,7 +84,7 @@ export function DevelopmentCard({ game, mode, compact = false, className = '' }:
                 }}
                 className={`min-h-9 rounded-md px-3 text-xs font-semibold ${group === g ? 'bg-club text-club-ink' : 'text-mut hover:text-ink'}`}
               >
-                {g === 'kader' ? 'Profis' : 'U19'}
+                {g === 'kader' ? 'Profis' : 'Jugend'}
               </button>
             ))}
           </div>
