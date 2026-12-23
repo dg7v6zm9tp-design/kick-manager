@@ -5,10 +5,12 @@ import {
   academyCapacity,
   academyGrowth,
   academyLevel,
+  academyRep,
   academyUpkeep,
   defaultAcademy,
   MAX_ACADEMY,
   ofAcademy,
+  repEffects,
   toAcademy,
 } from './academy'
 import { achievementById } from './achievements'
@@ -55,7 +57,9 @@ describe('Jugendakademie', () => {
     expect(trialCount(4, 0)).toBe(20)
     expect(trialCount(4, 3)).toBe(26)
     for (let a = 1; a <= MAX_ACADEMY; a++) expect(trialCount(a, 0)).toBeGreaterThan(trialCount(a - 1, 0))
-    expect(makeCareer(2, 1).youthTrial!.candidates).toHaveLength(trialCount(3, makeCareer(2, 1).youthScout))
+    // dazu kommen Kandidaten durch den Ruf der Akademie
+    const pro = makeCareer(2, 1)
+    expect(pro.youthTrial!.candidates).toHaveLength(trialCount(3, pro.youthScout) + repEffects(academyRep(pro)).candidates)
   })
 
   it('Ausbau kostet Geld, bringt sofort Talente und schaltet am Ende einen Erfolg frei', () => {
@@ -116,7 +120,7 @@ describe('Jugendakademie', () => {
     expect(squad.length).toBeLessThanOrEqual(54 + 4)
     expect(squad.filter((p) => p.position === 'TW').length).toBeGreaterThanOrEqual(4)
     // Sichtungstag mit den Kandidaten dieser Stufe
-    expect(next.youthTrial!.candidates).toHaveLength(trialCount(2, next.youthScout))
+    expect(next.youthTrial!.candidates).toHaveLength(trialCount(2, next.youthScout) + repEffects(academyRep(next)).candidates)
     expect(youthTeam(next)?.youthOf).toBe(next.userTeamId)
   })
 })

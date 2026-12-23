@@ -4,7 +4,7 @@
 // eigenen Amtszeit passiert ist: Wer bei einem großen Verein anfängt, bekommt
 // sie nicht schon beim Start geschenkt.
 import type { GameState, Player, SeasonSummary, TableRow } from '../types'
-import { MAX_ACADEMY } from './academy'
+import { academyRep, activeDepts, DEPTS, MAX_ACADEMY } from './academy'
 import { coachRanking } from './coaches'
 import { cupResultText } from './cup'
 import { EURO_NAMES, euroResultText, KO_NAMES } from './euro'
@@ -482,15 +482,29 @@ export const ACHIEVEMENTS: Achievement[] = [
   },
 
   // Nachwuchs
-  { id: 'eigengewaechs', group: 'Nachwuchs', title: 'Eigengewächs', text: 'Ziehe einen Spieler aus der U19 hoch.', done: (s) => s.stats.promotedYouth >= 1 },
-  { id: 'talentschmiede', group: 'Nachwuchs', title: 'Talentschmiede', text: 'Ziehe 5 Spieler aus der U19 hoch.', ...counter((s) => s.stats.promotedYouth, 5) },
-  { id: 'ausbildungsverein', group: 'Nachwuchs', title: 'Ausbildungsverein', text: 'Ziehe 15 Spieler aus der U19 hoch.', ...counter((s) => s.stats.promotedYouth, 15) },
+  { id: 'eigengewaechs', group: 'Nachwuchs', title: 'Eigengewächs', text: 'Ziehe einen Spieler aus der eigenen Jugend hoch.', done: (s) => s.stats.promotedYouth >= 1 },
+  { id: 'talentschmiede', group: 'Nachwuchs', title: 'Talentschmiede', text: 'Ziehe 5 Spieler aus der eigenen Jugend hoch.', ...counter((s) => s.stats.promotedYouth, 5) },
+  { id: 'ausbildungsverein', group: 'Nachwuchs', title: 'Ausbildungsverein', text: 'Ziehe 15 Spieler aus der eigenen Jugend hoch.', ...counter((s) => s.stats.promotedYouth, 15) },
   {
     id: 'jugendakademie',
     group: 'Nachwuchs',
     title: 'Nachwuchsfabrik',
     text: 'Baue die Jugendakademie auf die höchste Stufe aus.',
     done: (s) => s.teams.find((t) => t.id === s.userTeamId)?.academy === MAX_ACADEMY,
+  },
+  {
+    id: 'komplettes-nlz',
+    group: 'Nachwuchs',
+    title: 'Alles unter einem Dach',
+    text: 'Betreibe alle sechs Abteilungen der Akademie gleichzeitig.',
+    ...counter((s) => (s.gameOver ? 0 : activeDepts(s).length), DEPTS.length),
+  },
+  {
+    id: 'akademie-ruf',
+    group: 'Nachwuchs',
+    title: 'Erste Adresse',
+    text: 'Bringe den Ruf der Akademie auf 80.',
+    ...counter((s) => (s.gameOver ? 0 : academyRep(s)), 80),
   },
   { id: 'wunderkind', group: 'Nachwuchs', title: 'Wunderkind', text: 'Ziehe ein Talent mit Potenzial 85 oder mehr hoch.', done: (s) => (s.stats.bestPromotedPotential ?? 0) >= 85 },
   {

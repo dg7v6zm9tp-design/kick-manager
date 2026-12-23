@@ -4,7 +4,8 @@ import { GroundsMap, type BuildingId, type GroundsInfo } from '../components/Gro
 import { Sheet } from '../components/PlayerBits'
 import { Feedback } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
-import { ACADEMY_LEVELS, academyLevel } from '../engine/academy'
+import { ACADEMY_LEVELS, academyLevel, activeDepts } from '../engine/academy'
+import { DeptCard, RepCard } from '../components/AcademyDepts'
 import {
   facilityBlocker,
   facilityBuildCost,
@@ -100,13 +101,14 @@ export function groundsInfo(game: GameState): GroundsInfo {
     building: build !== null,
     training,
     academy,
+    depts: activeDepts(game),
     shop,
     staff,
     titles: facts.titles,
     labels: {
       stadion: `${num(team.stadium.capacity)} Plätze${build ? ` · Ausbau noch ${build.left} Spieltage` : ''}`,
       training: TRAINING_GROUND[training].name,
-      akademie: ACADEMY_LEVELS[academy].name,
+      akademie: `${ACADEMY_LEVELS[academy].name}${activeDepts(game).length > 0 ? ` · ${activeDepts(game).length} Abteilungen` : ''}`,
       shop: FAN_SHOP[shop].name,
       geschaeft: `${staff} von ${STAFF_ROLES.length} Stellen besetzt${game.sponsor ? ` · ${game.sponsor.name}` : ''} · ${activeSideDeals(game).length} von 6 Werbeflächen`,
       museum: facts.titles > 0 ? `${facts.titles} Titel · ${facts.seasons} Saisons` : `${facts.seasons} ${facts.seasons === 1 ? 'Saison' : 'Saisons'}`,
@@ -151,6 +153,8 @@ function BuildingDetail({ game, id }: { game: GameState; id: BuildingId }) {
       return (
         <Stack>
           <AcademyCard game={game} />
+          <RepCard game={game} />
+          <DeptCard game={game} />
           <Button variant="ghost" onClick={() => go('jugend')}>
             Zur Jugend
           </Button>

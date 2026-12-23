@@ -7,6 +7,9 @@ import { PlayerSheet } from '../components/PlayerSheet'
 import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { clubLegends, clubPromotions, clubSeasons, clubTrophies, museumFacts, spanLabel, type LegendRow, type Trophy } from '../engine/museum'
 import { teamById } from '../engine/query'
+import { honorRoll, type HonorRow } from '../engine/graduates'
+import { seasonLabel } from '../engine/game'
+import { formatMoney } from '../engine/value'
 import { useGame } from '../store/game'
 import type { GameState, Team } from '../types'
 
@@ -40,6 +43,7 @@ export function Museum() {
       </div>
       <div className="grid content-start gap-4">
         <LegendCard game={game} team={team} />
+        <HonorCard game={game} team={team} />
         <ChronicleCard game={game} team={team} />
       </div>
     </div>
@@ -166,6 +170,81 @@ function LegendItem({ legend: l, rank, team, value, sub, onOpen }: { legend: Leg
         </span>
       </span>
       <span className="font-display text-2xl font-bold num">{value}</span>
+    </>
+  )
+  return (
+    <li>
+      {onOpen ? (
+        <button onClick={onOpen} className="flex w-full items-center gap-2 rounded-xl px-1 py-1.5 text-left hover:bg-panel2">
+          {body}
+        </button>
+      ) : (
+        <div className="flex items-center gap-2 px-1 py-1.5">{body}</div>
+      )}
+    </li>
+  )
+}
+
+/** Ehrentafel: Spieler aus der eigenen Jugend */
+function HonorCard({ game, team }: { game: GameState; team: Team }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const rows = honorRoll(game, team.id)
+  const shown = all ? rows : rows.slice(0, 8)
+  const open = openId ? game.players[openId] : undefined
+  return (
+    <Card className="grid content-start gap-3">
+      <Title>Ehrentafel Eigengewächse</Title>
+      {rows.length === 0 ? (
+        <Empty>Wer aus der eigenen Jugend in den Kader aufrückt, bekommt hier einen Platz.</Empty>
+      ) : (
+        <ol className="grid gap-1">
+          {shown.map((r) => (
+            <HonorItem key={r.id} row={r} team={team} onOpen={game.players[r.id] ? () => setOpenId(r.id) : undefined} />
+          ))}
+        </ol>
+      )}
+      {rows.length > 8 && (
+        <button className="justify-self-start text-sm font-semibold text-club" onClick={() => setAll(!all)}>
+          {all ? 'Weniger zeigen' : `Alle ${rows.length} zeigen`}
+        </button>
+      )}
+      <p className="text-xs text-mut">Sortiert nach Höchststärke. Einsätze und Tore zählen für den Verein, die laufende Saison eingerechnet.</p>
+      {open && <PlayerSheet player={open} onClose={() => setOpenId(null)} />}
+    </Card>
+  )
+}
+
+function honorStatus(r: HonorRow): string {
+  if (r.active) return 'im Kader'
+  if (r.sold) return `verkauft an ${r.sold.to} (${formatMoney(r.sold.fee)})`
+  if (r.retired) return 'Karriere beendet'
+  if (r.club) return r.club === 'vereinslos' ? 'vereinslos' : `jetzt bei ${r.club}`
+  return 'hat den Verein verlassen'
+}
+
+function HonorItem({ row: r, team, onOpen }: { row: HonorRow; team: Team; onOpen?: () => void }) {
+  const body = (
+    <>
+      <PersonFace person={r} colors={team.colors} size={36} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-semibold">
+            {r.firstName} {r.lastName}
+          </span>
+          {r.active && <span className="shrink-0 rounded bg-line px-1.5 py-0.5 text-[11px] font-semibold text-ink">aktiv</span>}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-mut num">
+          <PosBadge pos={r.position} small />
+          {r.season > 0 ? `aufgerückt ${seasonLabel(r.season)}` : 'aus der Jugend'} · {r.apps} Spiele · {r.goals} Tore
+          {r.caps ? ` · ${r.caps} Länderspiele` : ''}
+        </span>
+        <span className="block truncate text-xs text-mut">{honorStatus(r)}</span>
+      </span>
+      <span className="text-right">
+        <span className="block font-display text-2xl font-bold leading-none num">{r.peak}</span>
+        <span className="block text-[11px] text-mut">Bestwert</span>
+      </span>
     </>
   )
   return (

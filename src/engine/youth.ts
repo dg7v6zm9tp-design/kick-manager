@@ -9,11 +9,12 @@
 // die Jugendakademie (src/engine/academy.ts) Plätze, Kandidaten und Entwicklung.
 import type { GameState, League, MatchEvent, Player, Position, Team, TrialCandidate, YouthGroup, YouthTrial } from '../types'
 import { unlockAchievements } from './achievements'
-import { ACADEMY_LEVELS, academyBuildCost, academyCapacity, academyLevel, MAX_ACADEMY, theAcademy, toAcademy } from './academy'
+import { ACADEMY_LEVELS, academyBuildCost, academyCapacity, academyLevel, academyRep, hasDept, MAX_ACADEMY, repEffects, theAcademy, toAcademy } from './academy'
 import { careerLine } from './stats'
 import { shiftFans } from './fans'
 import { book } from './finance'
 import { generatePlayer, type IdSource } from './generator'
+import { recordGraduate } from './graduates'
 import { playerName, squadOf, teamById, userLeague } from './query'
 import { quickScore, ratingsOf } from './quicksim'
 import { createRng, type Rng } from './rng'
@@ -39,6 +40,14 @@ const GROUP_PREFIX: Record<YouthGroup, string> = { U19: 'y', U17: 'y17', U15: 'y
 const GROUP_LEAGUE: Record<YouthGroup, string> = { U19: YOUTH_LEAGUE_ID, U17: 'jugend-u17', U15: 'jugend-u15' }
 /** Mindestgröße eines Jahrgangs, darunter füllt der Breitensport auf */
 export const YOUTH_MIN_GROUP = 11
+/** weitere Kandidaten mit Internat */
+export const INTERNAT_CANDIDATES = 4
+/** Stärkebonus der eigenen Jugendteams mit Videoanalyse */
+export const VIDEO_BONUS = 2
+/** so viele Talente dürfen gleichzeitig bei den Profis mittrainieren */
+export const PRO_TRAINING_MAX = 3
+/** unter diesem Anteil der Jugendspiele gilt ein Talent als ohne Spielzeit */
+export const BENCH_SHARE = 0.25
 /** IDs der drei Jugendligen */
 export const YOUTH_LEAGUE_IDS = YOUTH_GROUPS.map((g) => GROUP_LEAGUE[g])
 /** Zusagen beim Sichtungstag bis einschließlich zu diesem Ligaspieltag */
@@ -321,21 +330,27 @@ export function createTrial(state: GameState, ids: IdSource): YouthTrial {
   const level = userLeague(state).level
   const academy = academyLevel(state)
   const scout = state.youthScout
-  // größere Akademien ziehen bessere Talente an
-  const quality = scout + academy * 0.25
-  const spread = TRIAL_SPREAD[Math.max(0, Math.min(TRIAL_SPREAD.length - 1, scout))]
+  const fx = repEffects(academyRep(state))
+  // größere und angesehenere Akademien ziehen bessere Talente an
+  const quality = scout + academy * 0.25 + fx.quality
+  const base = TRIAL_SPREAD[Math.max(0, Math.min(TRIAL_SPREAD.length - 1, scout))]
+  const spread = hasDept(state, 'video') ? Math.round(base * 0.6) : base
+  const keepers = hasDept(state, 'torwart')
   const rivals = state.teams.filter((t) => t.leagueId === club.leagueId && t.id !== club.id && !t.reserve && !t.youthOf)
   const candidates: TrialCandidate[] = []
-  for (let i = 0, n = trialCount(academy, scout); i < n; i++) {
+  const count = trialCount(academy, scout) + fx.candidates + (hasDept(state, 'internat') ? INTERNAT_CANDIDATES : 0)
+  for (let i = 0; i < count; i++) {
     // meist 13-Jährige, manchmal Spätentdeckte bis 16
     const age = rng.chance(0.65) ? 13 : rng.chance(0.6) ? 14 : rng.int(15, 16)
-    const player = createYouthPlayer(rng, ids, null, level, age, rng.pick(POSITIONS), quality)
+    const position = rng.pick(POSITIONS)
+    const player = createYouthPlayer(rng, ids, null, level, age, position, quality + (keepers && position === 'TW' ? 1.5 : 0))
     const center = player.potential + rng.int(-Math.ceil(spread / 2), Math.ceil(spread / 2))
     const potLo = clamp(Math.min(player.potential, center - spread), 1, 99)
     const potHi = clamp(Math.max(player.potential, center + spread), 1, 99)
     // Toptalente sind begehrt
     const rival = rivals.length > 0 && rng.chance(clamp(0.05 + (player.potential - 60) * 0.015, 0.05, 0.6)) ? clubBaseName(rng.pick(rivals).name) : undefined
-    candidates.push({ player, potLo, potHi, bonus: trialBonus(club, (potLo + potHi) / 2, !!rival), ...(rival ? { rival } : {}) })
+    const bonus = trialBonus(club, (potLo + potHi) / 2, !!rival) * (hasDept(state, 'schule') ? 0.7 : 1)
+    candidates.push({ player, potLo, potHi, bonus: Math.max(250, roundMoney(bonus)), ...(rival ? { rival } : {}) })
   }
   candidates.sort((a, b) => b.potHi + b.potLo - (a.potHi + a.potLo))
   return { season: state.season.number, deadline: TRIAL_DEADLINE, candidates, signed: [], lost: [] }
@@ -407,6 +422,58 @@ export function fillYouthGroups(state: GameState, rng: Rng, ids: IdSource): numb
   return filled
 }
 
+// ---------------------------------------------------------------- Spielzeit und Profitraining
+
+/** Talente, die bei den Profis mittrainieren */
+export function proTrainees(state: Pick<GameState, 'players' | 'teams' | 'userTeamId'>): Player[] {
+  return youthSquad(state).filter((p) => p.proTraining)
+}
+
+/** Warum ein Talent nicht (mehr) bei den Profis mittrainieren kann (null = geht) */
+export function proTrainingBlocker(state: GameState, p: Player): string | null {
+  if (!isOwnYouthTeam(state, p.teamId)) return 'Nur Talente der eigenen Jugend.'
+  if (p.proTraining) return null
+  if (p.age < PRO_CONTRACT_AGE) return `Erst ab ${PRO_CONTRACT_AGE} Jahren.`
+  if (proTrainees(state).length >= PRO_TRAINING_MAX) return `Höchstens ${PRO_TRAINING_MAX} Talente trainieren bei den Profis mit.`
+  return null
+}
+
+/** Profitraining an- oder abschalten: +1 Stärke je Saison (bis zum Potenzial), kein Frust über wenig Spielzeit */
+export function toggleProTraining(prev: GameState, playerId: string): TransferResult {
+  const p0 = prev.players[playerId]
+  if (!p0) return { state: prev, outcome: 'fehler', message: 'Spieler nicht gefunden.' }
+  const blocker = proTrainingBlocker(prev, p0)
+  if (blocker) return { state: prev, outcome: 'fehler', message: blocker }
+  const state = structuredClone(prev)
+  const p = state.players[playerId]
+  if (p.proTraining) {
+    delete p.proTraining
+    return { state, outcome: 'angenommen', message: `${playerName(p)} trainiert wieder nur mit der Jugend.` }
+  }
+  p.proTraining = true
+  return { state, outcome: 'angenommen', message: `${playerName(p)} trainiert ab sofort bei den Profis mit.` }
+}
+
+/** Anteil der Spiele seines Jahrgangs, in denen das Talent dabei war (null = noch zu früh) */
+export function youthPlayShare(state: Pick<GameState, 'teams' | 'leagues'>, p: Player): number | null {
+  const team = p.teamId ? state.teams.find((t) => t.id === p.teamId) : undefined
+  if (!team?.youthOf) return null
+  const league = state.leagues.find((l) => l.id === team.leagueId)
+  if (!league || league.played < 6) return null
+  return p.stats.apps / league.played
+}
+
+/** Bekommt kaum Spielzeit (und trainiert nicht bei den Profis) */
+export function isBenched(state: Pick<GameState, 'teams' | 'leagues'>, p: Player): boolean {
+  const share = youthPlayShare(state, p)
+  return share !== null && share < BENCH_SHARE && !p.proTraining
+}
+
+/** Chance, dass ein Talent ohne Spielzeit im Sommer geht */
+export function benchLeaveChance(school: boolean): number {
+  return school ? 0.15 : 0.35
+}
+
 /** Chance pro Spieltag, dass ein anderer Verein das Talent holt */
 export function snatchChance(c: TrialCandidate): number {
   return c.rival ? 0.3 : clamp(0.02 + (c.player.potential - 60) * 0.006, 0.02, 0.2)
@@ -434,8 +501,10 @@ export function trialMatchday(state: GameState): string[] {
     if (filled > 0) news.push(`${filled === 1 ? 'Ein Kind' : `${filled} Kinder`} aus dem Breitensport ${filled === 1 ? 'füllt' : 'füllen'} die Jahrgänge auf – ohne Sichtung, mit wenig Potenzial.`)
     return news
   }
+  // Internat und guter Ruf halten Talente
+  const hold = repEffects(academyRep(state)).snatch * (hasDept(state, 'internat') ? 0.6 : 1)
   t.candidates = t.candidates.filter((c) => {
-    if (!rng.chance(snatchChance(c))) return true
+    if (!rng.chance(snatchChance(c) * hold)) return true
     const to = c.rival ?? (others.length > 0 ? clubBaseName(rng.pick(others).name) : 'ein anderer Verein')
     t.lost.push({ name: playerName(c.player), club: to })
     if (c.rival || c.potHi >= 70) news.push(`Sichtungstag: ${playerName(c.player)} (Potenzial ${c.potLo}–${c.potHi}) hat sich für ${to} entschieden.`)
@@ -457,6 +526,8 @@ export function advanceYouth(state: GameState, league: League, target: number, r
   if (league.played >= end) return
   const ratings = ratingsOf(state, league.teamIds)
   const ownId = league.teamIds.find((id) => isOwnYouthTeam(state, id)) ?? ''
+  // Videoanalyse: Die eigenen Jugendteams sind besser vorbereitet
+  if (ownId && hasDept(state, 'video')) ratings.set(ownId, (ratings.get(ownId) ?? 30) + VIDEO_BONUS)
   while (league.played < end) {
     for (const m of league.matchdays[league.played]) {
       if (m.result) continue
@@ -547,6 +618,8 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   p.contractYears = 3
   p.salary = youthContractSalary(p)
   p.homegrown = state.userTeamId
+  delete p.proTraining
+  recordGraduate(state, p)
   // U19-Statistik zählt nicht für die Liga, bleibt aber in den Karrieredaten
   if (p.stats.apps > 0) (p.career ??= []).push(careerLine(state.season.number, own.id, p.stats))
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }

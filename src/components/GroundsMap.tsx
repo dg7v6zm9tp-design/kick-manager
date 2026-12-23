@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react'
-import type { TeamColors } from '../types'
+import type { AcademyDept, TeamColors } from '../types'
 
 export type BuildingId = 'stadion' | 'training' | 'akademie' | 'shop' | 'geschaeft' | 'museum'
 
@@ -10,6 +10,8 @@ export interface GroundsInfo {
   building: boolean
   training: number
   academy: number
+  /** Abteilungen der Akademie in Betrieb */
+  depts?: AcademyDept[]
   shop: number
   /** besetzte Stellen im Trainerstab (0–4) */
   staff: number
@@ -39,7 +41,7 @@ export function GroundsMap({ info, onSelect }: { info: GroundsInfo; onSelect: (i
   const cells: { id: BuildingId; x: number; y: number; w: number; h: number; name: string; level?: number; draw: ReactNode }[] = [
     { id: 'stadion', x: 6, y: 6, w: 216, h: 158, name: 'Stadion', draw: <StadiumDrawing info={info} /> },
     { id: 'training', x: 228, y: 6, w: 126, h: 158, name: 'Trainingsgelände', level: info.training, draw: <TrainingDrawing level={info.training} /> },
-    { id: 'akademie', x: 6, y: 182, w: 84, h: 142, name: 'Akademie', level: info.academy, draw: <AcademyDrawing level={info.academy} colors={info.colors} /> },
+    { id: 'akademie', x: 6, y: 182, w: 84, h: 142, name: 'Akademie', level: info.academy, draw: <AcademyDrawing level={info.academy} colors={info.colors} depts={info.depts ?? []} /> },
     { id: 'shop', x: 96, y: 182, w: 84, h: 142, name: 'Fanshop', level: info.shop, draw: <ShopDrawing level={info.shop} colors={info.colors} /> },
     { id: 'geschaeft', x: 186, y: 182, w: 84, h: 142, name: 'Geschäftsstelle', draw: <OfficeDrawing colors={info.colors} staff={info.staff} /> },
     { id: 'museum', x: 276, y: 182, w: 78, h: 142, name: 'Museum', draw: <MuseumDrawing titles={info.titles} /> },
@@ -251,12 +253,44 @@ function Windows({ x, y, cols, rows, w = 5, h = 5, gap = 4 }: { x: number; y: nu
   return <g>{out}</g>
 }
 
-function AcademyDrawing({ level, colors }: { level: number; colors: TeamColors }) {
+/** kleine Zeichen der Abteilungen rechts neben dem Gebäude */
+const DEPT_ORDER: AcademyDept[] = ['athletik', 'torwart', 'medizin', 'schule', 'video', 'internat']
+
+function DeptGlyph({ id, x, y }: { id: AcademyDept; x: number; y: number }) {
+  const c = '#f1f4f7'
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="-1" y="-1" width="12" height="12" rx="3" fill="#0b1210" opacity=".6" />
+      {id === 'athletik' && <ellipse cx="5" cy="5" rx="4" ry="2.6" fill="none" stroke="#c96a4a" strokeWidth="1.4" />}
+      {id === 'torwart' && <path d="M1.5 8.5 V2 H8.5 V8.5" fill="none" stroke={c} strokeWidth="1.3" />}
+      {id === 'medizin' && <path d="M4 1.5 H6 V4 H8.5 V6 H6 V8.5 H4 V6 H1.5 V4 H4 Z" fill="#e05252" />}
+      {id === 'schule' && (
+        <>
+          <rect x="1.5" y="2" width="7" height="6.5" rx="1" fill="#7fb2d6" />
+          <path d="M5 2 V8.5" stroke="#0b1210" strokeWidth="0.8" />
+        </>
+      )}
+      {id === 'video' && (
+        <>
+          <rect x="1" y="2" width="8" height="5.5" rx="1" fill="none" stroke={c} strokeWidth="1.1" />
+          <path d="M4 3.4 L6.6 4.75 L4 6.1 Z" fill={GOLD} />
+        </>
+      )}
+      {id === 'internat' && <path d="M1.5 5 L5 1.8 L8.5 5 V8.8 H1.5 Z" fill="#d9a066" />}
+    </g>
+  )
+}
+
+function AcademyDrawing({ level, colors, depts }: { level: number; colors: TeamColors; depts: AcademyDept[] }) {
   const floors = level + 1
   const fh = 13
   const top = 96 - floors * fh
+  const shown = DEPT_ORDER.filter((d) => depts.includes(d))
   return (
     <g>
+      {shown.map((d, i) => (
+        <DeptGlyph key={d} id={d} x={71} y={96 - (shown.length - i) * 13} />
+      ))}
       <rect x="10" y="96" width="64" height="12" fill="#244d31" />
       {level >= 2 && <Pitch x={12} y={98} w={30} h={10} />}
       <rect x="16" y={top} width="52" height={floors * fh} rx="2" fill={WALL} />

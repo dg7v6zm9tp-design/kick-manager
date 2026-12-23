@@ -243,6 +243,42 @@ function creditPractice(state: GameState, p: Player): void {
   p.stats.apps = Math.max(p.stats.apps, Math.round(rounds * share * rate))
 }
 
+export type LoanRole = 'Stammspieler' | 'Rotation' | 'Ergänzungsspieler'
+
+/** Leihbericht: (geschätzte) Einsätze beim ausleihenden Verein und Rolle */
+export function loanReport(state: GameState, p: Player): { apps: number; role: LoanRole; estimated: boolean } | null {
+  if (!p.loan || !p.teamId) return null
+  const team = state.teams.find((t) => t.id === p.teamId)
+  const league = team ? leagueById(state, team.leagueId) : undefined
+  if (!team || !league) return null
+  const since = p.loan.season === state.season.number ? p.loan.matchday : 0
+  const played = Math.max(0, state.season.played - since)
+  const total = Math.max(1, userLeague(state).matchdays.length)
+  // Spiele des ausleihenden Vereins seit Leihbeginn (andere Ligen laufen im gleichen Verhältnis mit)
+  const games = Math.round((played / total) * league.matchdays.length)
+  if (isDetailed(state, p.teamId)) {
+    const share = games > 0 ? p.stats.apps / games : 0
+    return { apps: p.stats.apps, role: share >= 0.6 ? 'Stammspieler' : share >= 0.3 ? 'Rotation' : 'Ergänzungsspieler', estimated: false }
+  }
+  const gap = p.strength - teamRating(state, p.teamId)
+  const rate = gap >= 1 ? 0.8 : gap >= -3 ? 0.45 : 0.15
+  return { apps: Math.round(games * rate), role: rate >= 0.8 ? 'Stammspieler' : rate >= 0.45 ? 'Rotation' : 'Ergänzungsspieler', estimated: true }
+}
+
+/** Leihberichte für junge eigene Leihspieler (bis 23), z. B. zur Winterpause */
+export function loanReports(state: GameState): string[] {
+  return loanedOut(state)
+    .filter((p) => p.age <= 23)
+    .map((p) => {
+      const r = loanReport(state, p)
+      if (!r) return null
+      const club = teamById(state, p.teamId!).name
+      const apps = `${r.estimated ? 'etwa ' : ''}${r.apps} ${r.apps === 1 ? 'Einsatz' : 'Einsätze'}`
+      return `Leihbericht: ${playerName(p)} bei ${club} – ${r.role}, ${apps}.${r.role === 'Ergänzungsspieler' ? ' Er kommt kaum zum Zug – im Sommer bringt ihm die Leihe wenig.' : ''}`
+    })
+    .filter((x): x is string => !!x)
+}
+
 export interface LoanReturn {
   /** Meldungen für den eigenen Verein */
   news: string[]

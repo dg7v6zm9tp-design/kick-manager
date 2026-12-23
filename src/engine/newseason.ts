@@ -22,8 +22,10 @@ import { coachesNewSeason } from './coaches'
 import { endLoans } from './loans'
 import { assignClauses, triggerClauses } from './clauses'
 import { tournamentFatigue } from './nations'
-import { renewYouthScout, setupYouth, youthIdsOf } from './youth'
-import { academyGrowth, academyLevel, payAcademyUpkeep } from './academy'
+import { benchLeaveChance, groupOfAge, isBenched, renewYouthScout, setupYouth, youthIdsOf, youthSquad } from './youth'
+import { academyGrowth, academyLevel, hasDept, payAcademyUpkeep } from './academy'
+import { rateAcademy } from './academyrep'
+import { updateGraduates } from './graduates'
 import { payFacilityUpkeep } from './facilities'
 import { aiMarket, trimTicker } from './market'
 import { settleMorale } from './morale'
@@ -204,12 +206,28 @@ export function startNewSeason(prev: GameState): GameState {
   closeCareerSeason(state)
   closeGrowthSeason(state)
   updateLegends(state)
+  updateGraduates(state)
+  // Ruf der Akademie: Bilanz der alten Saison (Einsätze und Jugendtabellen stehen noch)
+  if (sameClub && !state.gameOver) {
+    const r = rateAcademy(state)
+    state.repChange = { season: state.season.number + 1, ...r }
+    if (r.delta !== 0) {
+      const why = r.reasons.length > 0 ? ` (${r.reasons.join(', ')})` : ''
+      userNews.push({ text: `Ruf der Akademie: ${r.delta > 0 ? '+' : ''}${r.delta}${why}.`, kind: 'info' })
+    }
+  }
   // Vorabverträge: Wer unterschrieben hat, wechselt jetzt ablösefrei (die alte Saison zählt noch beim alten Verein)
   const pre = settlePreContracts(state)
   for (const text of pre.news) userNews.push({ text, kind: 'transfer' })
   if (favorite && pre.moved.has(favorite.id) && state.players[favorite.id]?.teamId !== userId) favoriteLeft = true
   const ownYouth = new Set(youthIdsOf(userId))
   const academy = academyLevel(state)
+  // Spielzeit zählt: wer in der Jugend kaum spielte, stockt und geht vielleicht (eigener Zufall)
+  const care = createRng(`akademie:${state.seed}:${state.season.number}`)
+  const benched = new Set(sameClub ? youthSquad(state).filter((p) => isBenched(state, p)).map((p) => p.id) : [])
+  const athletics = hasDept(state, 'athletik')
+  const keeperSchool = hasDept(state, 'torwart')
+  const leaveChance = benchLeaveChance(hasDept(state, 'schule'))
   for (const p of Object.values(state.players)) {
     // Einsätze während einer Leihe zählen für die Entwicklung
     const loanApps = loans.practice.get(p.id)
@@ -220,13 +238,25 @@ export function startNewSeason(prev: GameState): GameState {
       state.stats.bestGrowth = Math.max(state.stats.bestGrowth ?? 0, p.strength - before)
       if (before < WORLD_CLASS && p.strength >= WORLD_CLASS) state.stats.worldClass = (state.stats.worldClass ?? 0) + 1
     }
-    if (p.teamId !== null && ownYouth.has(p.teamId) && academy > 0) {
+    if (p.teamId !== null && ownYouth.has(p.teamId)) {
       // Talente der Jugendakademie entwickeln sich schneller
-      const extra = Math.min(academyGrowth(academy, rng), Math.max(0, p.potential - p.strength))
-      if (extra > 0) {
-        p.strength += extra
-        p.marketValue = playerValue(p)
+      let extra = academy > 0 ? academyGrowth(academy, rng) : 0
+      if (athletics && care.chance(0.3)) extra++
+      if (keeperSchool && p.position === 'TW') extra++
+      if (p.proTraining) extra++
+      if (benched.has(p.id)) {
+        // ohne Spielzeit stockt die Entwicklung
+        extra = 0
+        if (p.strength > before) p.strength--
+        if (care.chance(leaveChance)) {
+          userNews.push({ text: `${playerName(p)} (${groupOfAge(p.age - 1)}) verlässt die Akademie – er kam kaum zum Einsatz.`, kind: 'info' })
+          delete state.players[p.id]
+          continue
+        }
       }
+      extra = Math.min(extra, Math.max(0, p.potential - p.strength))
+      if (extra > 0) p.strength += extra
+      p.marketValue = playerValue(p)
     }
     if (!pre.moved.has(p.id) && rng.chance(retirementChance(p.age, p.teamId !== null))) {
       if (p.teamId === userId) userNews.push({ text: retireOrLeaveText(p), kind: 'info' })

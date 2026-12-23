@@ -2,6 +2,7 @@
 import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } from '../types'
 import { aiLineup } from './ai'
 import { fansOnTransfer } from './fans'
+import { noteGraduateSale } from './graduates'
 import { book } from './finance'
 import { extensionChange, planBlocker } from './etat'
 import { autoLineup, repairLineup } from './lineup'
@@ -122,7 +123,7 @@ export function isDetailed(state: GameState, teamId: string): boolean {
 /** Eintrag im Transferticker (verändert state) */
 export function recordTransfer(
   state: GameState,
-  p: Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength' | 'homegrown'>,
+  p: Pick<Player, 'firstName' | 'lastName' | 'position' | 'age' | 'strength' | 'homegrown'> & { id?: string },
   fromId: string | null,
   toId: string,
   fee: number,
@@ -145,6 +146,10 @@ export function recordTransfer(
   }
   ;(state.transferLog ??= []).push(rec)
   if (!state.gameOver) noteUserTransfer(state, rec, p.homegrown === state.userTeamId)
+  // Ehrentafel: Verkauf eines Eigengewächses durch seinen Ausbildungsverein
+  if (!loan && fee > 0 && p.id && p.homegrown && p.homegrown === fromId) {
+    noteGraduateSale(state, p.id, fromId, state.teams.find((t) => t.id === toId)?.name ?? 'einen anderen Verein', fee)
+  }
   return rec
 }
 

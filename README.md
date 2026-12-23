@@ -13,8 +13,8 @@ jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1�
 im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,
 mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mit
 Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
-Talente beim Sichtungstag für die eigene U15, U17 und U19 gewinnen und hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
-Trainingsgelände, Jugendakademie (bis zu 75 Plätze) und Fanshop ausbauen,
+Talente beim Sichtungstag für die eigene U15, U17 und U19 gewinnen, ihnen Spielzeit geben und hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
+Trainingsgelände, Jugendakademie (bis zu 75 Plätze, sechs Abteilungen wie Internat und Sportmedizin, eigener Ruf) und Fanshop ausbauen,
 fremde Spieler scouten und mit eigenen vergleichen, den Kaderetat des Vorstands zwischen Gehältern und Ablösen aufteilen, das Stadion
 mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, ab der 3. Liga die Lizenzauflagen erfüllen (sonst drohen Punktabzug und Zwangsabstieg), einen Hauptsponsor wählen, Stadionname, Banden, Ärmel, Ausrüster, Trainingsanzug und VIP-Logen vermarkten, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
@@ -26,7 +26,7 @@ alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
 und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
-Aufstiege, Chronik, Vereinslegenden) und 138 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
+Aufstiege, Chronik, Vereinslegenden) und 140 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – mit Namen aus
 37 Ländern (in der Bundesliga etwa die Hälfte Ausländer, in der Kreisliga wenige), jeder
 mit eigenem gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit
@@ -70,7 +70,7 @@ npm run preview  # Build lokal ansehen (inkl. Service Worker)
 - `src/data/names.ts` – Vor- und Nachnamen aus 37 Ländern
 - `src/engine/` – Spiellogik ohne React: Zufall (seedbar), Ligenwelt,
   Match-Engine, Schnellsimulation, Saisonablauf, Pokal, Europapokal, Auf-/Abstieg, Jobangebote und Trainerruf,
-  Formationen (auch eigene), Spielanweisungen und Rollen, Jugend mit U15/U17/U19 und drei Jugendligen, Sichtungstag, Jugendakademie, Scouting, Training, Kondition, Noten,
+  Formationen (auch eigene), Spielanweisungen und Rollen, Jugend mit U15/U17/U19 und drei Jugendligen, Sichtungstag, Jugendakademie mit Abteilungen und Ruf, Ehrentafel, Scouting, Training, Kondition, Noten,
   Moral, Pressekonferenzen, Vertragsverhandlungen, Trainerstab, Transferticker, Leihgeschäfte, Nationalspieler, Ausstiegsklauseln, Vorabverträge, Lizenzierung,
   Stadion und Sponsor, Anlagen (Trainingsgelände, Fanshop), Fans, Spielergesichter und -eigenschaften,
   Statistik und Saisonverlauf, Vereinsmuseum und Erfolge, Transfers, Finanzen mit Kaderetat, Finanzplan und Gehaltsplanung, Siegchance per Simulation, Ligaprognose mit Platzierungswahrscheinlichkeiten,

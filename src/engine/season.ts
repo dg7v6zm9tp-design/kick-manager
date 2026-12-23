@@ -6,6 +6,7 @@ import { cupResultText, finishCups, playDueCups } from './cup'
 import { euroResultText, finishEuro, playDueEuro } from './euro'
 import { ensureSponsor, fullHouse, payGoalBonus, progressBuild } from './club'
 import { unlockAchievements } from './achievements'
+import { hasDept, medicalDuration } from './academy'
 import { applyMatchFinances, expectedAttendance, FULL_HOUSE_BONUS, SOLD_OUT, ticketFactor, usableCapacity } from './finance'
 import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
@@ -35,7 +36,7 @@ import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { internationalBreak, isBreakRound, playTournament } from './nations'
 import { triggerClauses } from './clauses'
 import { checkLicense, licenseDeadline, settleDebt } from './license'
-import { loanReminders } from './loans'
+import { loanReminders, loanReports } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 
@@ -427,7 +428,8 @@ export function applyCards(state: GameState, events: MatchEvent[], rng: Rng): vo
       if (own) state.news.push(newsItem(state, `${playerName(p)} wurde nach der Roten Karte für ${games} Spiele gesperrt.`, 'sperre'))
     } else if (e.type === 'injury') {
       const raw = rng.weighted([1, 2, 3, 4, 6, 9], (g) => (g <= 2 ? 4 : g <= 4 ? 2 : 1))
-      const games = own ? physioDuration(raw, staffLevel(state, 'physio')) : raw
+      // Physiotherapeut und Sportmedizin der Akademie (junge Spieler) verkürzen die Ausfallzeit
+      const games = own ? medicalDuration(physioDuration(raw, staffLevel(state, 'physio')), p.age, hasDept(state, 'medizin')) : raw
       p.injuredMatches = Math.max(p.injuredMatches, games)
       if (own) {
         state.news.push(newsItem(state, `${playerName(p)} hat sich verletzt und fällt ${games === 1 ? 'ein Spiel' : `${games} Spiele`} aus.`, 'verletzung'))
@@ -487,6 +489,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   }
   if (league.played === wb && !state.gameOver) {
     state.news.push(newsItem(state, `Winterpause: Das Transferfenster ist bis zum ${wb + 1}. Spieltag geöffnet. Die Spieler sind wieder frisch.`, 'info'))
+    for (const text of loanReports(state)) state.news.push(newsItem(state, text, 'transfer'))
     generateIncomingOffers(state, undefined, rng)
   }
   // Winterfenster der KI-Vereine

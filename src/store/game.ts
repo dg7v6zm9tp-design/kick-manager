@@ -16,7 +16,8 @@ import { exerciseOption, lendPlayer, loanIn } from '../engine/loans'
 import { payClause } from '../engine/clauses'
 import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
-import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, signTrial, upgradeAcademy } from '../engine/youth'
+import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, signTrial, toggleProTraining, upgradeAcademy } from '../engine/youth'
+import { buildDept, closeDept } from '../engine/academy'
 import { setWageShare } from '../engine/etat'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
@@ -34,7 +35,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { AcademyDept, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -178,6 +179,10 @@ export interface GameStore {
   releaseYouthPlayer: (playerId: string) => TransferFeedback
   /** Sichtungstag: einem Kandidaten einen Platz geben */
   signTrialCandidate: (index: number) => TransferFeedback
+  /** Abteilung der Akademie bauen oder schließen */
+  setDept: (id: AcademyDept, build: boolean) => TransferFeedback
+  /** Talent bei den Profis mittrainieren lassen (an/aus) */
+  toggleProTraining: (playerId: string) => TransferFeedback
   setYouthScouting: (level: number) => TransferFeedback
   /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
   changeAcademy: (dir: 1 | -1) => TransferFeedback
@@ -450,6 +455,8 @@ export const useGame = create<GameStore>((set, get) => ({
   promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
   signTrialCandidate: (index) => applyTransfer(set, get, (g) => signTrial(g, index)),
+  setDept: (id, build) => applyTransfer(set, get, (g) => (build ? buildDept(g, id) : closeDept(g, id))),
+  toggleProTraining: (playerId) => applyTransfer(set, get, (g) => toggleProTraining(g, playerId)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
   changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),

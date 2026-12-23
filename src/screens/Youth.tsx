@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DeptCard, RepCard } from '../components/AcademyDepts'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
@@ -14,8 +15,13 @@ import {
   freeYouthPlaces,
   GROUP_AGES,
   groupOfAge,
+  isBenched,
   openTrial,
   PRO_CONTRACT_AGE,
+  PRO_TRAINING_MAX,
+  proTrainees,
+  proTrainingBlocker,
+  youthPlayShare,
   TRIAL_SCOUT_BONUS,
   trialBlocker,
   YOUTH_GROUPS,
@@ -111,7 +117,8 @@ export function Youth() {
         <Card className="p-2">
           <p className="px-2 pb-2 text-xs text-mut">
             Potenzial in Klammern. Jeden Sommer rückt jeder nach Alter in den nächsten Jahrgang. Wer {YOUTH_MAX_AGE} ist, spielt seine letzte U19-Saison – hol ihn
-            rechtzeitig in den Kader. Einen Profivertrag gibt es ab {PRO_CONTRACT_AGE}.
+            rechtzeitig in den Kader. Einen Profivertrag gibt es ab {PRO_CONTRACT_AGE}. Spielzeit zählt: Wer kaum spielt, stockt und geht im Sommer vielleicht –
+            außer er trainiert bei den Profis mit (höchstens {PRO_TRAINING_MAX}).
           </p>
           <div className="flex flex-wrap gap-1 px-2 pb-2" role="group" aria-label="Alter">
             {(['alle', ages[1], ages[0]] as const).map((a) => {
@@ -146,6 +153,8 @@ export function Youth() {
                         {p.position} · {p.age} J. · {p.stats.apps} Spiele · {p.stats.goals} Tore
                       </span>
                       {p.age >= YOUTH_MAX_AGE && <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">letzte Saison</span>}
+                      {p.proTraining && <span className="rounded bg-club/20 px-1.5 py-0.5 text-[11px] font-semibold text-ink">Profitraining</span>}
+                      {isBenched(game, p) && <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">! kaum Spielzeit</span>}
                     </span>
                   </span>
                   <span className="text-right num">
@@ -164,6 +173,8 @@ export function Youth() {
       {tab === 'akademie' && (
         <>
           <AcademyCard game={game} />
+          <RepCard game={game} />
+          <DeptCard game={game} />
           <YouthScouting game={game} />
         </>
       )}
@@ -197,13 +208,31 @@ export function Youth() {
 
 /** Hochziehen oder freigeben */
 function YouthActions({ game, player }: { game: GameState; player: Player }) {
-  const { promote, releaseYouthPlayer } = useGame()
+  const { promote, releaseYouthPlayer, toggleProTraining } = useGame()
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   if (!youthSquad(game).some((p) => p.id === player.id)) return <Feedback fb={fb} />
   const full = squadOf(game, game.userTeamId).length >= MAX_SQUAD
   const young = player.age < PRO_CONTRACT_AGE
+  const trainBlocker = proTrainingBlocker(game, player)
+  const share = youthPlayShare(game, player)
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
+      {share !== null && (
+        <p className="text-sm num">
+          Spielzeit: in {Math.round(share * 100)} % der Spiele dabei
+          {isBenched(game, player) ? <span className="text-loss"> – zu wenig, er stockt und könnte im Sommer gehen</span> : ''}
+        </p>
+      )}
+      <div className="grid gap-1">
+        <Button variant="ghost" disabled={!!trainBlocker} title={trainBlocker ?? undefined} onClick={() => setFb(toggleProTraining(player.id))}>
+          {player.proTraining ? 'Profitraining beenden' : 'Bei den Profis mittrainieren'}
+        </Button>
+        <p className="text-xs text-mut">
+          {player.proTraining
+            ? 'Trainiert bei den Profis mit: +1 Stärke je Saison, kein Frust über wenig Spielzeit.'
+            : (trainBlocker ?? `+1 Stärke je Saison, kein Frust über wenig Spielzeit (${proTrainees(game).length} von ${PRO_TRAINING_MAX} Plätzen belegt).`)}
+        </p>
+      </div>
       {young ? (
         <p className="text-sm">Mit {player.age} Jahren ist er noch zu jung für einen Profivertrag (ab {PRO_CONTRACT_AGE}).</p>
       ) : (

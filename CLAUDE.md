@@ -99,6 +99,30 @@ Transfers, Live-Ticker.
   gehört zum Verein. Neue Talente kommen nur über den Sichtungstag (und den Breitensport
   nach der Frist). Ein Ausbau besetzt sofort 40 % der neuen Plätze (13–16 Jahre, im Jahrgang
   ihres Alters).
+- Abteilungen der Akademie (DEPTS in src/engine/academy.ts, Team.academyDepts): Athletikzentrum
+  (ab Stufe 1, +0,3 Stärke je Saison im Schnitt), Torwartschule (ab 2, TW +1 je Saison, bessere
+  Torhüter beim Sichtungstag), Sportmedizin (ab 2, Spieler bis 21 fallen 30 % kürzer aus,
+  medicalDuration), Partnerschule (ab 2, Förderprämien −30 %, Talente ohne Spielzeit gehen
+  seltener), Videoanalyse (ab 3, engere Potenzialspanne, U-Teams +2 Stärke im Spiel), Internat
+  (ab 3, 4 Kandidaten mehr, andere Vereine schnappen 40 % seltener zu). Bau einmalig, Unterhalt
+  zum Saisonstart (Buchung „Unterhalt Abteilungen …“); ist die Akademie zu klein, ruht die
+  Abteilung. Schließen ohne Erstattung.
+- Ruf der Akademie (Team.academyRep, src/engine/academyrep.ts, 0–100): Grundwert 10/25/40/55/70
+  nach Stufe, Untergrenze Grundwert + 3 je Abteilung. Zum Saisonstart (rateAcademy, nur beim
+  selben Verein) Punkte für Eigengewächse mit 10+ Ligaspielen (×2, max 10), A-Nationalspieler
+  (×3, max 9), Verkäufe ab 500.000 € (×3, max 6), Jugendtitel (U19 5, U17 3, U15 2; Top 3 +1);
+  ohne Erfolge höchstens −4 Richtung Untergrenze, darunter +5. Wirkung beim Sichtungstag
+  (repEffects): bessere Kandidaten, +1 Kandidat je 25 Punkte, seltener weggeschnappt.
+- Spielzeit: Ab dem 6. Spieltag zählt der Anteil der Jugendspiele (youthPlayShare). Wer unter
+  25 % bleibt und nicht bei den Profis mittrainiert (Player.proTraining, ab 15, höchstens 3),
+  bekommt im Sommer keine Akademie-Boni und einen Punkt weniger Wachstum, und er geht mit 35 % Chance
+  (Partnerschule 15 %). Profitraining gibt +1 Stärke je Saison; beim Aufrücken endet es.
+- Ehrentafel (src/engine/graduates.ts, state.graduates): Jedes Eigengewächs wird beim Aufrücken
+  eingetragen (Start-, Höchststärke, Einsätze und Tore für den Verein, Länderspiele, Verkauf,
+  Karriereende). Ältere Eigengewächse (Player.homegrown) werden nachgetragen. Anzeige im Museum.
+- Leihberichte (loanReport in src/engine/loans.ts): In der Winterpause gibt es zu jedem
+  verliehenen Spieler bis 23 eine Meldung mit Rolle und Einsätzen (geschätzt, wenn der Verein
+  nicht im Detail simuliert wird).
 - Vereinsgelände (Reiter „Verein“, src/screens/Grounds.tsx, Zeichnung src/components/GroundsMap.tsx):
   Stadion, Trainingsgelände, Jugendakademie, Fanshop, Geschäftsstelle (Sponsor, Trainerstab)
   und Museum zum Antippen; die Zeichnung wächst mit Plätzen und Ausbaustufen.
@@ -290,7 +314,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 138 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 140 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der

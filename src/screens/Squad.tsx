@@ -9,8 +9,7 @@ import { Button, Card, Title } from '../components/ui'
 import { POSITION_ORDER } from '../data/formations'
 import { fitnessOf } from '../engine/fitness'
 import { fanFavorite } from '../engine/fans'
-import { loanedOut } from '../engine/loans'
-import { isDetailed } from '../engine/transfers'
+import { loanedOut, loanReport } from '../engine/loans'
 import { averageGrade } from '../engine/grades'
 import { positionGroup } from '../engine/lineup'
 import { moraleOf, teamMorale } from '../engine/morale'
@@ -202,7 +201,7 @@ export function Squad() {
           <ul className="grid gap-1">
             {lent.map((p) => {
               const club = p.teamId ? teamById(game, p.teamId) : undefined
-              const detailed = !!p.teamId && isDetailed(game, p.teamId)
+              const report = game.season.played > (p.loan?.season === game.season.number ? p.loan.matchday : 0) ? loanReport(game, p) : null
               return (
                 <li key={p.id}>
                   <button onClick={() => setOpenId(p.id)} className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-panel2">
@@ -211,7 +210,7 @@ export function Squad() {
                       <span className="block truncate font-semibold">{playerName(p)}</span>
                       <span className="block truncate text-xs text-mut">
                         {club?.name ?? 'vereinslos'}
-                        {detailed ? ` · ${p.stats.apps} Einsätze` : ''}
+                        {report ? ` · ${report.role}, ${report.estimated ? 'etwa ' : ''}${report.apps} Einsätze` : ''}
                       </span>
                     </span>
                     <span className="text-center font-display text-2xl font-bold leading-none num">{p.strength}</span>

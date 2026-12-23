@@ -84,6 +84,8 @@ export interface Player {
   origin?: string
   /** Verein, aus dessen U19 er in die erste Mannschaft aufgerückt ist */
   homegrown?: string
+  /** Talent der eigenen Jugend, das bei den Profis mittrainiert */
+  proTraining?: boolean
 }
 
 export type IntlLevel = 'A' | 'U21' | 'U19'
@@ -209,6 +211,10 @@ export interface Team {
   country?: string
   /** Ausbaustufe der Jugendakademie (0–4); fehlt = Standard der Spielklasse */
   academy?: number
+  /** gebaute Abteilungen der Akademie */
+  academyDepts?: AcademyDept[]
+  /** Ruf der Akademie 0–100; fehlt = Standard nach Ausbaustufe */
+  academyRep?: number
   /** Ausbaustufen von Trainingsgelände und Fanshop (0–4); fehlt = Standard der Spielklasse */
   facilities?: Partial<Record<FacilityKind, number>>
 }
@@ -298,6 +304,36 @@ export interface League {
 
 /** Jahrgänge der Jugendakademie */
 export type YouthGroup = 'U19' | 'U17' | 'U15'
+
+/** Abteilungen der Jugendakademie */
+export type AcademyDept = 'athletik' | 'torwart' | 'medizin' | 'schule' | 'video' | 'internat'
+
+/** Eintrag der Ehrentafel „Eigengewächse“ */
+export interface Graduate {
+  id: string
+  firstName: string
+  lastName: string
+  position: Position
+  /** Alter beim letzten Stand (für das Gesicht) */
+  age: number
+  nation?: string
+  origin?: string
+  /** Saison, in der er in den Kader aufgerückt ist, und seine Stärke damals */
+  season: number
+  start: number
+  /** höchste Stärke bisher */
+  peak: number
+  /** Einsätze und Tore für den Verein (abgeschlossene Saisons) */
+  apps: number
+  goals: number
+  /** A-Länderspiele */
+  caps?: number
+  /** verkauft: an wen, für wie viel, wann */
+  sold?: { to: string; fee: number; season: number }
+  /** nicht mehr im Spiel: Karriereende bzw. Wechsel außer Sichtweite */
+  retired?: boolean
+  gone?: boolean
+}
 
 /** Kandidat beim Sichtungstag: noch kein Spieler des Vereins */
 export interface TrialCandidate {
@@ -925,6 +961,10 @@ export interface GameState {
   youthScout: number
   /** Sichtungstag der laufenden Saison */
   youthTrial?: YouthTrial
+  /** Ehrentafel: aus der eigenen Jugend aufgerückte Spieler je Verein */
+  graduates?: Record<string, Graduate[]>
+  /** letzte Änderung am Ruf der Akademie (zum Saisonstart) */
+  repChange?: { season: number; delta: number; reasons: string[] }
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
   /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */
