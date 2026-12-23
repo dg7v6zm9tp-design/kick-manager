@@ -11,6 +11,7 @@ import { ForecastLine } from '../components/Forecast'
 import { DevelopmentCard } from '../components/DevelopmentCard'
 import { IntlBreakCard } from '../components/IntlBits'
 import { LicenseAlert } from '../components/LicenseCard'
+import { YouthTickerCard } from '../components/YouthCups'
 import { summerDevelopment } from '../engine/development'
 import { Button, Card, FormGuide, Stat, Title } from '../components/ui'
 import { FINAL_VENUE, leagueNameOf, nextCupTie, nextFixture } from '../engine/cup'
@@ -169,6 +170,7 @@ export function Dashboard() {
         {report && <MatchReportSheet game={game} match={report} onClose={() => setReportId(null)} />}
 
         {potm && <PotmCard />}
+        <YouthTickerCard game={game} onOpen={() => go('jugend')} />
       </div>
 
       <div className="grid content-start gap-4">

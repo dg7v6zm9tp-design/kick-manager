@@ -1,4 +1,5 @@
-import { CONDITION_PENALTY, INSOLVENCY_PENALTY, LICENSE_LABEL, LICENSE_MAX_LEVEL, licenseSummary } from '../engine/license'
+import { CONDITION_PENALTY, INSOLVENCY_PENALTY, LICENSE_LABEL, LICENSE_MAX_LEVEL, licenseSummary, NLZ_ACADEMY } from '../engine/license'
+import { ACADEMY_LEVELS } from '../engine/academy'
 import { userLeague } from '../engine/query'
 import { formatMoney } from '../engine/value'
 import type { GameState, LicenseStatus } from '../types'
@@ -23,8 +24,9 @@ export function LicenseBadge({ status, label }: { status: LicenseStatus; label?:
 
 /** Lizenz: gültige Lizenz, Auflagen und Prognose für die nächste Prüfung */
 export function LicenseCard({ game }: { game: GameState }) {
-  const { relevant, current, outlook } = licenseSummary(game)
+  const { relevant, current, outlook, academy } = licenseSummary(game)
   if (!relevant && !current && outlook.debt === 0) return null
+  const nlzName = ACADEMY_LEVELS[NLZ_ACADEMY].name
   const pro = userLeague(game).level <= LICENSE_MAX_LEVEL
   return (
     <Card className="grid gap-3">
@@ -41,7 +43,12 @@ export function LicenseCard({ game }: { game: GameState }) {
                 ? current.met
                   ? 'Die Auflage ist erfüllt.'
                   : `Die Auflage wurde verfehlt: ${CONDITION_PENALTY} Punkte Abzug.`
-                : `Auflage: Bis zur Winterpause mindestens ${formatMoney(current.reserve)} Liquidität, sonst ${CONDITION_PENALTY} Punkte Abzug.`}
+                : `Auflage: Bis zur Winterpause ${[
+                    current.reserve > 0 ? `mindestens ${formatMoney(current.reserve)} Liquidität` : '',
+                    current.academy !== undefined ? `ein ${nlzName}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' und ')}, sonst ${CONDITION_PENALTY} Punkte Abzug je verfehlter Auflage.`}
             </p>
           )}
         </div>
@@ -66,6 +73,16 @@ export function LicenseCard({ game }: { game: GameState }) {
               <dd className="font-semibold num">{formatMoney(outlook.debt)}</dd>
             </div>
           </dl>
+          {academy && (
+            <p>
+              {nlzName} (Pflicht in der 1. und 2. Liga):{' '}
+              {academy.level >= academy.required ? (
+                <b className="text-win">✓ vorhanden</b>
+              ) : (
+                <b className="text-draw">! fehlt – {ACADEMY_LEVELS[academy.level].name}</b>
+              )}
+            </p>
+          )}
           <p className="text-xs text-mut">
             Ab der 3. Liga prüft der Verband die Liquidität (Kontostand minus Verbindlichkeiten): mindestens 15 % der Gehälter als
             Reserve, keine Schulden, Gehälter im Gehaltsrahmen des Kaderetats. Sonst gibt es Auflagen; bei hohen Schulden wird die Lizenz

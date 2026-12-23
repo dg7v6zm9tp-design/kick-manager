@@ -217,7 +217,11 @@ function HonorCard({ game, team }: { game: GameState; team: Team }) {
 
 function honorStatus(r: HonorRow): string {
   if (r.active) return 'im Kader'
-  if (r.sold) return `verkauft an ${r.sold.to} (${formatMoney(r.sold.fee)})`
+  if (r.sold) {
+    const sale = `verkauft an ${r.sold.to} (${formatMoney(r.sold.fee)})`
+    if (r.resale) return `${sale}, weiterverkauft – Anteil ${formatMoney(r.resale.share)}`
+    return r.sellOn ? `${sale} · ${Math.round(r.sellOn * 100)} % vom Weiterverkauf` : sale
+  }
   if (r.retired) return 'Karriere beendet'
   if (r.club) return r.club === 'vereinslos' ? 'vereinslos' : `jetzt bei ${r.club}`
   return 'hat den Verein verlassen'

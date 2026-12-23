@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { DeptCard, RepCard } from '../components/AcademyDepts'
+import { AcademyMoneyCard, DeptCard, RepCard } from '../components/AcademyDepts'
+import { YouthCupsView } from '../components/YouthCups'
+import { poachRisk, youthDealBlocker, youthDealPay } from '../engine/youthfunds'
 import { Crest } from '../components/Crest'
 import { LeagueTable } from '../components/LeagueTable'
 import { MatchLine } from '../components/MatchLine'
@@ -11,6 +13,7 @@ import { leagueTable, playerName, squadOf, teamById } from '../engine/season'
 import { MAX_SQUAD } from '../engine/transfers'
 import { ACADEMY_LEVELS, academyBuildCost, academyLevel, academyUpkeep, MAX_ACADEMY, toAcademy } from '../engine/academy'
 import { formatMoney } from '../engine/value'
+import { seasonLabel } from '../engine/game'
 import {
   freeYouthPlaces,
   GROUP_AGES,
@@ -49,7 +52,7 @@ export function Youth() {
   const [group, setGroup] = useState<YouthGroup>('U19')
   const [openId, setOpenId] = useState<string | null>(null)
   const [age, setAge] = useState<number | 'alle'>('alle')
-  const [view, setView] = useState<'Tabelle' | 'Spiele'>('Tabelle')
+  const [view, setView] = useState<'Tabelle' | 'Spiele' | 'Pokale'>('Tabelle')
   const team = youthTeam(game, group)
   const league = youthLeague(game, group)
   const club = teamById(game, game.userTeamId)
@@ -110,8 +113,9 @@ export function Youth() {
         ]}
       />
 
-      {(tab === 'kader' || tab === 'liga') && <Segmented label="Jahrgang" value={group} options={YOUTH_GROUPS} onChange={pickGroup} />}
-      {tab === 'liga' && <Segmented label="Ansicht" value={view} options={['Tabelle', 'Spiele'] as const} onChange={setView} />}
+      {tab === 'liga' && <Segmented label="Ansicht" value={view} options={['Tabelle', 'Spiele', 'Pokale'] as const} onChange={setView} />}
+      {(tab === 'kader' || (tab === 'liga' && view !== 'Pokale')) && <Segmented label="Jahrgang" value={group} options={YOUTH_GROUPS} onChange={pickGroup} />}
+      {tab === 'liga' && view === 'Pokale' && <YouthCupsView game={game} />}
 
       {tab === 'kader' && (
         <Card className="p-2">
@@ -154,6 +158,8 @@ export function Youth() {
                       </span>
                       {p.age >= YOUTH_MAX_AGE && <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">letzte Saison</span>}
                       {p.proTraining && <span className="rounded bg-club/20 px-1.5 py-0.5 text-[11px] font-semibold text-ink">Profitraining</span>}
+                      {p.youthDeal && <span className="rounded bg-win/20 px-1.5 py-0.5 text-[11px] font-semibold text-win">✓ Fördervertrag</span>}
+                      {poachRisk(game, p) > 0 && <span className="rounded bg-draw/20 px-1.5 py-0.5 text-[11px] font-semibold text-draw">! umworben</span>}
                       {isBenched(game, p) && <span className="rounded bg-loss/20 px-1.5 py-0.5 text-[11px] font-semibold text-loss">! kaum Spielzeit</span>}
                     </span>
                   </span>
@@ -175,6 +181,7 @@ export function Youth() {
           <AcademyCard game={game} />
           <RepCard game={game} />
           <DeptCard game={game} />
+          <AcademyMoneyCard game={game} />
           <YouthScouting game={game} />
         </>
       )}
@@ -208,15 +215,45 @@ export function Youth() {
 
 /** Hochziehen oder freigeben */
 function YouthActions({ game, player }: { game: GameState; player: Player }) {
-  const { promote, releaseYouthPlayer, toggleProTraining } = useGame()
+  const { promote, releaseYouthPlayer, toggleProTraining, setYouthDeal } = useGame()
   const [fb, setFb] = useState<TransferFeedback | null>(null)
   if (!youthSquad(game).some((p) => p.id === player.id)) return <Feedback fb={fb} />
   const full = squadOf(game, game.userTeamId).length >= MAX_SQUAD
   const young = player.age < PRO_CONTRACT_AGE
   const trainBlocker = proTrainingBlocker(game, player)
   const share = youthPlayShare(game, player)
+  const risk = poachRisk(game, player)
+  const dealBlocker = youthDealBlocker(game, player)
   return (
     <div className="grid gap-2 rounded-2xl bg-panel2 p-3">
+      <div className="grid gap-1">
+        {player.youthDeal ? (
+          <p className="text-sm">
+            <b className="text-win">✓ Fördervertrag</b> bis {seasonLabel(player.youthDeal.until)}, {formatMoney(player.youthDeal.pay)} je Saison
+          </p>
+        ) : (
+          <p className="text-sm">
+            {risk > 0 ? (
+              <>
+                <b className="text-draw">! Umworben:</b> Größere Vereine sind interessiert – ohne Fördervertrag geht er im Sommer mit etwa{' '}
+                {Math.max(1, Math.round(risk * 100))} % Wahrscheinlichkeit (gegen Ausbildungsentschädigung).
+              </>
+            ) : (
+              'Ein Fördervertrag schützt vor Abwerbung und hält ihn auch bei wenig Spielzeit.'
+            )}
+          </p>
+        )}
+        {player.youthDeal ? (
+          <Button variant="ghost" onClick={() => setFb(setYouthDeal(player.id, false))}>
+            Fördervertrag auflösen
+          </Button>
+        ) : (
+          <Button variant="ghost" disabled={!!dealBlocker} title={dealBlocker ?? undefined} onClick={() => setFb(setYouthDeal(player.id, true))}>
+            Fördervertrag anbieten ({formatMoney(youthDealPay(game, player))} je Saison)
+          </Button>
+        )}
+        {!player.youthDeal && dealBlocker && <p className="text-xs text-mut">{dealBlocker}</p>}
+      </div>
       {share !== null && (
         <p className="text-sm num">
           Spielzeit: in {Math.round(share * 100)} % der Spiele dabei

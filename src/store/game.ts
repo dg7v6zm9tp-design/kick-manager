@@ -18,6 +18,7 @@ import { parseSave, SaveError } from '../engine/save'
 import { startScouting } from '../engine/scouting'
 import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, signTrial, toggleProTraining, upgradeAcademy } from '../engine/youth'
 import { buildDept, closeDept } from '../engine/academy'
+import { cancelYouthDeal, signYouthDeal } from '../engine/youthfunds'
 import { setWageShare } from '../engine/etat'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
@@ -183,6 +184,8 @@ export interface GameStore {
   setDept: (id: AcademyDept, build: boolean) => TransferFeedback
   /** Talent bei den Profis mittrainieren lassen (an/aus) */
   toggleProTraining: (playerId: string) => TransferFeedback
+  /** Fördervertrag anbieten bzw. auflösen */
+  setYouthDeal: (playerId: string, sign: boolean) => TransferFeedback
   setYouthScouting: (level: number) => TransferFeedback
   /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
   changeAcademy: (dir: 1 | -1) => TransferFeedback
@@ -457,6 +460,7 @@ export const useGame = create<GameStore>((set, get) => ({
   signTrialCandidate: (index) => applyTransfer(set, get, (g) => signTrial(g, index)),
   setDept: (id, build) => applyTransfer(set, get, (g) => (build ? buildDept(g, id) : closeDept(g, id))),
   toggleProTraining: (playerId) => applyTransfer(set, get, (g) => toggleProTraining(g, playerId)),
+  setYouthDeal: (playerId, sign) => applyTransfer(set, get, (g) => (sign ? signYouthDeal(g, playerId) : cancelYouthDeal(g, playerId))),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
   changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),

@@ -3,6 +3,7 @@
 // Einsätzen und Toren für den Verein, A-Länderspielen und einem Verkauf.
 // Abhängig nur von Typen und einfachen Abfragen (kein Import der Jugend-Module).
 import type { GameState, Graduate, Player } from '../types'
+import { trainedSeasons } from './claims'
 
 /** Einsätze und Tore für einen Verein laut Karrieredaten (ohne laufende Saison) */
 function atClub(p: Pick<Player, 'career'>, teamId: string): { apps: number; goals: number } {
@@ -33,10 +34,10 @@ function entryOf(p: Player, season: number): Graduate {
   }
 }
 
-/** Beim Aufrücken in den Kader: auf die Ehrentafel des Vereins (verändert state) */
-export function recordGraduate(state: GameState, p: Player, clubId = state.userTeamId): void {
+/** Beim Aufrücken in den Kader: auf die Ehrentafel des Vereins (verändert state). `trained`: Saisons in der Akademie */
+export function recordGraduate(state: GameState, p: Player, clubId = state.userTeamId, trained?: number): void {
   const list = ((state.graduates ??= {})[clubId] ??= [])
-  if (!list.some((g) => g.id === p.id)) list.push(entryOf(p, state.season.number))
+  if (!list.some((g) => g.id === p.id)) list.push({ ...entryOf(p, state.season.number), ...(trained ? { trained } : {}) })
 }
 
 /** Beim Verkauf eines Eigengewächses: Verein und Ablöse festhalten (verändert state) */
@@ -52,7 +53,9 @@ export function updateGraduates(state: GameState): void {
   for (const p of Object.values(state.players)) {
     if (!p.homegrown) continue
     const list = (all[p.homegrown] ??= [])
-    if (!list.some((g) => g.id === p.id)) list.push({ ...entryOf(p, state.season.number), season: firstSeasonAt(p, p.homegrown) ?? state.season.number })
+    if (!list.some((g) => g.id === p.id)) {
+      list.push({ ...entryOf(p, state.season.number), season: firstSeasonAt(p, p.homegrown) ?? state.season.number, trained: trainedSeasons(p, p.homegrown) })
+    }
   }
   for (const [club, list] of Object.entries(all)) {
     for (const g of list) {

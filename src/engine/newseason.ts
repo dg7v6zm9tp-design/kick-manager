@@ -26,6 +26,8 @@ import { benchLeaveChance, groupOfAge, isBenched, renewYouthScout, setupYouth, y
 import { academyGrowth, academyLevel, hasDept, payAcademyUpkeep } from './academy'
 import { rateAcademy } from './academyrep'
 import { updateGraduates } from './graduates'
+import { payYouthDeals, paySubsidy, poachYouth, resellGraduates } from './youthfunds'
+import { createYouthCups } from './youthcups'
 import { payFacilityUpkeep } from './facilities'
 import { aiMarket, trimTicker } from './market'
 import { settleMorale } from './morale'
@@ -216,6 +218,10 @@ export function startNewSeason(prev: GameState): GameState {
       userNews.push({ text: `Ruf der Akademie: ${r.delta > 0 ? '+' : ''}${r.delta}${why}.`, kind: 'info' })
     }
   }
+  // Weiterverkäufe von Eigengewächsen in nicht simulierten Ligen
+  for (const text of resellGraduates(state)) userNews.push({ text, kind: 'transfer' })
+  // Größere Vereine werben Talente ohne Fördervertrag ab (vor der Entwicklung)
+  if (sameClub && !state.gameOver) for (const text of poachYouth(state)) userNews.push({ text, kind: 'transfer' })
   // Vorabverträge: Wer unterschrieben hat, wechselt jetzt ablösefrei (die alte Saison zählt noch beim alten Verein)
   const pre = settlePreContracts(state)
   for (const text of pre.news) userNews.push({ text, kind: 'transfer' })
@@ -248,7 +254,8 @@ export function startNewSeason(prev: GameState): GameState {
         // ohne Spielzeit stockt die Entwicklung
         extra = 0
         if (p.strength > before) p.strength--
-        if (care.chance(leaveChance)) {
+        // ein Fördervertrag bindet ihn trotzdem an den Verein
+        if (!p.youthDeal && care.chance(leaveChance)) {
           userNews.push({ text: `${playerName(p)} (${groupOfAge(p.age - 1)}) verlässt die Akademie – er kam kaum zum Einsatz.`, kind: 'info' })
           delete state.players[p.id]
           continue
@@ -412,6 +419,9 @@ export function startNewSeason(prev: GameState): GameState {
   const youthNews = setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
+  const dealNews = payYouthDeals(state)
+  const subsidyNews = paySubsidy(state)
+  const cupNews = createYouthCups(state)
   const facilityNews = payFacilityUpkeep(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
   openSponsorTalks(state, rng)
@@ -458,6 +468,9 @@ export function startNewSeason(prev: GameState): GameState {
   for (const text of youthNews) push(text, 'info')
   if (scoutNews) push(scoutNews, 'vorstand')
   if (academyNews) push(academyNews, 'vorstand')
+  if (dealNews) push(dealNews, 'vorstand')
+  if (subsidyNews) push(subsidyNews, 'vorstand')
+  for (const text of cupNews) push(text, 'info')
   if (facilityNews) push(facilityNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')

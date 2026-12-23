@@ -506,6 +506,9 @@ export const ACHIEVEMENTS: Achievement[] = [
     text: 'Bringe den Ruf der Akademie auf 80.',
     ...counter((s) => (s.gameOver ? 0 : academyRep(s)), 80),
   },
+  { id: 'jugendmeister', group: 'Nachwuchs', title: 'Meister von morgen', text: 'Gewinne mit der U19 oder U17 die Endrunde um die Meisterschaft.', done: (s) => (s.stats.youthChampion ?? 0) >= 1 },
+  { id: 'juniorenpokal', group: 'Nachwuchs', title: 'Pokalkinder', text: 'Gewinne mit der U19 den Junioren-Pokal.', done: (s) => (s.stats.youthCupWins ?? 0) >= 1 },
+  { id: 'junioren-europa', group: 'Nachwuchs', title: 'Europas beste Talente', text: 'Gewinne mit der U19 den Junioren-Meisterpokal.', done: (s) => (s.stats.youthEuro ?? 0) >= 1 },
   { id: 'wunderkind', group: 'Nachwuchs', title: 'Wunderkind', text: 'Ziehe ein Talent mit Potenzial 85 oder mehr hoch.', done: (s) => (s.stats.bestPromotedPotential ?? 0) >= 85 },
   {
     id: 'u19-meister',

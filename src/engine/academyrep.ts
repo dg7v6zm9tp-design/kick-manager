@@ -7,6 +7,7 @@ import { academyLevel, academyRep, activeDepts, baseRep } from './academy'
 import { teamById } from './query'
 import { leagueTable } from './table'
 import { YOUTH_GROUPS, youthIdOf, youthLeague } from './youth'
+import { cupReputation } from './youthcups'
 
 /** Einsätze, ab denen ein Eigengewächs als Stammkraft zählt */
 export const REP_REGULAR = 10
@@ -56,6 +57,8 @@ export function rateAcademy(state: GameState): RepUpdate {
     if (place === 1) add(TITLE_GAIN[g], `${g} ist Meister`)
     else if (place > 0 && place <= 3) add(1, `${g} auf Platz ${place}`)
   }
+  // Titel und weite Wege in Pokal, Endrunde und Junioren-Meisterpokal
+  for (const r of cupReputation(state)) add(r.n, r.why)
   // ohne Erfolge sinkt der Ruf bis zum Grundwert, darunter steigt er zu ihm hin
   const floor = repFloor(state)
   let drift = 0

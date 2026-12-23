@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { ACADEMY_LEVELS, academyLevel, academyRep, deptBlocker, deptBuildCost, deptUpkeep, DEPTS, hasBuiltDept, hasDept, repEffects, repLabel } from '../engine/academy'
 import { repFloor } from '../engine/academyrep'
+import { COMPENSATION_AGE, COMPENSATION_RATES, SELL_ON } from '../engine/claims'
+import { NLZ_ACADEMY } from '../engine/license'
+import { academySubsidy, DEAL_AGE, dealHolders } from '../engine/youthfunds'
 import { teamById } from '../engine/query'
 import { formatMoney } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
@@ -96,6 +99,58 @@ export function RepCard({ game }: { game: GameState }) {
         Wirkung beim Sichtungstag: {fx.candidates > 0 ? `${fx.candidates} Kandidaten mehr, ` : ''}
         {fx.quality >= 0 ? 'bessere' : 'schwächere'} Talente, andere Vereine schnappen {fx.snatch < 1 ? `${Math.round((1 - fx.snatch) * 100)} % seltener` : `${Math.round((fx.snatch - 1) * 100)} % öfter`} zu.
       </p>
+    </Card>
+  )
+}
+
+/** Geld der Akademie: Förderverträge, Zuschuss des Verbands, Einnahmen aus Entschädigungen und Weiterverkäufen */
+export function AcademyMoneyCard({ game }: { game: GameState }) {
+  const holders = dealHolders(game)
+  const pay = holders.reduce((s, p) => s + (p.youthDeal?.pay ?? 0), 0)
+  const subsidy = academySubsidy(game)
+  const season = game.season.number
+  const income = (prefix: string) =>
+    game.ledger.filter((e) => e.season === season && e.amount > 0 && e.text.startsWith(prefix)).reduce((s, e) => s + e.amount, 0)
+  const comp = income('Ausbildungsentschädigung')
+  const sellOn = income('Weiterverkaufsbeteiligung')
+  const open = (game.graduates?.[game.userTeamId] ?? []).filter((g) => g.sellOn).length
+  return (
+    <Card className="grid gap-2">
+      <Title>Geld und Regeln</Title>
+      <dl className="grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <dt className="text-xs text-mut">Förderverträge</dt>
+          <dd className="font-semibold num">
+            {holders.length} · {formatMoney(pay)}/Saison
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-mut">Zuschuss des Verbands</dt>
+          <dd className="font-semibold num">{subsidy > 0 ? `${formatMoney(subsidy)}/Saison` : '–'}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-mut">Ausbildungsentschädigung</dt>
+          <dd className="font-semibold num">{formatMoney(comp)} diese Saison</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-mut">Weiterverkäufe</dt>
+          <dd className="font-semibold num">
+            {formatMoney(sellOn)} · {open} offen
+          </dd>
+        </div>
+      </dl>
+      <ul className="grid list-disc gap-1 pl-5 text-sm text-mut">
+        <li>Förderverträge ab {DEAL_AGE}: schützen vor Abwerbung und halten Talente auch bei wenig Spielzeit; sie laufen bis zur letzten U19-Saison.</li>
+        <li>
+          Wechselt ein Talent oder ein Eigengewächs bis {COMPENSATION_AGE} zu einem anderen Verein, zahlt dieser je Ausbildungssaison eine Entschädigung
+          (1. Liga {formatMoney(COMPENSATION_RATES[0])}, 3. Liga {formatMoney(COMPENSATION_RATES[2])}, Amateure weniger).
+        </li>
+        <li>Beim Verkauf eines Eigengewächses gibt es {Math.round(SELL_ON * 100)} % vom nächsten Weiterverkauf.</li>
+        <li>
+          Ab der 3. Liga fördert der Verband Akademien ab dem {ACADEMY_LEVELS[2].name}. In der 1. und 2. Liga ist ein {ACADEMY_LEVELS[NLZ_ACADEMY].name}{' '}
+          Pflicht für die Lizenz.
+        </li>
+      </ul>
     </Card>
   )
 }

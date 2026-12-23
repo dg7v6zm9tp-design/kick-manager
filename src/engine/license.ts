@@ -7,6 +7,7 @@
 // anmelden: Punktabzug, die Gläubiger verzichten auf einen Teil.
 import type { GameState, LicenseStatus, Transition } from '../types'
 import { payroll } from './finance'
+import { ACADEMY_LEVELS, academyLevel, theAcademy } from './academy'
 import { etatOf } from './etat'
 import { leagueById, newsItem, teamById, userLeague } from './query'
 import { formatMoney, roundMoney } from './value'
@@ -22,6 +23,9 @@ export const DENY_SHARE = 0.15
 export const PAYROLL_TOLERANCE = 0.1
 export const CONDITION_PENALTY = 3
 export const INSOLVENCY_PENALTY = 9
+/** In der 1. und 2. Liga ist ein Nachwuchsleistungszentrum (Stufe 4 der Akademie) Pflicht */
+export const NLZ_MAX_LEVEL = 2
+export const NLZ_ACADEMY = 3
 /** Insolvenz, wenn die Verbindlichkeiten diesen Anteil der Gehälter übersteigen */
 export const INSOLVENCY_SHARE = 0.2
 /** Verzicht der Gläubiger im Insolvenzverfahren */
@@ -94,6 +98,15 @@ export function checkLicense(state: GameState, transition: Transition): LicenseS
   if (target > LICENSE_MAX_LEVEL) return null
   const view = licenseVerdict(state)
   const next = state.season.number + 1
+  // Nachwuchsleistungszentrum: Pflicht in der 1. und 2. Liga, sonst Auflage bis zur Winterpause
+  const nlz = target <= NLZ_MAX_LEVEL && academyLevel(state) < NLZ_ACADEMY
+  if (nlz && view.status !== 'verweigert') {
+    const money = view.status === 'auflagen'
+    state.license = { season: next, status: 'auflagen', reserve: money ? view.reserve : 0, academy: NLZ_ACADEMY }
+    const nlzText = `Ohne ${ACADEMY_LEVELS[NLZ_ACADEMY].name} gibt es in der ${target === 1 ? '1.' : '2.'} Liga keine Lizenz: Bis zur Winterpause muss die Akademie ausgebaut sein, sonst gibt es ${CONDITION_PENALTY} Punkte Abzug.`
+    state.news.push(newsItem(state, money ? `Lizenz unter Auflagen erteilt. ${nlzText} ${moneyConditions(view)}` : `Lizenz unter Auflagen erteilt. ${nlzText}`, 'vorstand'))
+    return 'auflagen'
+  }
   state.license = { season: next, status: view.status, reserve: view.reserve }
   const label = `Saison ${next}`
   if (view.status === 'erteilt') {
@@ -101,18 +114,7 @@ export function checkLicense(state: GameState, transition: Transition): LicenseS
     return 'erteilt'
   }
   if (view.status === 'auflagen') {
-    const reasons: string[] = []
-    if (view.liquidity < view.reserve) reasons.push(`Die Liquidität (${formatMoney(view.liquidity)}) liegt unter der geforderten Reserve.`)
-    if (view.debt > 0) reasons.push(`Es bestehen Verbindlichkeiten über ${formatMoney(view.debt)}.`)
-    if (view.overPayroll) reasons.push('Die Gehälter liegen deutlich über dem Gehaltsrahmen.')
-    const why = reasons.join(' ')
-    state.news.push(
-      newsItem(
-        state,
-        `Lizenz unter Auflagen erteilt. ${why} Bis zur Winterpause müssen mindestens ${formatMoney(view.reserve)} Liquidität (Kontostand minus Verbindlichkeiten) vorliegen, sonst gibt es ${CONDITION_PENALTY} Punkte Abzug.`,
-        'vorstand',
-      ),
-    )
+    state.news.push(newsItem(state, `Lizenz unter Auflagen erteilt. ${moneyConditions(view)}`, 'vorstand'))
     return 'auflagen'
   }
   // verweigert: eine Klasse tiefer als sportlich erreicht; aus der 3. Liga in die Regionalliga
@@ -131,6 +133,15 @@ export function checkLicense(state: GameState, transition: Transition): LicenseS
   return 'verweigert'
 }
 
+/** Begründung und Auflage bei zu wenig Liquidität */
+function moneyConditions(view: LicenseView): string {
+  const reasons: string[] = []
+  if (view.liquidity < view.reserve) reasons.push(`Die Liquidität (${formatMoney(view.liquidity)}) liegt unter der geforderten Reserve.`)
+  if (view.debt > 0) reasons.push(`Es bestehen Verbindlichkeiten über ${formatMoney(view.debt)}.`)
+  if (view.overPayroll) reasons.push('Die Gehälter liegen deutlich über dem Gehaltsrahmen.')
+  return `${reasons.join(' ')} Bis zur Winterpause müssen mindestens ${formatMoney(view.reserve)} Liquidität (Kontostand minus Verbindlichkeiten) vorliegen, sonst gibt es ${CONDITION_PENALTY} Punkte Abzug.`
+}
+
 /** Punktabzug in der eigenen Liga (verändert state) */
 export function deductPoints(state: GameState, points: number): void {
   const league = userLeague(state)
@@ -144,16 +155,21 @@ export function licenseDeadline(state: GameState): void {
   if (!lic || lic.status !== 'auflagen' || lic.season !== state.season.number || lic.checked || state.gameOver) return
   lic.checked = true
   const liq = liquidity(state)
-  if (liq >= lic.reserve) {
-    lic.met = true
-    state.news.push(newsItem(state, `Lizenzauflage erfüllt: Die Liquidität liegt bei ${formatMoney(liq)}.`, 'vorstand'))
+  const money = lic.reserve > 0 ? liq >= lic.reserve : true
+  const academy = lic.academy === undefined || academyLevel(state) >= lic.academy
+  lic.met = money && academy
+  const parts: string[] = []
+  if (lic.reserve > 0) {
+    parts.push(money ? `Die Liquidität liegt bei ${formatMoney(liq)}` : `Liquidität ${formatMoney(liq)} statt ${formatMoney(lic.reserve)}`)
+  }
+  if (lic.academy !== undefined) parts.push(academy ? `${theAcademy(ACADEMY_LEVELS[lic.academy])} steht` : `kein ${ACADEMY_LEVELS[lic.academy].name}`)
+  const failed = (money ? 0 : 1) + (academy ? 0 : 1)
+  if (failed === 0) {
+    state.news.push(newsItem(state, `Lizenzauflage erfüllt: ${parts.join(', ')}.`, 'vorstand'))
     return
   }
-  lic.met = false
-  deductPoints(state, CONDITION_PENALTY)
-  state.news.push(
-    newsItem(state, `Lizenzauflage verfehlt (Liquidität ${formatMoney(liq)} statt ${formatMoney(lic.reserve)}): ${CONDITION_PENALTY} Punkte Abzug.`, 'vorstand'),
-  )
+  deductPoints(state, CONDITION_PENALTY * failed)
+  state.news.push(newsItem(state, `Lizenzauflage verfehlt (${parts.join(', ')}): ${CONDITION_PENALTY * failed} Punkte Abzug.`, 'vorstand'))
 }
 
 /**
@@ -204,9 +220,12 @@ export interface LicenseSummary {
   current: GameState['license'] | null
   /** Prognose für die nächste Prüfung */
   outlook: LicenseView
+  /** Nachwuchsleistungszentrum für die 1. und 2. Liga (ab der 3. Liga angezeigt) */
+  academy: { level: number; required: number } | null
 }
 
 export function licenseSummary(state: GameState): LicenseSummary {
   const current = state.license && state.license.season === state.season.number ? state.license : null
-  return { relevant: licenseRelevant(state), current, outlook: licenseVerdict(state) }
+  const academy = userLeague(state).level <= NLZ_MAX_LEVEL + 1 ? { level: academyLevel(state), required: NLZ_ACADEMY } : null
+  return { relevant: licenseRelevant(state), current, outlook: licenseVerdict(state), academy }
 }

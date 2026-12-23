@@ -120,6 +120,28 @@ Transfers, Live-Ticker.
 - Ehrentafel (src/engine/graduates.ts, state.graduates): Jedes Eigengewächs wird beim Aufrücken
   eingetragen (Start-, Höchststärke, Einsätze und Tore für den Verein, Länderspiele, Verkauf,
   Karriereende). Ältere Eigengewächse (Player.homegrown) werden nachgetragen. Anzeige im Museum.
+- Förderverträge (src/engine/youthfunds.ts, Player.youthDeal): ab 15, bis zur letzten U19-Saison,
+  Förderung je Saison 0,015 % der Wirtschaftskraft × (1 + (Potenzial − 50)/10), mindestens 300 €,
+  Partnerschule −30 %; erste Saison beim Abschluss, danach zum Saisonstart. Schützen vor Abwerbung
+  und vor dem Weggang wegen wenig Spielzeit; enden beim Aufrücken.
+- Abwerbung (poachYouth, Sommer vor der Entwicklung, eigener Zufall): Talente ab 14 ohne
+  Fördervertrag mit Potenzial über Niveau der Klasse + 14 gehen mit bis zu 40 % (× Ruf, Internat
+  0,6) zu einem Verein aus einer höheren Klasse, höchstens zwei je Sommer.
+- Ausbildungsentschädigung und Weiterverkauf (src/engine/claims.ts, aus recordTransfer):
+  Wechselt ein Eigengewächs bis 23 zwischen zwei anderen Vereinen, zahlt der Käufer je
+  Ausbildungssaison 90/60/30/10/5/3/1,5 Tsd. € nach seiner Klasse (vor 16 höchstens 10.000 €).
+  Verkauft der Ausbildungsverein, gibt es 15 % vom nächsten Verkauf (Player.sellOn); wer in eine
+  nicht simulierte Liga ging, wird mit 20 % je Sommer weiterverkauft (resellGraduates).
+- Zuschuss des Verbands (paySubsidy): 1. bis 3. Liga, 0,4/0,8/1,2 % der Wirtschaftskraft ab
+  Leistungszentrum. Lizenz für die 1. und 2. Liga nur mit Nachwuchsleistungszentrum (Stufe 4,
+  NLZ_ACADEMY in license.ts), sonst Auflage bis zur Winterpause, 3 Punkte Abzug je verfehlter Auflage.
+- Jugendwettbewerbe (src/engine/youthcups.ts, state.youthCups, eigene Zufallsquellen): U19 im
+  Junioren-Pokal (16 Teams, Runden nach 20/40/60/80 % der Saison; DFB-Junioren-Vereinspokal in der
+  1./2. Liga), Endrunde für die ersten zwei der U19- und U17-Liga direkt nach dem letzten Spieltag
+  (acht Teams; deutsche, Verbands- oder Kreismeisterschaft), Junioren-Meisterpokal für die U19 von
+  Vereinen im Meisterpokal und den deutschen A-Junioren-Meister. Gegner existieren nur als Name und
+  Stärke; Tore im Pokal zählen nicht für die Jugendstatistik. Titel bringen Ruf (cupReputation)
+  und Erfolge. Jugendticker (youthTicker) auf der Übersicht.
 - Leihberichte (loanReport in src/engine/loans.ts): In der Winterpause gibt es zu jedem
   verliehenen Spieler bis 23 eine Meldung mit Rolle und Einsätzen (geschätzt, wenn der Verein
   nicht im Detail simuliert wird).
@@ -314,7 +336,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 140 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 143 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der

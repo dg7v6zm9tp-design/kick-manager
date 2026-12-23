@@ -15,6 +15,7 @@ import { shiftFans } from './fans'
 import { book } from './finance'
 import { generatePlayer, type IdSource } from './generator'
 import { recordGraduate } from './graduates'
+import { trainedSeasons } from './claims'
 import { playerName, squadOf, teamById, userLeague } from './query'
 import { quickScore, ratingsOf } from './quicksim'
 import { createRng, type Rng } from './rng'
@@ -139,7 +140,11 @@ function youthGap(base: number): number {
 
 /** Durchschnittliche Stärke eines Jahrgangs (Standard: U19) dieser Spielklasse */
 export function youthLevelStrength(level: number, group: YouthGroup = 'U19'): number {
-  const base = levelMean(level)
+  return youthRatingFor(levelMean(level), group)
+}
+
+/** Stärke eines Jugendteams zu einer ersten Mannschaft dieser Stärke */
+export function youthRatingFor(base: number, group: YouthGroup = 'U19'): number {
   return base - youthGap(base) + 7 + GROUP_OFFSET[group]
 }
 
@@ -539,15 +544,15 @@ export function advanceYouth(state: GameState, league: League, target: number, r
   }
 }
 
-/** Einsätze und Torschützen eines eigenen Jugendteams in einem Spiel */
-function youthMatch(state: GameState, teamId: string, home: boolean, hg: number, ag: number, rng: Rng): MatchEvent[] {
+/** Einsätze und Torschützen eines eigenen Jugendteams in einem Spiel (`count`: in die Ligastatistik) */
+export function youthMatch(state: GameState, teamId: string, home: boolean, hg: number, ag: number, rng: Rng, count = true): MatchEvent[] {
   const squad = squadOf(state, teamId).sort((a, b) => b.strength - a.strength)
   const keeper = squad.find((p) => p.position === 'TW')
   const field = squad.filter((p) => p !== keeper)
   const starters = [...(keeper ? [keeper] : []), ...field.slice(0, 10)]
   const subs = rng.shuffle(field.slice(10)).slice(0, 3)
   const played = [...starters, ...subs]
-  for (const p of played) p.stats.apps++
+  if (count) for (const p of played) p.stats.apps++
   const own = home ? hg : ag
   const minutes = Array.from({ length: hg + ag }, () => rng.int(1, 90)).sort((a, b) => a - b)
   const sides = rng.shuffle([...Array(hg).fill('home'), ...Array(ag).fill('away')] as ('home' | 'away')[])
@@ -563,13 +568,13 @@ function youthMatch(state: GameState, teamId: string, home: boolean, hg: number,
     if (isOwn && played.length > 0 && ownGoals < own) {
       ownGoals++
       const scorer = rng.weighted(played, (p) => GOAL_WEIGHT[p.position] * Math.max(1, p.strength) + 0.01)
-      scorer.stats.goals++
+      if (count) scorer.stats.goals++
       playerId = scorer.id
       if (rng.chance(0.7)) {
         const others = played.filter((p) => p !== scorer)
         if (others.length) {
           const a = rng.weighted(others, (p) => ASSIST_WEIGHT[p.position] * Math.max(1, p.strength) + 0.01)
-          a.stats.assists++
+          if (count) a.stats.assists++
           assistId = a.id
         }
       }
@@ -613,13 +618,15 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   }
   const state = structuredClone(prev)
   const p = state.players[playerId]
+  const trained = trainedSeasons(p, state.userTeamId)
   p.teamId = state.userTeamId
   p.shirt = nextShirt(state, state.userTeamId, p.position)
   p.contractYears = 3
   p.salary = youthContractSalary(p)
   p.homegrown = state.userTeamId
   delete p.proTraining
-  recordGraduate(state, p)
+  delete p.youthDeal
+  recordGraduate(state, p, state.userTeamId, trained)
   // U19-Statistik zählt nicht für die Liga, bleibt aber in den Karrieredaten
   if (p.stats.apps > 0) (p.career ??= []).push(careerLine(state.season.number, own.id, p.stats))
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }

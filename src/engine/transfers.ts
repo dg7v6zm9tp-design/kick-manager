@@ -3,6 +3,7 @@ import type { ContractTalk, GameState, IncomingOffer, Player, TransferRecord } f
 import { aiLineup } from './ai'
 import { fansOnTransfer } from './fans'
 import { noteGraduateSale } from './graduates'
+import { settleClaims } from './claims'
 import { book } from './finance'
 import { extensionChange, planBlocker } from './etat'
 import { autoLineup, repairLineup } from './lineup'
@@ -150,6 +151,8 @@ export function recordTransfer(
   if (!loan && fee > 0 && p.id && p.homegrown && p.homegrown === fromId) {
     noteGraduateSale(state, p.id, fromId, state.teams.find((t) => t.id === toId)?.name ?? 'einen anderen Verein', fee)
   }
+  // Ausbildungsentschädigung und Weiterverkaufsbeteiligung
+  if (!loan && p.id && state.players[p.id]) settleClaims(state, state.players[p.id], fromId, toId, fee)
   return rec
 }
 

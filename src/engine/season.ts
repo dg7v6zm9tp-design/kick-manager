@@ -31,6 +31,7 @@ import { ownTopScorer, playerOfMatchday, recordAllTime, recordUserMatch, teamOfS
 import { applyTraining, trainingMods, trainingNews } from './training'
 import { closeWindow, generateIncomingOffers } from './transfers'
 import { advanceYouth, trialMatchday, youthIdsOf } from './youth'
+import { playEndrunde, playYouthCups } from './youthcups'
 import { fanCrowdFactor, fansAfterLeagueMatch } from './fans'
 import { coachesMatchday, coachesSeasonEnd, replaceUser } from './coaches'
 import { internationalBreak, isBreakRound, playTournament } from './nations'
@@ -480,6 +481,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   // Meldungen aus den Spielen tragen die Nummer dieses Spieltags
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
+  for (const text of playYouthCups(state)) state.news.push(newsItem(state, text, 'info'))
   coachesMatchday(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
   if (isBreakRound(state)) internationalBreak(state)
@@ -530,6 +532,8 @@ export function endSeason(state: GameState, rng: Rng): void {
     if (l.kind === 'jugend') advanceYouth(state, l, l.matchdays.length, rng)
     else advanceLeague(state, l, l.matchdays.length, rng)
   }
+  // Jugend: restliche Pokalrunden, dann die Endrunden um die Meisterschaft
+  for (const text of [...playYouthCups(state, Infinity), ...playEndrunde(state)]) state.news.push(newsItem(state, text, 'info'))
   finishCups(state, rng)
   finishEuro(state, rng)
   recordAllTime(state)

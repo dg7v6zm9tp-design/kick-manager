@@ -86,6 +86,18 @@ export interface Player {
   homegrown?: string
   /** Talent der eigenen Jugend, das bei den Profis mittrainiert */
   proTraining?: boolean
+  /** Fördervertrag eines Talents der eigenen Akademie */
+  youthDeal?: YouthDeal
+  /** Weiterverkaufsbeteiligung des Ausbildungsvereins beim nächsten Verkauf */
+  sellOn?: { teamId: string; pct: number }
+}
+
+/** Fördervertrag: schützt vor Abwerbung, bis zur letzten U19-Saison */
+export interface YouthDeal {
+  /** letzte Saison (Nummer) des Vertrags */
+  until: number
+  /** Förderung je Saison */
+  pay: number
 }
 
 export type IntlLevel = 'A' | 'U21' | 'U19'
@@ -330,6 +342,12 @@ export interface Graduate {
   caps?: number
   /** verkauft: an wen, für wie viel, wann */
   sold?: { to: string; fee: number; season: number }
+  /** Saisons in der Akademie (für die Ausbildungsentschädigung) */
+  trained?: number
+  /** vereinbarte Weiterverkaufsbeteiligung, solange der Spieler nicht weiterverkauft wurde */
+  sellOn?: number
+  /** Weiterverkauf durch den neuen Verein: Ablöse und eigener Anteil */
+  resale?: { fee: number; season: number; share: number }
   /** nicht mehr im Spiel: Karriereende bzw. Wechsel außer Sichtweite */
   retired?: boolean
   gone?: boolean
@@ -696,6 +714,10 @@ export interface ManagerStats {
   intlCalls: number
   maxIntlCalls: number
   homegrownIntl: number
+  /** Titel der eigenen Jugend: Meisterschaft (Endrunde), Junioren-Pokal, Junioren-Meisterpokal */
+  youthChampion?: number
+  youthCupWins?: number
+  youthEuro?: number
   /** eigene Spieler bei großen Turnieren */
   tournamentPlayers: number
 }
@@ -837,8 +859,10 @@ export type LicenseStatus = 'erteilt' | 'auflagen' | 'verweigert'
 export interface License {
   season: number
   status: LicenseStatus
-  /** geforderte Liquidität bis zur Winterpause (bei Auflagen) */
+  /** geforderte Liquidität bis zur Winterpause (bei Auflagen; 0 = keine) */
   reserve: number
+  /** geforderte Stufe der Akademie bis zur Winterpause (Nachwuchsleistungszentrum in der 1. und 2. Liga) */
+  academy?: number
   /** Auflage geprüft und erfüllt? */
   checked?: boolean
   met?: boolean
@@ -965,6 +989,8 @@ export interface GameState {
   graduates?: Record<string, Graduate[]>
   /** letzte Änderung am Ruf der Akademie (zum Saisonstart) */
   repChange?: { season: number; delta: number; reasons: string[] }
+  /** Wettbewerbe der eigenen Jugend (laufende und vorige Saison) */
+  youthCups?: YouthCup[]
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
   /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */
@@ -1122,4 +1148,47 @@ export interface FanEntry {
   matchday: number
   delta: number
   text: string
+}
+
+/** Wettbewerbe der eigenen Jugend */
+export type YouthCupKind = 'pokal' | 'endrunde' | 'europa'
+
+export interface YouthCupTeam {
+  id: string
+  name: string
+  short: string
+  /** Stärke (das eigene Team wird aus dem Kader berechnet) */
+  rating: number
+  own?: boolean
+}
+
+export interface YouthCupMatch {
+  a: string
+  b: string
+  ga?: number
+  gb?: number
+  /** Elfmeterschießen nach Unentschieden */
+  pens?: [number, number]
+  /** Tore (nur im Spiel des eigenen Teams) */
+  events?: MatchEvent[]
+}
+
+export interface YouthCupRound {
+  name: string
+  /** gespielt nach diesem Spieltag der eigenen Liga */
+  at: number
+  matches: YouthCupMatch[]
+}
+
+export interface YouthCup {
+  id: string
+  kind: YouthCupKind
+  season: number
+  group: YouthGroup
+  name: string
+  teams: YouthCupTeam[]
+  rounds: YouthCupRound[]
+  /** nächste Runde (= rounds.length, wenn entschieden) */
+  current: number
+  winnerId?: string
 }
