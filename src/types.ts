@@ -247,6 +247,34 @@ export interface SponsorDeal {
   goalBonus: number
 }
 
+/** Weitere Werbeflächen neben dem Hauptsponsor (Trikotbrust) */
+export type SideSlot = 'stadion' | 'banden' | 'aermel' | 'ausruester' | 'training' | 'vip'
+
+/** Vertrag bzw. Angebot eines Nebensponsors (Beträge in Euro) */
+export interface SideDeal {
+  slot: SideSlot
+  name: string
+  /** fester Betrag je Saison, verteilt auf die Ligaspieltage */
+  perSeason: number
+  /** je Zuschauer eines Liga-Heimspiels (Bandenwerbung) */
+  perFan?: number
+  /** je Liga-Heimspiel, halb fest und halb nach Auslastung (VIP-Logen) */
+  perHome?: number
+  /** Aufschlag auf den Fanartikel-Umsatz (Ausrüster) */
+  shopBonus?: number
+  /** Prämie bei Aufstieg (Ärmel) */
+  promotionBonus?: number
+  /** Laufzeit in Saisons */
+  seasons: number
+  /** letzte Saison des Vertrags (erst beim Abschluss gesetzt) */
+  until?: number
+  /** Fanstimmung beim Abschluss (Stadionname) */
+  fanMood?: number
+  /** neuer Stadionname und der bisherige */
+  stadiumName?: string
+  formerName?: string
+}
+
 /** Eine Liga mit Spielplan. Nur die Liga des eigenen Vereins wird mit Spielern simuliert. */
 export interface League {
   id: string
@@ -846,6 +874,10 @@ export interface GameState {
   sponsor: SponsorDeal | null
   /** Angebote, solange noch kein Hauptsponsor gewählt ist */
   sponsorOffers: SponsorDeal[]
+  /** Nebensponsoren mit Vertrag (Stadionname, Banden, Ärmel, Ausrüster, Trainingsanzug, VIP) */
+  sideDeals?: SideDeal[]
+  /** Angebote für freie Werbeflächen (gelten bis Saisonende) */
+  sideOffers?: SideDeal[]
   /** Pokalsieger der Vorsaison: Landespokalsieger spielt im DFB-Pokal, Kreispokalsieger im Landespokal */
   cupWinners: Partial<Record<CupKind, string>>
   /** Bilanz und Rekorde des Trainers */

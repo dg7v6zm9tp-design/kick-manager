@@ -26,6 +26,8 @@ import { useGame, type TransferFeedback } from '../store/game'
 import type { FacilityKind, GameState } from '../types'
 import { AcademyCard } from './Youth'
 import { SponsorCard, StadiumCard, StaffCard, TicketCard } from './Club'
+import { SideSponsorCard } from '../components/SideSponsorCard'
+import { activeSideDeals } from '../engine/finance'
 
 const num = (x: number) => Math.round(x).toLocaleString('de-DE')
 
@@ -106,7 +108,7 @@ export function groundsInfo(game: GameState): GroundsInfo {
       training: TRAINING_GROUND[training].name,
       akademie: ACADEMY_LEVELS[academy].name,
       shop: FAN_SHOP[shop].name,
-      geschaeft: `${staff} von ${STAFF_ROLES.length} Stellen besetzt${game.sponsor ? ` · ${game.sponsor.name}` : ''}`,
+      geschaeft: `${staff} von ${STAFF_ROLES.length} Stellen besetzt${game.sponsor ? ` · ${game.sponsor.name}` : ''} · ${activeSideDeals(game).length} von 6 Werbeflächen`,
       museum: facts.titles > 0 ? `${facts.titles} Titel · ${facts.seasons} Saisons` : `${facts.seasons} ${facts.seasons === 1 ? 'Saison' : 'Saisons'}`,
     },
     short: {
@@ -165,6 +167,7 @@ function BuildingDetail({ game, id }: { game: GameState; id: BuildingId }) {
       return (
         <Stack>
           <SponsorCard game={game} />
+          <SideSponsorCard game={game} />
           <StaffCard game={game} />
           <Button variant="ghost" onClick={() => go('finanzen')}>
             Zu den Finanzen

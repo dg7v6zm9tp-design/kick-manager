@@ -5,7 +5,7 @@ import { aiLineup } from './ai'
 import { homeCrowdStats, openSponsorTalks, progressBuild, SUMMER_BUILD } from './club'
 import { book, FULL_HOUSE, payroll, placementBonus } from './finance'
 import { seasonLabel } from './game'
-import { generatePlayer, type IdSource } from './generator'
+import { generateFreeAgents, generatePlayer, type IdSource } from './generator'
 import { bestFormation, repairLineup } from './lineup'
 import { applyTransition } from './promotion'
 import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague } from './query'
@@ -34,6 +34,7 @@ import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
 import { describeRaises, nextSeasonEconomy, START_HEADROOM } from './wages'
 import { ETAT_TOLERANCE, etatOf, grantEtatGrace } from './etat'
 import { settlePreContracts } from './precontract'
+import { renewSideDeals } from './sponsors'
 import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
@@ -44,6 +45,8 @@ export const AI_SQUAD_TARGET = 22
 export const MIN_KEEPERS = 2
 /** Höchstzahl vereinsloser Spieler */
 export const FREE_AGENT_MAX = 40
+/** So viele Vereinslose gibt es zum Saisonstart mindestens */
+export const FREE_AGENT_MIN = 12
 /** Das Ansehen nähert sich jede Saison um diesen Anteil der tatsächlichen Stärke der Mannschaft an */
 export const REP_DRIFT = 0.25
 
@@ -377,6 +380,7 @@ export function startNewSeason(prev: GameState): GameState {
   const facilityNews = payFacilityUpkeep(state)
   const buildNews = progressBuild(state, SUMMER_BUILD)
   openSponsorTalks(state, rng)
+  const sideNews = renewSideDeals(state)
   state.potm = []
   resetSeasonStats(state.stats)
   state.seasonEnded = false
@@ -422,6 +426,7 @@ export function startNewSeason(prev: GameState): GameState {
   if (facilityNews) push(facilityNews, 'vorstand')
   if (buildNews) push(buildNews, 'info')
   if (state.sponsorOffers.length > 0) push('Drei Unternehmen bieten einen Vertrag als Hauptsponsor an – wähle bis zum ersten Spieltag.', 'vorstand')
+  for (const text of sideNews) push(text, 'vorstand')
 
   // Sommerfenster der KI-Vereine; der Ticker behält die letzte Saison
   trimTicker(state)
@@ -429,6 +434,12 @@ export function startNewSeason(prev: GameState): GameState {
   // Vereine ziehen Ausstiegsklauseln eigener Spieler; KI-Spieler bekommen ihre Klauseln
   for (const text of triggerClauses(state)) push(text, 'transfer')
   assignClauses(state)
+  // Nach dem Sommermarkt bleibt ein Grundstock an Vereinslosen (eigener Zufall)
+  const freeLeft = Object.values(state.players).filter((p) => p.teamId === null).length
+  if (freeLeft < FREE_AGENT_MIN) {
+    const extra = createRng(`vereinslos:${state.seed}:${number}`)
+    for (const p of generateFreeAgents(extra, ids, FREE_AGENT_MIN - freeLeft, levelMean(league.level) - 4, league.level)) state.players[p.id] = p
+  }
 
   // Saisonvorschau nach dem Sommerfenster
   state.preview = makePreview(state)

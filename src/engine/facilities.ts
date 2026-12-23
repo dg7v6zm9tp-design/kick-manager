@@ -6,7 +6,7 @@
 import type { FacilityKind, GameState, Team } from '../types'
 import { MIN_BUILD_COST } from './academy'
 import { fansOf, FAN_NEUTRAL } from './fans'
-import { book } from './finance'
+import { book, sideShopBonus } from './finance'
 import { leagueById, newsItem, teamById, userLeague } from './query'
 import type { TransferResult } from './transfers'
 import { formatMoney, roundMoney } from './value'
@@ -153,7 +153,8 @@ export function shopSalesPerGame(state: GameState): number {
   const rounds = userLeague(state).matchdays.length
   const homeGames = Math.max(1, Math.ceil(rounds / 2))
   const rate = FAN_SHOP[facilityLevel(state, 'shop')].sales
-  return roundMoney((team.economy * rate * shopMoodFactor(state)) / homeGames)
+  // Der Ausrüster bringt zusätzlichen Umsatz
+  return roundMoney((team.economy * rate * shopMoodFactor(state) * (1 + sideShopBonus(state))) / homeGames)
 }
 
 /** Nach einem Heimspiel der Liga: Fanartikel verkaufen */

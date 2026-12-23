@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FanCard } from '../components/FanCard'
+import { SideSponsorCard } from '../components/SideSponsorCard'
 import { Feedback } from '../components/TransferActions'
 import { Button, Card, Title } from '../components/ui'
 import { buildBlocker, buildOffers, capacityLimit, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
@@ -26,6 +27,7 @@ export function Club() {
       </div>
       <div className="grid content-start gap-4">
         <SponsorCard game={game} />
+        <SideSponsorCard game={game} />
         <StaffCard game={game} />
         <div className="grid grid-cols-2 gap-2">
           <Button variant="ghost" onClick={() => go('finanzen')}>

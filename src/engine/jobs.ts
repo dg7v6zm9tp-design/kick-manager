@@ -9,6 +9,7 @@ import { NORMAL_TICKET } from './finance'
 import { unlockAchievements } from './achievements'
 import { clearForeign } from './morale'
 import { bonusOffers, jobReach, reputation } from './reputation'
+import { leaveSideDeals } from './sponsors'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -109,6 +110,7 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.ticket = NORMAL_TICKET
   state.sponsor = null
   state.sponsorOffers = []
+  leaveSideDeals(state)
   // Die Fans des neuen Vereins kennen den Trainer noch nicht
   state.fans = undefined
   // Serien gelten nur beim selben Verein

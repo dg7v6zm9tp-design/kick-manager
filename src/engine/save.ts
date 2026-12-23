@@ -1,6 +1,7 @@
 // Speicherstände: Serialisierung, Prüfung und Migration (ohne Browser-APIs).
 import type { GameState, TeamColors } from '../types'
 import { SAVE_VERSION } from './game'
+import { createSideOffers } from './sponsors'
 import { NORMAL_TICKET, TICKET_LEVELS } from './finance'
 import { emptyStats } from './stats'
 import { isTrainingFocus } from './training'
@@ -223,6 +224,15 @@ export function parseSave(text: string): { state: GameState; savedAt: string } {
     throw new SaveError('Dieser Spielstand stammt aus der alten Version mit Fantasieliga und kann nicht weitergespielt werden. Bitte starte ein neues Spiel.')
   const state = migrate(structuredClone(data.state), version)
   validateState(state)
+  // Ältere Spielstände: Angebote für die neuen Werbeflächen gleich bereitstellen
+  if (state.sideOffers === undefined) {
+    state.sideDeals = state.sideDeals ?? []
+    try {
+      state.sideOffers = createSideOffers(state)
+    } catch {
+      state.sideOffers = []
+    }
+  }
   return { state, savedAt: typeof data.savedAt === 'string' ? data.savedAt : '' }
 }
 

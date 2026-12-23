@@ -2,7 +2,7 @@
 // was der eigene Verein nicht bezahlen kann, wird zur Verbindlichkeit (license.ts).
 // Alle Beträge skalieren mit der Wirtschaftskraft (team.economy), damit das Spiel
 // von der untersten Kreisklasse bis zur Bundesliga funktioniert.
-import type { GameState, LedgerKind, Team } from '../types'
+import type { GameState, LedgerKind, SideDeal, SideSlot, Team } from '../types'
 import { leagueOf } from './query'
 import { roundMoney } from './value'
 import { levelDef, LEVELS } from './world'
@@ -179,6 +179,35 @@ export function sponsorBase(team: Team, level: number, rounds: number): number {
   return Math.round(mediaMoney(team, level, rounds) * SPONSOR_SHARE)
 }
 
+/** Anteile am Fernsehgeld bzw. Sponsoring, die die Nebensponsoren übernehmen (ohne Vertrag zahlt sie die Liga) */
+export const SIDE_SHARE: Record<SideSlot, number> = { stadion: 0.1, banden: 0.06, aermel: 0.05, ausruester: 0.05, training: 0.02, vip: 0.04 }
+
+/** Nebensponsoren mit laufendem Vertrag */
+export function activeSideDeals(state: Pick<GameState, 'sideDeals' | 'season' | 'gameOver'>): SideDeal[] {
+  if (state.gameOver) return []
+  return (state.sideDeals ?? []).filter((d) => (d.until ?? 0) >= state.season.number)
+}
+
+/** Was die Nebensponsoren vom Sponsoring je Spieltag ersetzen */
+export function sideCut(deals: SideDeal[], media: number): number {
+  return deals.reduce((s, d) => s + Math.round(media * SIDE_SHARE[d.slot]), 0)
+}
+
+/** Zahlung eines Nebensponsors an einem Ligaspieltag */
+export function sidePayment(d: SideDeal, rounds: number, home: boolean, attendance: number, capacity: number): number {
+  let sum = d.perSeason / Math.max(1, rounds)
+  if (home) {
+    sum += (d.perFan ?? 0) * attendance
+    sum += (d.perHome ?? 0) * (0.5 + 0.5 * Math.min(1, attendance / Math.max(1, capacity)))
+  }
+  return Math.round(sum)
+}
+
+/** Aufschlag des Ausrüsters auf den Fanartikel-Umsatz */
+export function sideShopBonus(state: Pick<GameState, 'sideDeals' | 'season' | 'gameOver'>): number {
+  return activeSideDeals(state).reduce((s, d) => s + (d.shopBonus ?? 0), 0)
+}
+
 /** Prämie für den Tabellenplatz am Saisonende */
 export function placementBonus(team: Team, place: number, size: number): number {
   return roundMoney(team.economy * (0.04 + (0.12 * (size - place)) / Math.max(1, size - 1)))
@@ -216,11 +245,18 @@ export function applyMatchFinances(state: GameState, homeId: string, awayId: str
   book(state, home.id, Math.round(attendance * gatePrice(state, home.id, level)), 'zuschauer', `${attendance.toLocaleString('de-DE')} Zuschauer gegen ${away.shortName}`)
   const kind = mediaKind(level)
   for (const team of [home, away]) {
-    // Der Hauptsponsor des eigenen Vereins ersetzt einen Teil des Sponsorings und die Siegprämie
-    const deal = team.id === state.userTeamId && !state.gameOver ? state.sponsor : null
+    // Haupt- und Nebensponsoren des eigenen Vereins ersetzen einen Teil des Sponsorings (der Hauptsponsor auch die Siegprämie)
+    const own = team.id === state.userTeamId && !state.gameOver
+    const deal = own ? state.sponsor : null
+    const side = own ? activeSideDeals(state) : []
     const media = mediaMoney(team, level, rounds)
-    book(state, team.id, deal ? media - sponsorBase(team, level, rounds) : media, kind, kind === 'tv' ? 'Fernsehgeld' : 'Sponsoring')
+    book(state, team.id, media - (deal ? sponsorBase(team, level, rounds) : 0) - sideCut(side, media), kind, kind === 'tv' ? 'Fernsehgeld' : 'Sponsoring')
     if (deal) book(state, team.id, deal.perMatch, 'sponsor', `Hauptsponsor ${deal.name}`)
+    if (side.length > 0) {
+      const isHome = team.id === home.id
+      const paid = side.reduce((s, d) => s + sidePayment(d, rounds, isHome, attendance, team.stadium.capacity), 0)
+      book(state, team.id, paid, 'sponsor', side.length === 1 ? `Nebensponsor ${side[0].name}` : `${side.length} Nebensponsoren`)
+    }
     const won = team.id === home.id ? homeGoals > awayGoals : awayGoals > homeGoals
     if (won) book(state, team.id, deal ? deal.winBonus : winBonus(team), 'praemie', deal ? `Siegprämie ${deal.name}` : 'Siegprämie')
     book(state, team.id, -Math.round(payroll(state, team.id) / rounds), 'gehalt', 'Gehälter')

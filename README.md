@@ -16,7 +16,7 @@ Ligaphase, Hin- und Rückspiel) gegen echte europäische Vereine antreten,
 Talente aus der eigenen U19 hochziehen, auf dem gezeichneten Vereinsgelände Stadion,
 Trainingsgelände, Jugendakademie (bis zu 50 Plätze) und Fanshop ausbauen,
 fremde Spieler scouten und mit eigenen vergleichen, den Kaderetat des Vorstands zwischen Gehältern und Ablösen aufteilen, das Stadion
-mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, ab der 3. Liga die Lizenzauflagen erfüllen (sonst drohen Punktabzug und Zwangsabstieg), einen Hauptsponsor wählen, die Fans bei Laune halten
+mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, ab der 3. Liga die Lizenzauflagen erfüllen (sonst drohen Punktabzug und Zwangsabstieg), einen Hauptsponsor wählen, Stadionname, Banden, Ärmel, Ausrüster, Trainingsanzug und VIP-Logen vermarkten, die Fans bei Laune halten
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
 desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste; die anderen Trainer machen eigene

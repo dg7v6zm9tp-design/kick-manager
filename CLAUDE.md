@@ -172,6 +172,18 @@ Transfers, Live-Ticker.
 - Hauptsponsor: vor jeder Saison drei Angebote (Festbetrag, Siegprämie, Zielprämie),
   bei erwarteter Siegquote gleich viel wert; ohne Wahl gilt ab dem 1. Spieltag der Festbetrag.
   Sponsorennamen sind erfunden.
+- Nebensponsoren (src/engine/sponsors.ts, state.sideDeals / state.sideOffers): sechs
+  Werbeflächen – Stadionname, Banden, Ärmel, Ausrüster, Trainingsanzug, VIP-Logen. Jede
+  steht für einen Anteil am Fernsehgeld/Sponsoring (SIDE_SHARE in finance.ts: 10/6/5/5/2/4 %),
+  den ohne Vertrag die Liga pauschal zahlt; ein Vertrag ersetzt ihn (sideCut). Je freie
+  Fläche zwei Angebote zum Saisonstart (eigener Zufall, Wert 0,85–1,6 × Anteil, ±6 %):
+  Stadionname 3 oder 5 Saisons (1,6 bzw. 1,45 ×, Fanstimmung −4, ab Ansehen 60 −7, neuer
+  Stadionname, danach wieder der alte), Banden je Zuschauer im Liga-Heimspiel, Ärmel fest
+  (wahlweise mit Aufstiegsprämie 0,8 × Anteil), Ausrüster fest + Fanartikel +25 % bzw. +5 %,
+  Trainingsanzug fest, VIP je Heimspiel (halb fest, halb nach Auslastung). Feste Beträge
+  laufen unverändert über Auf- und Abstieg; die laufende Saison zählt als erste, gezahlt wird
+  je Ligaspieltag (eine Buchung „Nebensponsoren“). Kaderetat (forecastFrom) rechnet die
+  Verträge ein. Vereinswechsel beendet sie. Ältere Spielstände bekommen beim Laden Angebote.
 - Kondition (src/engine/fitness.ts): Frische 0–100 je Spieler, sinkt im Spiel
   (Pressing, Spielstil), Erholung bis zum nächsten Ligaspiel 50 % der Lücke, nach
   einem Pokalspiel nur 30 % (jüngere schneller, Training Kondition ×1,25,
@@ -357,6 +369,8 @@ Transfers, Live-Ticker.
   KI-Spieler der eigenen Liga haben zu 20 % eine Klausel (1,8–3× Marktwert, fest je
   Spieler, vergeben bei Karrierestart und Saisonwechsel); du kannst sie im offenen Fenster
   ziehen – auch bei Stammspielern, der Verein kann nicht ablehnen.
+- Vereinslose: Nach dem Sommermarkt der KI gibt es mindestens FREE_AGENT_MIN = 12 (sonst
+  werden passende nachgeneriert, eigener Zufall), höchstens FREE_AGENT_MAX = 40.
 - Ligaprognose (src/engine/forecast.ts): forecastSim spielt die offenen Spiele der eigenen
   Liga ab der aktuellen Tabelle (mit Punktabzügen) per quickScore durch, 1000 Läufe
   (FORECAST_RUNS); je Lauf schwankt jede Stärke um normal(0, 2 × Anteil offener Spiele).

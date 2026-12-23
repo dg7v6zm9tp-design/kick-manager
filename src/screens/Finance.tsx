@@ -5,7 +5,7 @@ import { PlayerSheet } from '../components/PlayerSheet'
 import { SeasonTrends } from '../components/TrendChart'
 import { Button, Card, Stat, Title } from '../components/ui'
 import { ETAT_SHARE, ETAT_TOLERANCE, etatOf, financePlan, frameCheck, MAX_WAGE_SHARE, MIN_WAGE_SHARE, planRoom, WAGE_SHARE_STEP, type Etat } from '../engine/etat'
-import { gatePrice, LEDGER_LABEL, mediaKind, mediaMoney, seasonFinances, sponsorBase, winBonus } from '../engine/finance'
+import { activeSideDeals, gatePrice, LEDGER_LABEL, mediaKind, mediaMoney, seasonFinances, sideCut, sponsorBase, winBonus } from '../engine/finance'
 import { userLeague } from '../engine/query'
 import { teamById } from '../engine/season'
 import { formatMoney, formatPrice } from '../engine/value'
@@ -69,10 +69,17 @@ export function Finance() {
         ))}
         <p className="text-xs text-mut">
           Eintritt {formatPrice(gatePrice(game, team.id, league.level))} ({team.stadium.name}, {team.stadium.capacity.toLocaleString('de-DE')} Plätze),{' '}
-          {mediaKind(league.level) === 'tv' ? 'Fernsehgeld' : 'Sponsoring'} {formatMoney(mediaMoney(team, league.level, league.matchdays.length) - (game.sponsor ? sponsorBase(team, league.level, league.matchdays.length) : 0))} pro Spieltag
+          {mediaKind(league.level) === 'tv' ? 'Fernsehgeld' : 'Sponsoring'}{' '}
+          {formatMoney(
+            mediaMoney(team, league.level, league.matchdays.length) -
+              (game.sponsor ? sponsorBase(team, league.level, league.matchdays.length) : 0) -
+              sideCut(activeSideDeals(game), mediaMoney(team, league.level, league.matchdays.length)),
+          )}{' '}
+          pro Spieltag
           {game.sponsor
-            ? `, Hauptsponsor ${game.sponsor.name} ${formatMoney(game.sponsor.perMatch)} pro Spieltag und ${formatMoney(game.sponsor.winBonus)} je Sieg.`
-            : `, Siegprämie ${formatMoney(winBonus(team))}.`}
+            ? `, Hauptsponsor ${game.sponsor.name} ${formatMoney(game.sponsor.perMatch)} pro Spieltag und ${formatMoney(game.sponsor.winBonus)} je Sieg`
+            : `, Siegprämie ${formatMoney(winBonus(team))}`}
+          {activeSideDeals(game).length > 0 ? `, dazu ${activeSideDeals(game).length} weitere Sponsoren.` : '.'}
         </p>
         <Button variant="ghost" onClick={() => go('verein')}>
           Stadion, Eintritt und Sponsor

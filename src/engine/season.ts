@@ -11,6 +11,7 @@ import { generateJobOffers } from './jobs'
 import { chooseBench, repairLineup } from './lineup'
 import { createMatch, runToEnd, toResult, type MatchSide, type MatchState } from './match'
 import { aiPreContracts } from './precontract'
+import { payPromotionBonus } from './sponsors'
 import { computeTransition } from './promotion'
 import { leagueById, leagueOf, newsItem, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { advanceLeague } from './quicksim'
@@ -562,6 +563,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   const size = userLeague(state).teamIds.length
   const goalBonus = payGoalBonus(state, summary.objectiveMet)
   if (goalBonus) state.news.push(newsItem(state, goalBonus, 'info'))
+  const promoBonus = payPromotionBonus(state, transition.userMove === 'auf')
+  if (promoBonus) state.news.push(newsItem(state, promoBonus, 'info'))
   if (summary.objectiveMet) {
     state.boardConfidence = Math.min(100, state.boardConfidence + 15)
     state.news.push(newsItem(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))

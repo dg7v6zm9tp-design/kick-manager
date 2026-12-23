@@ -14,7 +14,7 @@ import type { GameState, LedgerKind, Player } from '../types'
 import { academyLevel, academyUpkeep } from './academy'
 import { expectedHomeCrowd, expectedWinRate } from './club'
 import { facilityLevel, facilityUpkeep, shopSalesPerGame } from './facilities'
-import { gatePrice, mediaMoney, payroll, placementBonus, sponsorBase, winBonus } from './finance'
+import { activeSideDeals, gatePrice, mediaMoney, payroll, placementBonus, sideCut, sidePayment, sponsorBase, winBonus } from './finance'
 import { teamById, userLeague } from './query'
 import { staffPayroll } from './staff'
 import type { TransferResult } from './transfers'
@@ -37,7 +37,7 @@ export interface IncomeForecast {
   zuschauer: number
   /** Fernsehgeld bzw. Sponsoring der Liga (ohne Hauptsponsor) */
   medien: number
-  /** Hauptsponsor: Festbetrag und Zielprämie */
+  /** Haupt- und Nebensponsoren: Festbeträge, Banden, VIP und Zielprämie */
   sponsor: number
   /** Siegprämien bei der erwarteten Siegquote */
   siege: number
@@ -72,12 +72,21 @@ function forecastFrom(state: GameState, from: number, withSeasonEnd: boolean): I
   const days = Math.max(0, rounds - from)
   const home = homeGames(state, from)
   const deal = state.sponsor
-  const media = mediaMoney(team, league.level, rounds) - (deal ? sponsorBase(team, league.level, rounds) : 0)
+  const side = activeSideDeals(state)
+  const full = mediaMoney(team, league.level, rounds)
+  const media = full - (deal ? sponsorBase(team, league.level, rounds) : 0) - sideCut(side, full)
   const winRate = expectedWinRate(state.season.objective, size)
+  const crowd = expectedHomeCrowd(state)
+  // Nebensponsoren: fester Anteil je Spieltag, Banden und VIP je Heimspiel bei der erwarteten Kulisse
+  const away = days - home
+  const sideMoney = side.reduce(
+    (s, d) => s + sidePayment(d, rounds, true, crowd.attendance, crowd.capacity) * home + sidePayment(d, rounds, false, 0, 1) * away,
+    0,
+  )
   return sumForecast({
-    zuschauer: Math.round(expectedHomeCrowd(state).attendance * gatePrice(state, team.id, league.level) * home),
+    zuschauer: Math.round(crowd.attendance * gatePrice(state, team.id, league.level) * home),
     medien: media * days,
-    sponsor: (deal ? deal.perMatch * days : 0) + (withSeasonEnd ? (deal?.goalBonus ?? 0) : 0),
+    sponsor: (deal ? deal.perMatch * days : 0) + (withSeasonEnd ? (deal?.goalBonus ?? 0) : 0) + sideMoney,
     siege: Math.round((deal ? deal.winBonus : winBonus(team)) * winRate * days),
     fanartikel: shopSalesPerGame(state) * home,
     platzierung: withSeasonEnd ? placementBonus(team, Math.min(size, Math.max(1, state.season.objective.targetPlace)), size) : 0,

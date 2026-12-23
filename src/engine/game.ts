@@ -4,6 +4,7 @@ import type { GameState, League, Team } from '../types'
 import { createIdSource } from './generator'
 import { createRng } from './rng'
 import { openSponsorTalks } from './club'
+import { createSideOffers } from './sponsors'
 import { createCups, cupDrawNews } from './cup'
 import { createEuro, firstSeasonEntrants } from './euro'
 import { recordMood } from './fans'
@@ -109,6 +110,8 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   const euroNews = createEuro(state, firstSeasonEntrants(state), rng)
   setupYouth(state, rng, ids, (ls) => scheduleLeagues(ls, rng, ids))
   openSponsorTalks(state, rng)
+  state.sideDeals = []
+  state.sideOffers = createSideOffers(state)
   recordMood(state, 0)
   recordDevelopment(state, 0)
   state.preview = makePreview(state)

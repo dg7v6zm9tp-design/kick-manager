@@ -22,6 +22,7 @@ import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../en
 import { answerPress } from '../engine/press'
 import { setStaff } from '../engine/staff'
 import { acceptPreCounter, offerPreContract } from '../engine/precontract'
+import { signSideDeal } from '../engine/sponsors'
 import {
   acceptContractCounter,
   acceptCounter,
@@ -167,6 +168,8 @@ export interface GameStore {
   takeContractCounter: (playerId: string) => TransferFeedback
   /** Vorabvertrag für einen fremden Spieler mit auslaufendem Vertrag */
   offerPreContract: (playerId: string, salary: number, years: number) => TransferFeedback
+  /** Vertrag mit einem Nebensponsor (Index in sideOffers) */
+  signSide: (index: number) => TransferFeedback
   takePreCounter: (playerId: string) => TransferFeedback
   answerPress: (questionId: string, answer: number) => string
   hireStaff: (role: StaffRole, level: number) => TransferFeedback
@@ -432,6 +435,7 @@ export const useGame = create<GameStore>((set, get) => ({
   payClause: (playerId, years) => applyTransfer(set, get, (g) => payClause(g, playerId, years)),
   takeContractCounter: (playerId) => applyTransfer(set, get, (g) => acceptContractCounter(g, playerId)),
   offerPreContract: (playerId, salary, years) => applyTransfer(set, get, (g) => offerPreContract(g, playerId, salary, years)),
+  signSide: (index) => applyTransfer(set, get, (g) => signSideDeal(g, index)),
   takePreCounter: (playerId) => applyTransfer(set, get, (g) => acceptPreCounter(g, playerId)),
   hireStaff: (role, level) => applyTransfer(set, get, (g) => setStaff(g, role, level)),
   answerPress: (questionId, answer) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameState, Player } from '../types'
 import { finishSeason, makeCareer, makePlayer } from './testkit'
-import { developPlayer, FREE_AGENT_MAX, MIN_KEEPERS, neededPosition, retirementChance, startNewSeason } from './newseason'
+import { developPlayer, FREE_AGENT_MAX, FREE_AGENT_MIN, MIN_KEEPERS, neededPosition, retirementChance, startNewSeason } from './newseason'
 import { userLeague } from './query'
 import { createRng } from './rng'
 import { squadOf, teamById } from './season'
@@ -201,7 +201,7 @@ describe('Neue Saison', () => {
       expect(g.season.number).toBe(season + 1)
       checkLeague(g)
       const free = Object.values(g.players).filter((p) => p.teamId === null).length
-      expect(free).toBeGreaterThanOrEqual(10)
+      expect(free).toBeGreaterThanOrEqual(FREE_AGENT_MIN)
       expect(free).toBeLessThanOrEqual(FREE_AGENT_MAX)
     }
     // Spielerzahl bleibt stabil
