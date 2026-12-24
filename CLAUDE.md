@@ -354,7 +354,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 153 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 155 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der
@@ -402,6 +402,13 @@ Transfers, Live-Ticker.
   +2,5 % Torwartstärke und Entwicklung der Torhüter; Physio −10 % Verletzungen,
   −15 % Ausfallzeit, +8 % Erholung; Chefscout +1 Scout, ab Stufe 2 Bericht nach
   einem Spieltag, Schätzspanne −2. Bei einem Jobwechsel bleibt der Stab beim Verein.
+  Jugendtrainer (60 % Gehalt): je Stufe 25 % Chance auf +1 Stärke je Talent und Saison,
+  Jugendteams +1 (Liga und Wettbewerbe).
+- Vereinslegenden (src/engine/legends.ts): Ehemalige mit ≥ 40 Spielen aus dem Museum (nach
+  dem Karriereende) und drei erfundene Vereinsikonen je Verein (fest aus dem Seed, Rng
+  `legenden:…`) kommen als Co-Trainer, Chefscout, Jugendtrainer oder (Torhüter)
+  Torwarttrainer zurück. Stufe nach Einsätzen/Toren, 25 % weniger Gehalt, Fans +4;
+  eine Legende entlassen kostet 3 Punkte Stimmung. StaffMember.legendId markiert sie.
 - Transferticker (src/engine/market.ts): Jeder Wechsel wird festgehalten. In der
   Sommer- und Winterpause wechseln Spieler zwischen den KI-Vereinen der eigenen Liga
   und in höhere Klassen; Topwechsel der zwei höchsten anderen Klassen nur im Ticker

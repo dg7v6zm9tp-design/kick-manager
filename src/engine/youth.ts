@@ -23,6 +23,7 @@ import { MAX_SQUAD, nextShirt, type TransferResult } from './transfers'
 import { levelMean, regionById } from './world'
 import { verbandById } from '../data/verbaende'
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
+import { staffLevel, youthCoachBonus } from './staff'
 
 export const YOUTH_LEAGUE_ID = 'jugend'
 export const YOUTH_LEAGUE_SIZE = 10
@@ -533,6 +534,9 @@ export function advanceYouth(state: GameState, league: League, target: number, r
   const ownId = league.teamIds.find((id) => isOwnYouthTeam(state, id)) ?? ''
   // Videoanalyse: Die eigenen Jugendteams sind besser vorbereitet
   if (ownId && hasDept(state, 'video')) ratings.set(ownId, (ratings.get(ownId) ?? 30) + VIDEO_BONUS)
+  // Jugendtrainer
+  const coach = youthCoachBonus(staffLevel(state, 'jugend'))
+  if (ownId && coach > 0) ratings.set(ownId, (ratings.get(ownId) ?? 30) + coach)
   while (league.played < end) {
     for (const m of league.matchdays[league.played]) {
       if (m.result) continue

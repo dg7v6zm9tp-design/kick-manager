@@ -41,6 +41,8 @@ import { settlePreContracts } from './precontract'
 import { renewSideDeals } from './sponsors'
 import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
 import { privateNewSeason } from './privatelife'
+import { staffLevel, youthCoachGrowth } from './staff'
+import { LEGEND_MIN_APPS } from './legends'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -234,6 +236,7 @@ export function startNewSeason(prev: GameState): GameState {
   const benched = new Set(sameClub ? youthSquad(state).filter((p) => isBenched(state, p)).map((p) => p.id) : [])
   const athletics = hasDept(state, 'athletik')
   const keeperSchool = hasDept(state, 'torwart')
+  const youthCoach = youthCoachGrowth(staffLevel(state, 'jugend'))
   const leaveChance = benchLeaveChance(hasDept(state, 'schule'))
   for (const p of Object.values(state.players)) {
     // Einsätze während einer Leihe zählen für die Entwicklung
@@ -250,6 +253,7 @@ export function startNewSeason(prev: GameState): GameState {
       let extra = academy > 0 ? academyGrowth(academy, rng) : 0
       if (athletics && care.chance(0.3)) extra++
       if (keeperSchool && p.position === 'TW') extra++
+      if (youthCoach > 0 && care.chance(youthCoach)) extra++
       if (p.proTraining) extra++
       if (benched.has(p.id)) {
         // ohne Spielzeit stockt die Entwicklung
@@ -267,7 +271,10 @@ export function startNewSeason(prev: GameState): GameState {
       p.marketValue = playerValue(p)
     }
     if (!pre.moved.has(p.id) && rng.chance(retirementChance(p.age, p.teamId !== null))) {
-      if (p.teamId === userId) userNews.push({ text: retireOrLeaveText(p), kind: 'info' })
+      const legend = !state.gameOver && (state.legends?.[userId] ?? []).some((l) => l.id === p.id && l.apps >= LEGEND_MIN_APPS)
+      const back = ' Als Vereinslegende kann er in den Trainerstab zurückkehren.'
+      if (p.teamId === userId) userNews.push({ text: retireOrLeaveText(p) + (legend ? back : ''), kind: 'info' })
+      else if (legend) userNews.push({ text: `Euer früherer Spieler ${retireOrLeaveText(p)}${back}`, kind: 'info' })
       delete state.players[p.id]
     }
   }

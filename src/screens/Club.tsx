@@ -6,7 +6,8 @@ import { Button, Card, Title } from '../components/ui'
 import { buildBlocker, buildOffers, capacityLimit, expectedHomeCrowd, homeCrowdStats, SPONSOR_KINDS } from '../engine/club'
 import { CONSTRUCTION_LOSS, FULL_HOUSE, FULL_HOUSE_BONUS, gatePrice, TICKET_LEVELS } from '../engine/finance'
 import { teamById, userLeague } from '../engine/query'
-import { STAFF, STAFF_LEVELS, STAFF_ROLES, staffBlocker, staffLevel, staffPayroll, staffSalary } from '../engine/staff'
+import { memberSalary, STAFF, STAFF_LEVELS, STAFF_ROLES, staffBlocker, staffLevel, staffPayroll, staffSalary } from '../engine/staff'
+import { LegendStaff } from '../components/LegendStaff'
 import { formatMoney, formatPrice } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, SponsorDeal, StaffRole } from '../types'
@@ -265,6 +266,7 @@ export function StaffCard({ game }: { game: GameState }) {
       {STAFF_ROLES.map((r) => (
         <StaffRow key={r} game={game} role={r} />
       ))}
+      <LegendStaff game={game} />
     </Card>
   )
 }
@@ -281,6 +283,11 @@ function StaffRow({ game, role }: { game: GameState; role: StaffRole }) {
         <span className="font-semibold">{def.label}</span>
         <span className="text-sm text-mut">{member ? `${member.name} · ${STAFF_LEVELS[level]}` : 'nicht besetzt'}</span>
       </div>
+      {member?.legendId && (
+        <div className="text-xs font-semibold text-win">
+          <span aria-hidden>★ </span>Vereinslegende · {formatMoney(memberSalary(game, role))} pro Saison
+        </div>
+      )}
       <p className="text-xs text-mut">{level > 0 ? def.effects[level - 1] : def.text}</p>
       <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label={def.label}>
         {STAFF_LEVELS.map((label, i) => {
@@ -297,7 +304,7 @@ function StaffRow({ game, role }: { game: GameState; role: StaffRole }) {
               className={`grid min-h-11 content-center rounded-lg px-1 text-center text-xs font-semibold disabled:opacity-40 ${active ? 'bg-club text-club-ink' : 'bg-panel hover:bg-line'}`}
             >
               <span>{label}</span>
-              <span className={`text-[11px] font-normal num ${active ? '' : 'text-mut'}`}>{i === 0 ? '–' : formatMoney(staffSalary(game, i))}</span>
+              <span className={`text-[11px] font-normal num ${active ? '' : 'text-mut'}`}>{i === 0 ? '–' : formatMoney(staffSalary(game, i, role))}</span>
             </button>
           )
         })}

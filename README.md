@@ -8,7 +8,7 @@ Spielanweisung und Rollen (Kapitän, Elfmeter, Freistöße) festlegen,
 den Trainingsschwerpunkt setzen, müde Stammspieler schonen, die Stimmung im
 Kader im Blick behalten, Fragen auf der Pressekonferenz beantworten,
 Verträge über bis zu fünf Saisons aushandeln (auf Wunsch mit Ausstiegsklausel; nach dem letzten Spieltag schon gegen das Budget der neuen Saison), Klauseln fremder Spieler ziehen, ab der Winterpause Vorabverträge mit Spielern schließen, deren Vertrag ausläuft (und eigene Spieler gegen Abwerbeversuche halten), einen Kader mit bis zu 30 Spielern führen, einen Trainerstab (Co-Trainer, Torwarttrainer,
-Physio, Chefscout) einstellen, im Transferticker Gerüchte und Wechsel verfolgen,
+Physio, Chefscout, Jugendtrainer) einstellen – auch mit Vereinslegenden, die nach dem Karriereende zurückkehren –, im Transferticker Gerüchte und Wechsel verfolgen,
 jedes Spiel im Live-Ticker mit 2D-Draufsicht verfolgen und danach die Noten (1–6) lesen,
 im Pokal (DFB-Pokal, Landespokal, Kreis- bzw. Bezirkspokal) bis ins Elfmeterschießen zittern,
 mit einem Bundesligisten im Europapokal (Meister-, Europa- und Konferenzpokal mit
@@ -30,7 +30,7 @@ alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
 und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
-Aufstiege, Chronik, Vereinslegenden) und 153 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
+Aufstiege, Chronik, Vereinslegenden) und 155 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – mit Namen aus
 37 Ländern (in der Bundesliga etwa die Hälfte Ausländer, in der Kreisliga wenige), jeder
 mit eigenem gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit

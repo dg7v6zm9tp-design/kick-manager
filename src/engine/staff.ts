@@ -1,7 +1,9 @@
-// Trainerstab: Co-Trainer, Torwarttrainer, Physiotherapeut und Chefscout in
-// drei Stufen. Ohne Mitarbeiter gilt der Grundwert; jede Stufe kostet Gehalt
-// (Anteil an der Wirtschaftskraft, je Ligaspieltag abgebucht) und bringt Vorteile.
+// Trainerstab: Co-Trainer, Torwarttrainer, Physiotherapeut, Chefscout und
+// Jugendtrainer in drei Stufen. Ohne Mitarbeiter gilt der Grundwert; jede Stufe kostet
+// Gehalt (Anteil an der Wirtschaftskraft, je Ligaspieltag abgebucht) und bringt Vorteile.
+// Vereinslegenden (src/engine/legends.ts) arbeiten günstiger.
 import type { GameState, Player, StaffRole } from '../types'
+import { shiftFans } from './fans'
 import { book } from './finance'
 import { coachIdentity, fullName } from './origin'
 import { playerName, squadOf, teamById, userLeague } from './query'
@@ -12,6 +14,8 @@ import { playerValue, roundMoney } from './value'
 /** Jahresgehalt je Stufe als Anteil an der Wirtschaftskraft */
 export const STAFF_RATES = [0, 0.012, 0.028, 0.05]
 export const STAFF_LEVELS = ['Keiner', 'Solide', 'Erfahren', 'Spitzenkraft']
+/** Stimmungsverlust der Fans, wenn eine Vereinslegende gehen muss */
+export const LEGEND_FIRE_MOOD = 3
 /** Mindestens dieser Anteil des Jahresgehalts muss beim Einstellen auf dem Konto sein */
 const HIRE_RESERVE = 0.25
 
@@ -60,7 +64,22 @@ export const STAFF: Record<StaffRole, StaffDef> = {
       'Drei Scouts mehr, Berichte nach einem Spieltag, sehr enge Schätzung',
     ],
   },
+  jugend: {
+    role: 'jugend',
+    label: 'Jugendtrainer',
+    text: 'Leitet das Training der Jugendakademie.',
+    effects: [
+      'Talente legen je Saison im Schnitt 0,25 Stärke mehr zu, Jugendteams +1',
+      'Talente legen je Saison im Schnitt 0,5 Stärke mehr zu, Jugendteams +2',
+      'Talente legen je Saison im Schnitt 0,75 Stärke mehr zu, Jugendteams +3',
+    ],
+  },
 }
+
+/** Gehaltsanteil je Rolle (der Jugendtrainer kostet weniger) */
+export const ROLE_PAY: Record<StaffRole, number> = { co: 1, torwart: 1, physio: 1, scout: 1, jugend: 0.6 }
+/** Vereinslegenden arbeiten für weniger Gehalt */
+export const LEGEND_DISCOUNT = 0.25
 
 export const STAFF_ROLES = Object.keys(STAFF) as StaffRole[]
 
@@ -70,15 +89,20 @@ export function staffLevel(state: Pick<GameState, 'staff' | 'gameOver'>, role: S
   return state.staff?.[role]?.level ?? 0
 }
 
-/** Jahresgehalt eines Mitarbeiters dieser Stufe */
-export function staffSalary(state: Pick<GameState, 'teams' | 'userTeamId'>, level: number): number {
+/** Jahresgehalt eines Mitarbeiters dieser Stufe (Vereinslegende: mit Nachlass) */
+export function staffSalary(state: Pick<GameState, 'teams' | 'userTeamId'>, level: number, role: StaffRole = 'co', legend = false): number {
   if (level <= 0) return 0
-  return roundMoney(teamById(state, state.userTeamId).economy * STAFF_RATES[level])
+  return roundMoney(teamById(state, state.userTeamId).economy * STAFF_RATES[level] * ROLE_PAY[role] * (legend ? 1 - LEGEND_DISCOUNT : 1))
+}
+
+/** Jahresgehalt des aktuellen Mitarbeiters einer Rolle */
+export function memberSalary(state: GameState, role: StaffRole): number {
+  return staffSalary(state, staffLevel(state, role), role, !!state.staff?.[role]?.legendId)
 }
 
 /** Jahresgehalt des ganzen Trainerstabs */
 export function staffPayroll(state: GameState): number {
-  return STAFF_ROLES.reduce((sum, r) => sum + staffSalary(state, staffLevel(state, r)), 0)
+  return STAFF_ROLES.reduce((sum, r) => sum + memberSalary(state, r), 0)
 }
 
 // --- Wirkungen -----------------------------------------------------------
@@ -129,6 +153,16 @@ export function scoutDuration(base: number, level: number): number {
   return level >= 2 ? Math.max(1, base - 1) : base
 }
 
+/** Jugendtrainer: Chance je Saison auf +1 Stärke für jedes Talent */
+export function youthCoachGrowth(level: number): number {
+  return 0.25 * level
+}
+
+/** Jugendtrainer: Bonus auf die Stärke der eigenen Jugendteams */
+export function youthCoachBonus(level: number): number {
+  return level
+}
+
 /** Halbe Breite der Potenzial-Schätzung */
 export function estimateHalfWidth(base: number, level: number): number {
   return Math.max(2, base - 2 * level)
@@ -146,7 +180,7 @@ export function staffBlocker(state: GameState, role: StaffRole, level: number): 
   if (level < 0 || level >= STAFF_RATES.length) return 'Unbekannte Stufe.'
   if (level === staffLevel(state, role)) return 'Diese Stufe ist schon besetzt.'
   if (level === 0) return null
-  const need = roundMoney(staffSalary(state, level) * HIRE_RESERVE)
+  const need = roundMoney(staffSalary(state, level, role) * HIRE_RESERVE)
   if (teamById(state, state.userTeamId).balance < need) return `Dafür fehlt das Geld (mindestens ${need.toLocaleString('de-DE')} € auf dem Konto).`
   return null
 }
@@ -158,6 +192,8 @@ export function setStaff(prev: GameState, role: StaffRole, level: number): Trans
   const state = structuredClone(prev)
   const def = STAFF[role]
   const old = state.staff[role]
+  // Eine Vereinslegende vor die Tür zu setzen, nehmen die Fans übel
+  if (old?.legendId) shiftFans(state, -LEGEND_FIRE_MOOD, `Vereinslegende ${old.name} muss gehen`)
   if (level === 0) {
     delete state.staff[role]
     return { state, outcome: 'angenommen', message: `${def.label} ${old?.name ?? ''} verlässt den Verein.`.replace('  ', ' ') }
@@ -166,7 +202,7 @@ export function setStaff(prev: GameState, role: StaffRole, level: number): Trans
   const name = staffName(rng)
   state.rngState = rng.getState()
   state.staff[role] = { name, level }
-  const pay = staffSalary(state, level).toLocaleString('de-DE')
+  const pay = staffSalary(state, level, role).toLocaleString('de-DE')
   return { state, outcome: 'angenommen', message: `${name} ist neuer ${def.label} (${STAFF_LEVELS[level]}, ${pay} € pro Saison).` }
 }
 

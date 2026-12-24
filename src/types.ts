@@ -720,6 +720,8 @@ export interface ManagerStats {
   youthEuro?: number
   /** Trainerverträge mit mindestens marktüblichem Gehalt ausgehandelt */
   coachDeals?: number
+  /** Vereinslegenden in den Trainerstab geholt */
+  legendHires?: number
   /** Derbys gespielt und gewonnen, Saisons mit beiden Liga-Derbys gegen denselben Rivalen gewonnen */
   derbies?: number
   derbyWins?: number
@@ -914,12 +916,14 @@ export interface PreContractInterest {
   deadline: number
 }
 
-export type StaffRole = 'co' | 'torwart' | 'physio' | 'scout'
+export type StaffRole = 'co' | 'torwart' | 'physio' | 'scout' | 'jugend'
 
 /** Mitarbeiter im Trainerstab (Stufe 1–3) */
 export interface StaffMember {
   name: string
   level: number
+  /** Vereinslegende (ID aus src/engine/legends.ts) */
+  legendId?: string
 }
 
 /** Eintrag im Transferticker */

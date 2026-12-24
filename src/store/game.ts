@@ -47,6 +47,7 @@ export interface LiveFixture {
   awayId: string
 }
 import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
+import { hireLegend } from '../engine/legends'
 
 export type TransferFeedback = Omit<TransferResult, 'state'>
 
@@ -178,6 +179,8 @@ export interface GameStore {
   takePreCounter: (playerId: string) => TransferFeedback
   answerPress: (questionId: string, answer: number) => string
   hireStaff: (role: StaffRole, level: number) => TransferFeedback
+  /** Vereinslegende in den Trainerstab holen */
+  hireLegend: (id: string, role: StaffRole) => TransferFeedback
   // Nachwuchs und Scouting
   promote: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
@@ -459,6 +462,7 @@ export const useGame = create<GameStore>((set, get) => ({
   signSide: (index) => applyTransfer(set, get, (g) => signSideDeal(g, index)),
   takePreCounter: (playerId) => applyTransfer(set, get, (g) => acceptPreCounter(g, playerId)),
   hireStaff: (role, level) => applyTransfer(set, get, (g) => setStaff(g, role, level)),
+  hireLegend: (id, role) => applyTransfer(set, get, (g) => hireLegend(g, id, role)),
   answerPress: (questionId, answer) => {
     const game = get().game
     if (!game) return ''

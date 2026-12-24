@@ -15,6 +15,7 @@ import { leagueTable } from './table'
 import { levelMean, regionById, teamRating } from './world'
 import { verbandById } from '../data/verbaende'
 import { clubBaseName, VIDEO_BONUS, YOUTH_GROUPS, youthIdOf, youthLeague, youthMatch, youthRatingFor, youthTeam } from './youth'
+import { staffLevel, youthCoachBonus } from './staff'
 
 export const POKAL_AT = [0.2, 0.4, 0.6, 0.8]
 export const EURO_AT = [0.25, 0.45, 0.65, 0.85]
@@ -182,7 +183,7 @@ function opponentName(cup: YouthCup, matches: YouthCupMatch[]): string {
 function ratingIn(state: GameState, cup: YouthCup, id: string): number {
   const t = teamOf(cup, id)
   if (!t?.own) return t?.rating ?? 30
-  return teamRating(state, id) + (hasDept(state, 'video') ? VIDEO_BONUS : 0)
+  return teamRating(state, id) + (hasDept(state, 'video') ? VIDEO_BONUS : 0) + youthCoachBonus(staffLevel(state, 'jugend'))
 }
 
 export function winnerOf(m: YouthCupMatch): string | undefined {
