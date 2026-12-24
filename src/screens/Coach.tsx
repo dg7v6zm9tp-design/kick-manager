@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { CoachContractCard } from '../components/CoachContractCard'
 import { Crest } from '../components/Crest'
 import { IconTable } from '../components/Icons'
 import { Card, Stat, Title } from '../components/ui'
@@ -72,6 +73,7 @@ export function CoachProfile() {
         </ul>
       </Card>
 
+      <CoachContractCard game={game} />
       <Record game={game} />
       <RepBreakdown rep={rep} />
       <Cv game={game} stations={careerStations(game)} />

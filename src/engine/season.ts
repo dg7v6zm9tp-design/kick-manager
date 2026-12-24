@@ -40,6 +40,8 @@ import { checkLicense, licenseDeadline, settleDebt } from './license'
 import { loanReminders, loanReports } from './loans'
 import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
+import { ensureContract, extendIfExpiring, payCoachBonuses, paySeverance } from './coachcontract'
+import { payDividends, privateMatchday } from './privatelife'
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -472,6 +474,8 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   }
   league.played++
   state.season.played = league.played
+  // Privatleben: Gehalt, Mieten, Kurse
+  privateMatchday(state, state.gameOver ? 0 : ensureContract(state).salary)
   if (!state.gameOver) {
     const built = progressBuild(state)
     if (built) state.news.push(newsItem(state, built, 'info'))
@@ -519,6 +523,8 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
 /** Entlassung während der Saison: Die Saison wird ohne dich zu Ende gespielt. */
 function dismissMidSeason(state: GameState, rng: Rng): void {
   state.news.push(newsItem(state, 'Der Vorstand hat die Geduld verloren und trennt sich mit sofortiger Wirkung von dir.', 'vorstand'))
+  const severance = paySeverance(state)
+  if (severance) state.news.push(newsItem(state, severance, 'vorstand'))
   state.gameOver = true
   state.season.sackedAt = state.season.played
   replaceUser(state, state.userTeamId, rng)
@@ -544,6 +550,8 @@ export function endSeason(state: GameState, rng: Rng): void {
   const summary = seasonSummary(state, transition)
   state.history.push(summary)
   state.seasonEnded = true
+  const dividends = payDividends(state)
+  if (dividends) state.news.push(newsItem(state, dividends, 'info'))
   // Neuzugänge zählen ab jetzt für die kommende Saison (Sommer- und Winterpause)
   state.stats.seasonSignings = 0
   coachesSeasonEnd(state, transition, rng)
@@ -564,6 +572,8 @@ export function endSeason(state: GameState, rng: Rng): void {
     state.news.push(newsItem(state, `Abstieg: ${user.name} muss in die ${nextLeague.name}.`, 'vorstand'))
   }
   if (target === POOL_EXTERN) {
+    const severance = paySeverance(state)
+    if (severance) state.news.push(newsItem(state, severance, 'vorstand'))
     state.gameOver = true
     summary.dismissed = true
     state.news.push(newsItem(state, `${user.name} steigt in eine andere Regionalliga ab – dein Vertrag wird nicht verlängert.`, 'vorstand'))
@@ -575,6 +585,7 @@ export function endSeason(state: GameState, rng: Rng): void {
   if (goalBonus) state.news.push(newsItem(state, goalBonus, 'info'))
   const promoBonus = payPromotionBonus(state, transition.userMove === 'auf')
   if (promoBonus) state.news.push(newsItem(state, promoBonus, 'info'))
+  for (const text of payCoachBonuses(state, summary, transition.userMove === 'auf')) state.news.push(newsItem(state, text, 'info'))
   if (summary.objectiveMet) {
     state.boardConfidence = Math.min(100, state.boardConfidence + 15)
     state.news.push(newsItem(state, `Saisonziel erreicht: Platz ${summary.place}. Der Vorstand ist zufrieden.`, 'vorstand'))
@@ -583,12 +594,16 @@ export function endSeason(state: GameState, rng: Rng): void {
     state.gameOver = true
     summary.dismissed = true
     state.news.push(newsItem(state, `Saisonziel klar verfehlt (Platz ${summary.place}). Der Vorstand trennt sich von dir.`, 'vorstand'))
+    const severance = paySeverance(state)
+    if (severance) state.news.push(newsItem(state, severance, 'vorstand'))
     state.jobOffers = generateJobOffers(state, 'entlassen', rng)
   } else {
     state.boardConfidence = Math.max(0, state.boardConfidence - 15)
     state.news.push(newsItem(state, `Saisonziel knapp verfehlt (Platz ${summary.place}). Der Vorstand erwartet eine Steigerung.`, 'vorstand'))
     state.jobOffers = []
   }
+  const extended = extendIfExpiring(state)
+  if (extended) state.news.push(newsItem(state, extended, 'vorstand'))
 }
 
 export function seasonSummary(state: GameState, transition: Transition | null = state.transition): SeasonSummary {

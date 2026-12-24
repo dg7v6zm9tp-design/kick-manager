@@ -15,6 +15,7 @@ import { squadOf, teamById, userLeague, winterBreak } from './query'
 import { STAFF_ROLES, staffLevel } from './staff'
 import { LAST_PLACE_GOAL, leagueTable } from './table'
 import { youthLeague, youthTeam } from './youth'
+import { netWorth, privateOf } from './privatelife'
 
 export type AchievementGroup = 'Spiele' | 'Saison' | 'Pokal' | 'Europa' | 'Spieler' | 'Nachwuchs' | 'Transfers' | 'Finanzen' | 'Verein' | 'Karriere'
 
@@ -695,6 +696,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'aera', group: 'Karriere', title: 'Eine Ära', text: 'Trainiere einen Verein 10 Saisons lang.', ...counter(seasonsAtClub, 10) },
   { id: 'elite', group: 'Karriere', title: 'Trainerelite', text: 'Stehe in den Top 10 der Trainerrangliste.', done: (s) => rank(s) <= 10 },
   { id: 'nummer-eins', group: 'Karriere', title: 'Die Nummer eins', text: 'Stehe auf Platz 1 der Trainerrangliste.', done: (s) => rank(s) === 1 },
+  { id: 'gut-verhandelt', group: 'Karriere', title: 'Gut verhandelt', text: 'Handle einen Trainervertrag mit mindestens marktüblichem Gehalt aus.', done: (s) => (s.stats.coachDeals ?? 0) >= 1 },
+  { id: 'aktionaer', group: 'Karriere', title: 'Aktionär', text: 'Kaufe deine ersten Aktien.', done: (s) => Object.keys(privateOf(s).shares).length > 0 },
+  { id: 'betongold', group: 'Karriere', title: 'Betongold', text: 'Kaufe eine Immobilie.', done: (s) => privateOf(s).properties.length > 0 },
+  { id: 'sammler', group: 'Karriere', title: 'Sammler', text: 'Besitze drei Luxusgüter gleichzeitig.', ...counter((s) => privateOf(s).luxury.length, 3) },
+  { id: 'erste-million', group: 'Karriere', title: 'Die erste Million', text: 'Komme privat auf ein Vermögen von 1 Mio. €.', done: (s) => netWorth(s) >= 1_000_000 },
+  { id: 'multimillionaer', group: 'Karriere', title: 'Multimillionär', text: 'Komme privat auf ein Vermögen von 10 Mio. €.', done: (s) => netWorth(s) >= 10_000_000 },
 ]
 
 export function achievementById(id: string): Achievement | undefined {

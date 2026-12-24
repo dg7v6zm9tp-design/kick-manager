@@ -19,7 +19,8 @@ export interface TrendPoint {
 }
 
 export interface Trend {
-  kind: TrendKind | PlayerTrendKind
+  /** 'kurs': Aktienkurs im Privatleben (src/engine/privatelife.ts) */
+  kind: TrendKind | PlayerTrendKind | 'kurs'
   label: string
   points: TrendPoint[]
   /** gestrichelte Bezugslinie */

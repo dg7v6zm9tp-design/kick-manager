@@ -21,6 +21,8 @@ import { createWorld, scheduleLeagues, syncDetail } from './world'
 import { assignClauses } from './clauses'
 import { DEFAULT_WAGE_SHARE } from './etat'
 import { createYouthCups } from './youthcups'
+import { startContract } from './coachcontract'
+import { ensurePrivate } from './privatelife'
 
 export const SAVE_VERSION = 4
 /** Erste Saison: 2025/26 */
@@ -111,6 +113,8 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   const euroNews = createEuro(state, firstSeasonEntrants(state), rng)
   setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
   const youthCupNews = createYouthCups(state)
+  const contractNews = startContract(state)
+  ensurePrivate(state)
   openSponsorTalks(state, rng)
   state.sideDeals = []
   state.sideOffers = createSideOffers(state)
@@ -129,7 +133,7 @@ export function startCareer(setup: LeagueSetup, userTeamId: string, managerName 
   })
   const draw = cupDrawNews(state)
   if (draw) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text: draw })
-  for (const text of [...euroNews, ...youthCupNews]) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text })
+  for (const text of [contractNews, ...euroNews, ...youthCupNews]) state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text })
   state.news.push({ id: `n${state.nextId++}`, season: 1, matchday: 0, kind: 'info', text: previewNews(state, state.preview) })
   state.news.push({
     id: `n${state.nextId++}`,

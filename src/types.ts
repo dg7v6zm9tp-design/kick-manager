@@ -718,6 +718,8 @@ export interface ManagerStats {
   youthChampion?: number
   youthCupWins?: number
   youthEuro?: number
+  /** Trainerverträge mit mindestens marktüblichem Gehalt ausgehandelt */
+  coachDeals?: number
   /** eigene Spieler bei großen Turnieren */
   tournamentPlayers: number
 }
@@ -991,6 +993,10 @@ export interface GameState {
   repChange?: { season: number; delta: number; reasons: string[] }
   /** Wettbewerbe der eigenen Jugend (laufende und vorige Saison) */
   youthCups?: YouthCup[]
+  /** Vertrag des Trainers mit dem aktuellen Verein */
+  coachContract?: CoachContract
+  /** Privatleben des Trainers: Konto, Immobilien, Aktien, Luxus */
+  privateLife?: PrivateLife
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
   /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */
@@ -1191,4 +1197,71 @@ export interface YouthCup {
   /** nächste Runde (= rounds.length, wenn entschieden) */
   current: number
   winnerId?: string
+}
+
+/** Prämien im Trainervertrag (je Saison, beim Eintreten) */
+export interface CoachBonuses {
+  promotion: number
+  title: number
+  objective: number
+}
+
+export interface CoachContract {
+  teamId: string
+  /** Gehalt je Saison */
+  salary: number
+  /** letzte Saison des Vertrags */
+  until: number
+  bonuses: CoachBonuses
+  /** Abfindung bei Entlassung: Anteil der restlichen Gehälter (0–1) */
+  severance: number
+  /** Verhandlungen in dieser Saison */
+  talks?: { season: number; attempts: number }
+}
+
+/** Gewünschte Bedingungen beim Verhandeln */
+export interface CoachTerms {
+  salary: number
+  years: number
+  bonuses: CoachBonuses
+  severance: number
+}
+
+export interface OwnedAsset {
+  /** eindeutige Nummer */
+  uid: string
+  /** Eintrag im Katalog */
+  id: string
+  /** Kaufpreis */
+  price: number
+  /** aktueller Wert */
+  value: number
+  season: number
+}
+
+export interface PrivateEntry {
+  season: number
+  matchday: number
+  amount: number
+  text: string
+}
+
+export interface PrivateLife {
+  cash: number
+  properties: OwnedAsset[]
+  luxury: OwnedAsset[]
+  /** Aktien: Stückzahl und Einstandswert */
+  shares: Record<string, { count: number; cost: number }>
+  /** aktuelle Kurse */
+  prices: Record<string, number>
+  /** Kursverlauf der Saison je Aktie (Index = Spieltag, 0 = Saisonstart) */
+  priceHistory: Record<string, number[]>
+  /** Vermögen je Spieltag dieser Saison */
+  wealthHistory: number[]
+  /** Spieltag des ersten Eintrags in den Verläufen (älterer Spielstand: mitten in der Saison) */
+  historyFrom?: number
+  /** letzte Buchungen */
+  log: PrivateEntry[]
+  /** Summen der laufenden Saison nach Art */
+  seasonSums?: Record<string, number>
 }

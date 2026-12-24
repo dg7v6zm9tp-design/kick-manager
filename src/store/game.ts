@@ -19,6 +19,8 @@ import { startScouting } from '../engine/scouting'
 import { downgradeAcademy, promoteYouth, releaseYouth, setYouthScout, signTrial, toggleProTraining, upgradeAcademy } from '../engine/youth'
 import { buildDept, closeDept } from '../engine/academy'
 import { cancelYouthDeal, signYouthDeal } from '../engine/youthfunds'
+import { negotiateContract } from '../engine/coachcontract'
+import { buyLuxury, buyProperty, buyShares, sellLuxury, sellProperty, sellShares } from '../engine/privatelife'
 import { setWageShare } from '../engine/etat'
 import { createMatchdayStates, nextMatchday, playMatchday, squadOf } from '../engine/season'
 import { answerPress } from '../engine/press'
@@ -36,7 +38,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { AcademyDept, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { AcademyDept, CoachTerms, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -66,8 +68,9 @@ export type Screen =
   | 'museum'
   | 'gelaende'
   | 'trainer'
+  | 'privat'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 
@@ -186,6 +189,14 @@ export interface GameStore {
   toggleProTraining: (playerId: string) => TransferFeedback
   /** Fördervertrag anbieten bzw. auflösen */
   setYouthDeal: (playerId: string, sign: boolean) => TransferFeedback
+  /** Trainervertrag nachverhandeln */
+  negotiateCoach: (terms: CoachTerms) => TransferFeedback
+  /** Privatleben: Immobilien, Aktien, Luxus kaufen und verkaufen */
+  buyProperty: (id: string) => TransferFeedback
+  sellProperty: (uid: string) => TransferFeedback
+  tradeShares: (id: string, count: number) => TransferFeedback
+  buyLuxury: (id: string) => TransferFeedback
+  sellLuxury: (uid: string) => TransferFeedback
   setYouthScouting: (level: number) => TransferFeedback
   /** Jugendakademie eine Stufe aus- (+1) oder zurückbauen (−1) */
   changeAcademy: (dir: 1 | -1) => TransferFeedback
@@ -461,6 +472,12 @@ export const useGame = create<GameStore>((set, get) => ({
   setDept: (id, build) => applyTransfer(set, get, (g) => (build ? buildDept(g, id) : closeDept(g, id))),
   toggleProTraining: (playerId) => applyTransfer(set, get, (g) => toggleProTraining(g, playerId)),
   setYouthDeal: (playerId, sign) => applyTransfer(set, get, (g) => (sign ? signYouthDeal(g, playerId) : cancelYouthDeal(g, playerId))),
+  negotiateCoach: (terms) => applyTransfer(set, get, (g) => negotiateContract(g, terms)),
+  buyProperty: (id) => applyTransfer(set, get, (g) => buyProperty(g, id)),
+  sellProperty: (uid) => applyTransfer(set, get, (g) => sellProperty(g, uid)),
+  tradeShares: (id, count) => applyTransfer(set, get, (g) => (count > 0 ? buyShares(g, id, count) : sellShares(g, id, -count))),
+  buyLuxury: (id) => applyTransfer(set, get, (g) => buyLuxury(g, id)),
+  sellLuxury: (uid) => applyTransfer(set, get, (g) => sellLuxury(g, uid)),
   setYouthScouting: (level) => applyTransfer(set, get, (g) => setYouthScout(g, level)),
   changeAcademy: (dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeAcademy(g) : downgradeAcademy(g))),
   changeFacility: (kind, dir) => applyTransfer(set, get, (g) => (dir > 0 ? upgradeFacility(g, kind) : downgradeFacility(g, kind))),

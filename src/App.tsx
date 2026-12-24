@@ -19,8 +19,9 @@ import { Stats } from './screens/Stats'
 import { Museum } from './screens/Museum'
 import { CoachProfile } from './screens/Coach'
 import { SCREENS, useGame, type Screen } from './store/game'
+import { PrivateScreen } from './screens/Private'
 
-const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer']
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat']
 
 function readHash(): Screen | null {
   const h = location.hash.replace('#', '') as Screen
@@ -87,6 +88,7 @@ export default function App() {
           {effective === 'statistik' && <Stats />}
           {effective === 'museum' && <Museum />}
           {effective === 'trainer' && <CoachProfile />}
+          {effective === 'privat' && <PrivateScreen />}
         </Layout>
       )}
     </div>

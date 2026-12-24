@@ -40,6 +40,7 @@ import { ETAT_TOLERANCE, etatOf, grantEtatGrace } from './etat'
 import { settlePreContracts } from './precontract'
 import { renewSideDeals } from './sponsors'
 import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail, teamRating } from './world'
+import { privateNewSeason } from './privatelife'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -439,6 +440,7 @@ export function startNewSeason(prev: GameState): GameState {
   }
   recordMood(state, 0)
   resetDevelopment(state)
+  privateNewSeason(state)
   for (const id of Object.keys(state.scouting)) if (!state.players[id]) delete state.scouting[id]
 
   // 14. Altlasten kürzen: Buchungen der letzten zwei Saisons, letzte Meldungen

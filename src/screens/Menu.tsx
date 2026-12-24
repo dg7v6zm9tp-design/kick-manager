@@ -10,6 +10,8 @@ import { Button, Card, Title } from '../components/ui'
 import { teamById } from '../engine/season'
 import { useGame } from '../store/game'
 import { storageAvailable } from '../store/storage'
+import { formatMoney } from '../engine/value'
+import { netWorth } from '../engine/privatelife'
 
 function confidenceLabel(c: number): string {
   if (c >= 75) return 'Der Vorstand ist begeistert.'
@@ -58,8 +60,11 @@ export function Menu() {
         </div>
         {!game.gameOver && <FanMeter game={game} />}
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="ghost" className="col-span-2" onClick={() => go('trainer')}>
-            Trainerprofil · Ruf {rep.value} ({rep.label})
+          <Button variant="ghost" onClick={() => go('trainer')}>
+            Trainerprofil · Ruf {rep.value}
+          </Button>
+          <Button variant="ghost" onClick={() => go('privat')}>
+            Privatleben · {formatMoney(netWorth(game))}
           </Button>
           <Button variant="ghost" onClick={() => go('statistik')}>
             Statistik &amp; Erfolge · {unlocked}/{ACHIEVEMENTS.length}

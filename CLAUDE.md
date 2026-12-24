@@ -142,6 +142,18 @@ Transfers, Live-Ticker.
   Vereinen im Meisterpokal und den deutschen A-Junioren-Meister. Gegner existieren nur als Name und
   Stärke; Tore im Pokal zählen nicht für die Jugendstatistik. Titel bringen Ruf (cupReputation)
   und Erfolge. Jugendticker (youthTicker) auf der Übersicht.
+- Trainervertrag (src/engine/coachcontract.ts, state.coachContract): Gehalt nach Klasse und Ruf
+  (COACH_SALARY, marketSalary), Laufzeit 1–4 Saisons, Prämien für Aufstieg, Titel und Saisonziel,
+  Abfindung als Anteil der Restgehälter bei Entlassung. Verhandeln (negotiateContract): Forderung
+  relativ zum Standardangebot (demandIndex) gegen 1 + leverage (Vertrauen, Ruf über dem Üblichen
+  der Klasse, Erfolge der letzten Saison); drei Gespräche je Saison, dann Gegenangebot bzw. Abbruch.
+  Läuft der Vertrag aus, verlängert der Vorstand zum Saisonende. Neuer Job: neuer Vertrag.
+  Das Gehalt belastet die Vereinskasse nicht.
+- Privatleben (src/engine/privatelife.ts, Katalog src/data/private.ts, state.privateLife, Seite
+  „Privat“): Konto mit Gehalt je Spieltag, Prämien, Abfindungen, Mieten, Unterhalt, Dividenden.
+  Immobilien (8 % Nebenkosten, 3 % Makler, Wert ändert sich je Saison), Aktien erfundener Firmen
+  (Kurse je Spieltag aus eigener Zufallsquelle `boerse:…`, Ordergebühr, Dividende zum Saisonende),
+  Luxusgüter mit Wertverlust. Vermögensverlauf je Spieltag. Keine echten Firmen verwenden.
 - Leihberichte (loanReport in src/engine/loans.ts): In der Winterpause gibt es zu jedem
   verliehenen Spieler bis 23 eine Meldung mit Rolle und Einsätzen (geschätzt, wenn der Verein
   nicht im Detail simuliert wird).
@@ -336,7 +348,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 143 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 149 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der

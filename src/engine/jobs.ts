@@ -10,6 +10,7 @@ import { unlockAchievements } from './achievements'
 import { clearForeign } from './morale'
 import { bonusOffers, jobReach, reputation } from './reputation'
 import { leaveSideDeals } from './sponsors'
+import { startContract } from './coachcontract'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -123,7 +124,7 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
     season: state.season.number,
     matchday: state.season.played,
     kind: 'vorstand',
-    text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}.`,
+    text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}. ${startContract(state, teamId)}`,
   })
   unlockAchievements(state)
   return state

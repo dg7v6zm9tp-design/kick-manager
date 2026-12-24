@@ -31,6 +31,7 @@ type Kind = Trend['kind']
 function formatValue(kind: Kind, v: number): string {
   if (kind === 'platz') return `Platz ${v}`
   if (kind === 'konto' || kind === 'marktwert') return formatMoney(v)
+  if (kind === 'kurs') return `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
   if (kind === 'zuschauer') return v.toLocaleString('de-DE')
   if (kind === 'staerke') return `Stärke ${v}`
   if (kind === 'form') return `Form ${v} / 10`
@@ -42,6 +43,7 @@ function formatValue(kind: Kind, v: number): string {
 function tickValue(kind: Kind, v: number): string {
   if (kind === 'platz') return `${v}.`
   if (kind === 'konto' || kind === 'marktwert') return v < 0 ? `−${moneyTick(-v)}` : moneyTick(v)
+  if (kind === 'kurs') return v.toLocaleString('de-DE', { maximumFractionDigits: v < 10 ? 2 : 0 })
   if (kind === 'zuschauer') return v >= 10_000 ? `${Math.round(v / 1000)} Tsd.` : v.toLocaleString('de-DE')
   if (kind === 'note') return formatGrade(v)
   return String(Math.round(v))
@@ -74,8 +76,8 @@ function axisTicks(t: Trend): number[] {
     return niceTicks(Math.max(0, Math.floor(mid - half)), Math.min(100, Math.ceil(mid + half)))
   }
   // Konto und Marktwert: Ausschnitt um die Werte, damit Bewegungen sichtbar werden; Null nur, wenn sie nahe liegt
-  if ((t.kind === 'konto' || t.kind === 'marktwert') && min > 0.25 * max) {
-    const pad = Math.max((max - min) * 0.15, max * 0.03, 1000)
+  if ((t.kind === 'konto' || t.kind === 'marktwert' || t.kind === 'kurs') && min > 0.25 * max) {
+    const pad = Math.max((max - min) * 0.15, max * 0.03, t.kind === 'kurs' ? 0.01 : 1000)
     return niceTicks(min - pad, max + pad)
   }
   return niceTicks(Math.min(0, min), Math.max(max * 1.05, 1))

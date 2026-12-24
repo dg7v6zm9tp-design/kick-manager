@@ -21,13 +21,15 @@ mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bu
 (Stimmung, Publikumsliebling, Fantag, Proteste)
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
 desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste; die anderen Trainer machen eigene
-Karrieren mit Entlassungen, Wechseln und Ruhestand im Trainerkarussell). Eine Saisonvorschau der Experten
+Karrieren mit Entlassungen, Wechseln und Ruhestand im Trainerkarussell). Den eigenen Trainervertrag (Gehalt, Laufzeit, Prämien
+für Aufstieg, Titel und Saisonziel, Abfindung) verhandelt man mit dem Vorstand nach; Gehalt und Prämien landen auf dem
+Privatkonto, von dem man Immobilien, Aktien erfundener Firmen und Luxusgüter kauft. Eine Saisonvorschau der Experten
 (Favoriten, Abstiegskandidaten, Geheimtipp) wird am Saisonende mit der Tabelle abgeglichen; nach jedem Spieltag zeigt eine Simulation der restlichen Saison, wie wahrscheinlich jeder Verein auf welchem Platz landet (Meister, Aufstieg, Relegation, Abstieg). Statistiken über
 alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
 und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
-Aufstiege, Chronik, Vereinslegenden) und 143 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
+Aufstiege, Chronik, Vereinslegenden) und 149 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – mit Namen aus
 37 Ländern (in der Bundesliga etwa die Hälfte Ausländer, in der Kreisliga wenige), jeder
 mit eigenem gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit
