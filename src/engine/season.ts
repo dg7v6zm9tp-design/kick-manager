@@ -44,6 +44,7 @@ import { ensureContract, extendIfExpiring, payCoachBonuses, paySeverance } from 
 import { payDividends, privateMatchday } from './privatelife'
 import { announceDerby, derbyCrowd } from './rivals'
 import { advanceSecond } from './second'
+import { abroadMatchday } from './abroad'
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -493,6 +494,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   announceDerby(state)
   coachesMatchday(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
+  abroadMatchday(state)
   if (isBreakRound(state)) internationalBreak(state)
   if (league.played === wb) {
     refreshAll(state)

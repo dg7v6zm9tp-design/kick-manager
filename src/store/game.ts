@@ -38,7 +38,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { AcademyDept, CoachTerms, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { AbroadFocus, AcademyDept, CoachTerms, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Position, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -49,6 +49,7 @@ export interface LiveFixture {
 import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
 import { hireLegend } from '../engine/legends'
 import { disbandSecond, foundSecond, moveToFirst, moveToSecond } from '../engine/second'
+import { dropFind, recallScout, sendScout, signAbroad } from '../engine/abroad'
 
 export type TransferFeedback = Omit<TransferResult, 'state'>
 
@@ -185,6 +186,11 @@ export interface GameStore {
   hireLegend: (id: string, role: StaffRole) => TransferFeedback
   // Nachwuchs und Scouting
   promote: (playerId: string, toSecond?: boolean) => TransferFeedback
+  /** Auslandsscouting */
+  sendScout: (country: string, focus: AbroadFocus, position?: Position) => TransferFeedback
+  recallScout: (missionId: string) => TransferFeedback
+  signAbroad: (findId: string) => TransferFeedback
+  dropFind: (findId: string) => TransferFeedback
   /** Zweite Mannschaft (U23) */
   foundSecond: () => TransferFeedback
   disbandSecond: () => TransferFeedback
@@ -479,6 +485,10 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   promote: (playerId, toSecond = false) => applyTransfer(set, get, (g) => promoteYouth(g, playerId, toSecond)),
   foundSecond: () => applyTransfer(set, get, (g) => foundSecond(g)),
+  sendScout: (country, focus, position) => applyTransfer(set, get, (g) => sendScout(g, country, focus, position)),
+  recallScout: (id) => applyTransfer(set, get, (g) => recallScout(g, id)),
+  signAbroad: (id) => applyTransfer(set, get, (g) => signAbroad(g, id)),
+  dropFind: (id) => applyTransfer(set, get, (g) => dropFind(g, id)),
   disbandSecond: () => applyTransfer(set, get, (g) => disbandSecond(g)),
   toSecond: (playerId) => applyTransfer(set, get, (g) => moveToSecond(g, playerId)),
   toFirst: (playerId) => applyTransfer(set, get, (g) => moveToFirst(g, playerId)),

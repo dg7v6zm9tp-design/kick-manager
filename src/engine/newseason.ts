@@ -44,6 +44,7 @@ import { privateNewSeason } from './privatelife'
 import { staffLevel, youthCoachGrowth } from './staff'
 import { LEGEND_MIN_APPS } from './legends'
 import { closeSecondSeason, newSecondSeason, secondPractice, U23_AGE, U23_PRACTICE_CHANCE, U23_REGULAR } from './second'
+import { abroadNewSeason } from './abroad'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -438,6 +439,7 @@ export function startNewSeason(prev: GameState): GameState {
   delete state.etatGrace
   const youthNews = setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
   youthNews.push(...newSecondSeason(state, ids))
+  youthNews.push(...abroadNewSeason(state, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
   const dealNews = payYouthDeals(state)

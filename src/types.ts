@@ -949,6 +949,8 @@ export interface TransferRecord {
   flavor?: boolean
   /** Leihgeschäft (fee = Leihgebühr) */
   loan?: boolean
+  /** abgebender Verein ohne Datensatz (z. B. im Ausland) */
+  fromName?: string
 }
 
 /** Gerücht vor einem Transferfenster */
@@ -1017,6 +1019,8 @@ export interface GameState {
   /** zuletzt angekündigtes Derby ("Saison:Spiel-ID") */
   /** eigene zweite Mannschaft (U23) */
   second?: SecondTeam
+  /** Auslandsscouting */
+  abroad?: AbroadState
   derbyAnnounced?: string
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
@@ -1288,6 +1292,49 @@ export interface PrivateLife {
 }
 
 /** Bilanz in Derbys gegen einen Rivalen */
+/** Auslandsscouting */
+export type AbroadFocus = 'talente' | 'schnaeppchen' | 'verstaerkung'
+
+export interface AbroadMission {
+  id: string
+  /** Länderkürzel (src/data/abroad.ts) */
+  country: string
+  focus: AbroadFocus
+  position?: Position
+  season: number
+  /** Bericht nach diesem Ligaspieltag */
+  readyAt: number
+  cost: number
+}
+
+export interface AbroadFind {
+  id: string
+  missionId: string
+  country: string
+  focus: AbroadFocus
+  /** Verein im Ausland (Name) */
+  club: string
+  /** Spieler, erst mit der Verpflichtung in state.players */
+  player: Player
+  fee: number
+  salary: number
+  /** geschätzte Spannen */
+  strength: [number, number]
+  potential: [number, number]
+  season: number
+  /** bis zu diesem Stand zu haben (Ende des nächsten Transferfensters) */
+  expires: { season: number; played: number }
+}
+
+export interface AbroadState {
+  missions: AbroadMission[]
+  finds: AbroadFind[]
+  /** bereiste Länder */
+  visited: string[]
+  /** aus dem Ausland verpflichtete Spieler */
+  signed?: number
+}
+
 /** Einsätze in der U23 (laufende Saison) */
 export interface SecondStats {
   apps: number

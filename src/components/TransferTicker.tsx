@@ -105,7 +105,7 @@ export function TransferTicker({ game }: { game: GameState }) {
                       <span className="flex items-center justify-between gap-2 text-xs text-mut">
                         <span className="flex min-w-0 items-center gap-1">
                           {from ? <Crest team={from} size={16} /> : null}
-                          <span className="truncate">{from?.shortName ?? 'vereinslos'}</span>
+                          <span className="truncate">{from?.shortName ?? t.fromName ?? 'vereinslos'}</span>
                           <span aria-hidden>→</span>
                           {to ? <Crest team={to} size={16} /> : null}
                           <span className="truncate">{to?.shortName ?? '?'}</span>

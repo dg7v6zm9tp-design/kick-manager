@@ -354,7 +354,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 158 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 160 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der
@@ -404,6 +404,16 @@ Transfers, Live-Ticker.
   einem Spieltag, Schätzspanne −2. Bei einem Jobwechsel bleibt der Stab beim Verein.
   Jugendtrainer (60 % Gehalt): je Stufe 25 % Chance auf +1 Stärke je Talent und Saison,
   Jugendteams +1 (Liga und Wettbewerbe).
+- Auslandsscouting (src/engine/abroad.ts, Länder in src/data/abroad.ts): Reisen kosten
+  0,4 % der Wirtschaftskraft × Länderfaktor (Ledger 'scouting'), dauern 2–5 Spieltage
+  (Chefscout ab Stufe 2: −1), gleichzeitig 1 + Chefscout-Stufe. Schwerpunkt Talente /
+  Schnäppchen / Verstärkung, optional Position. Der Bericht bringt 3 + Stufe Spieler
+  (state.abroad.finds, NICHT in state.players) mit Spannen für Stärke/Potenzial
+  (Breite 3 + Ferne − Stufe), Ablöse (Marktwert × Länderpreis × Schwerpunkt) und Gehalt.
+  Verpflichten nur im Transferfenster (movePlayer, TransferRecord.fromName), Moral je
+  Eingewöhnung niedriger. Je Spieltag 5 % (große Talente 8 %) Konkurrenz; Berichte gelten
+  bis zum Ende des nächsten Transferfensters. Eigener Zufall `ausland:…`. Offene Reisen
+  liefern in der Sommerpause; beim Jobwechsel verfallen Reisen und Berichte.
 - Zweite Mannschaft U23 (src/engine/second.ts): gegründet für 4 % der Wirtschaftskraft,
   Spielbetrieb 2,5 % je Saison (Ledger 'u23'). U23-Spieler bleiben Vereinsspieler
   (Vertrag, Gehalt, Verkauf) mit `Player.u23 = Vereins-ID`; squadOf() und teamRating()

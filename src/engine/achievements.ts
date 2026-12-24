@@ -564,6 +564,8 @@ export const ACHIEVEMENTS: Achievement[] = [
 
   // Transfers
   { id: 'erster-einkauf', group: 'Transfers', title: 'Neuzugang', text: 'Verpflichte einen Spieler gegen Ablöse.', done: (s) => (s.stats.buys ?? 0) >= 1 },
+  { id: 'auslandstransfer', group: 'Transfers', title: 'Fündig geworden', text: 'Verpflichte einen Spieler, den deine Scouts im Ausland entdeckt haben.', done: (s) => (s.abroad?.signed ?? 0) >= 1 },
+  { id: 'weltenbummler', group: 'Transfers', title: 'Weltenbummler', text: 'Schicke Scouts in fünf verschiedene Länder.', ...counter((s) => s.abroad?.visited.length ?? 0, 5) },
   { id: 'ablosefrei', group: 'Transfers', title: 'Zum Nulltarif', text: 'Verpflichte einen vereinslosen Spieler.', done: (s) => (s.stats.freeSignings ?? 0) >= 1 },
   {
     id: 'vorabvertrag',

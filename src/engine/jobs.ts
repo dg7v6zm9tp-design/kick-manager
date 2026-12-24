@@ -120,6 +120,8 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.stats.unbeaten = 0
   // Die Moral gilt nur für die eigenen Spieler
   clearForeign(state)
+  // Scoutberichte gehören zum alten Verein
+  delete state.abroad
   // Die U23 gehört zum alten Verein
   const u23 = leaveSecond(state)
   state.news.push({
