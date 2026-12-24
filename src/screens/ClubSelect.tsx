@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Crest } from '../components/Crest'
 import { SlotPicker } from '../components/SaveSlots'
-import { Button, Card } from '../components/ui'
+import { Button, Card, Segmented } from '../components/ui'
+import { DIFFICULTIES, DIFFICULTY_LABEL, DIFFICULTY_TEXT, scenarioById } from '../engine/scenarios'
 import { regionById, REGIONS } from '../data/regions'
 import { LANDS, verbandById } from '../data/verbaende'
 import { objectiveFor } from '../engine/season'
@@ -21,7 +22,14 @@ export function ClubSelect() {
   const setup = useGame((s) => s.setup)
   const chooseClub = useGame((s) => s.chooseClub)
   const newSetup = useGame((s) => s.newSetup)
-  const [level, setLevel] = useState(LOWEST_LEVEL)
+  const go = useGame((s) => s.go)
+  const opts = useGame((s) => s.setupOpts)
+  const setDifficulty = useGame((s) => s.setDifficulty)
+  const scenario = opts.scenario ? scenarioById(opts.scenario) : undefined
+  const lowest = setup ? Math.max(...setup.leagues.map((l) => l.level)) : LOWEST_LEVEL
+  const allowed = scenario ? scenario.levels(lowest) : null
+  const [pickedLevel, setLevel] = useState(() => allowed?.[allowed.length - 1] ?? LOWEST_LEVEL)
+  const level = !allowed || allowed.includes(pickedLevel) ? pickedLevel : allowed[allowed.length - 1]
   const [selected, setSelected] = useState<string | null>(null)
   const [name, setName] = useState('')
   const canStore = storageAvailable()
@@ -31,11 +39,12 @@ export function ClubSelect() {
   const clubs = useMemo(() => {
     if (!setup || !league) return []
     const view = { teams: setup.teams, players: {}, leagues: setup.leagues }
-    return setup.teams
+    const all = setup.teams
       .filter((t) => league.teamIds.includes(t.id))
       .map((t) => ({ t, objective: objectiveFor(view, t.id) }))
       .sort((a, b) => b.t.rating - a.t.rating || a.t.name.localeCompare(b.t.name, 'de'))
-  }, [setup, league])
+    return scenario?.pick ? all.filter((_, rank) => scenario.pick!(rank, all.length)) : all
+  }, [setup, league, scenario])
 
   if (!setup || !league) return null
   const chosen = clubs.find((c) => c.t.id === selected)
@@ -53,9 +62,34 @@ export function ClubSelect() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-72 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <h1 className="font-display text-4xl font-bold leading-tight">Wähle deinen Verein</h1>
-      <p className="mt-1 text-mut">
-        Von der untersten Kreisklasse bis zur Bundesliga, in jedem Bundesland: Starte ganz unten und arbeite dich hoch – oder übernimm gleich einen Profiklub.
-      </p>
+      {scenario ? (
+        <Card className="mt-3 grid gap-1">
+          <div className="text-xs font-semibold uppercase tracking-wide text-mut">Szenario · {DIFFICULTY_LABEL[opts.difficulty]}</div>
+          <div className="font-display text-xl font-bold">{scenario.title}</div>
+          <p className="text-sm">{scenario.goal(opts.difficulty)}</p>
+          <p className="text-sm text-mut">
+            Start: {scenario.start} · Zeit: {scenario.seasons[opts.difficulty]} {scenario.seasons[opts.difficulty] === 1 ? 'Saison' : 'Saisons'}
+          </p>
+          <button className="min-h-10 justify-self-start text-sm font-semibold text-club" onClick={() => go('szenarien')}>
+            Anderes Szenario
+          </button>
+        </Card>
+      ) : (
+        <>
+          <p className="mt-1 text-mut">
+            Von der untersten Kreisklasse bis zur Bundesliga, in jedem Bundesland: Starte ganz unten und arbeite dich hoch – oder übernimm gleich einen Profiklub.
+          </p>
+          <div className="mt-4 grid gap-1">
+            <Segmented
+              label="Schwierigkeitsgrad"
+              value={DIFFICULTY_LABEL[opts.difficulty]}
+              options={DIFFICULTIES.map((d) => DIFFICULTY_LABEL[d])}
+              onChange={(l) => setDifficulty(DIFFICULTIES.find((d) => DIFFICULTY_LABEL[d] === l)!)}
+            />
+            <p className="text-xs text-mut">{DIFFICULTY_TEXT[opts.difficulty]}</p>
+          </div>
+        </>
+      )}
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1">
@@ -97,7 +131,7 @@ export function ClubSelect() {
             }}
             className="min-h-11 rounded-xl border border-line bg-panel px-3 text-base"
           >
-            {setup.leagues.map((l) => (
+            {setup.leagues.filter((l) => !allowed || allowed.includes(l.level)).map((l) => (
               <option key={l.id} value={l.level}>
                 {l.level}. {l.name}
               </option>

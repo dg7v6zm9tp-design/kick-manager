@@ -11,6 +11,7 @@ import { changeMorale, moraleOf, MORALE_DEFAULT, NEW_SIGNING } from './morale'
 import { createRng, hashSeed, type Rng } from './rng'
 import { leagueById, playerName, squadOf, teamById, userLeague, winterBreak } from './query'
 import { formatMoney, roundMoney, roundSalary, salaryFor } from './value'
+import { signingRule } from './scenariorules'
 
 export const MIN_SQUAD = 18
 export const MAX_SQUAD = 30
@@ -80,6 +81,8 @@ export function newSalary(p: Player, years?: number): number {
 export function buyBlocker(state: GameState, p: Player, cost: number, years?: number): string | null {
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
   if (p.teamId === state.userTeamId) return 'Der Spieler gehört bereits zu deinem Kader.'
+  const rule = signingRule(state)
+  if (rule) return rule
   if (p.loan) return 'Leihspieler sind nicht zu verkaufen.'
   const pre = preSigned(state, p.id)
   if (pre) return `${playerName(p)} hat bereits einen Vorabvertrag bei ${teamById(state, pre.toId).name} unterschrieben.`

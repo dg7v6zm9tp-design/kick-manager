@@ -28,6 +28,7 @@ import { openTrial } from '../engine/youth'
 import { useGame } from '../store/game'
 import { DerbyHeat } from '../components/RivalsCard'
 import { derbyOf, derbyRecord, recordText } from '../engine/rivals'
+import { ScenarioCard } from '../components/ScenarioCard'
 
 export function Dashboard() {
   const game = useGame((s) => s.game)!
@@ -171,6 +172,7 @@ export function Dashboard() {
         </Card>
         {report && <MatchReportSheet game={game} match={report} onClose={() => setReportId(null)} />}
 
+        <ScenarioCard game={game} />
         {potm && <PotmCard />}
         <YouthTickerCard game={game} onOpen={() => go('jugend')} />
       </div>

@@ -15,6 +15,7 @@ import { askingPrice, isDetailed, MAX_SQUAD, MIN_SQUAD, newSalary, nextShirt, pr
 import { careerLine } from './stats'
 import { roundMoney } from './value'
 import { teamRating } from './world'
+import { signingRule } from './scenariorules'
 
 /** Leihgebühr beim Ausleihen: Anteil des Marktwerts für eine ganze Saison */
 export const LOAN_FEE_SHARE = 0.08
@@ -95,6 +96,8 @@ export function loanInTerms(state: GameState, p: Player): LoanInTerms {
 /** Warum der Spieler nicht ausgeliehen werden kann (oder null) */
 export function loanInBlocker(state: GameState, p: Player, withOption = false): string | null {
   if (!transferWindow(state).open) return 'Das Transferfenster ist geschlossen.'
+  const rule = signingRule(state)
+  if (rule) return rule
   if (!p.teamId || p.teamId === state.userTeamId) return 'Ausleihen geht nur bei anderen Vereinen.'
   if (p.loan) return 'Der Spieler ist selbst nur ausgeliehen.'
   if (preSigned(state, p.id)) return 'Er hat bereits einen Vorabvertrag für die neue Saison unterschrieben.'

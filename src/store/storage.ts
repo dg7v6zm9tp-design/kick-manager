@@ -2,6 +2,7 @@
 // localStorage (privater Modus, eingebettete Seite) läuft das Spiel weiter,
 // nur ohne automatisches Speichern.
 import { parseSave, saveMeta, SaveError, serializeSave, type SaveMeta } from '../engine/save'
+import { emptyProgress, parseProgress, type ScenarioProgress } from '../engine/scenarioprogress'
 import type { GameState } from '../types'
 
 export const SLOTS = [1, 2, 3] as const
@@ -117,5 +118,31 @@ export function loadActive(): { slot: SlotId; state: GameState } | null {
   } catch (e) {
     if (e instanceof SaveError) return null
     return null
+  }
+}
+
+// ------------------------------------------------ Szenarien (spielstandübergreifend)
+
+const SCENARIO_KEY = `${PREFIX}szenarien`
+
+/** Fortschritt der Szenarien über alle Spielstände (eigener Schlüssel, nicht im Spielstand) */
+export function readScenarioProgress(): ScenarioProgress {
+  const s = ls()
+  if (!s) return emptyProgress()
+  try {
+    const raw = s.getItem(SCENARIO_KEY)
+    return raw ? parseProgress(JSON.parse(raw)) : emptyProgress()
+  } catch {
+    return emptyProgress()
+  }
+}
+
+export function writeScenarioProgress(progress: ScenarioProgress): void {
+  const s = ls()
+  if (!s) return
+  try {
+    s.setItem(SCENARIO_KEY, JSON.stringify(progress))
+  } catch {
+    // voller Speicher: Fortschritt bleibt im Speicher der Sitzung
   }
 }

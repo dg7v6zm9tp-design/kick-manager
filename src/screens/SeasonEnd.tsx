@@ -24,6 +24,7 @@ import { ACHIEVEMENTS } from '../engine/achievements'
 import { reputation } from '../engine/reputation'
 import { XiPitch } from './Stats'
 import { secondOf, secondSquad, U23_MAX } from '../engine/second'
+import { scenarioById } from '../engine/scenarios'
 
 export function SeasonEnd() {
   const game = useGame((s) => s.game)!
@@ -291,6 +292,11 @@ function JobOffers({ game, switched, onTake }: { game: GameState; switched: bool
       <p className="text-sm text-mut">
         {game.gameOver ? 'Diese Vereine möchten dich als Trainer verpflichten.' : 'Du kannst bleiben – oder zur neuen Saison wechseln.'}
       </p>
+      {game.scenario?.status === 'laeuft' && !game.gameOver && (
+        <p className="rounded-xl bg-panel2 px-3 py-2 text-sm" role="note">
+          <span aria-hidden>⚠ </span>Ein Wechsel beendet das Szenario „{scenarioById(game.scenario.id)?.title}“ als gescheitert.
+        </p>
+      )}
       <ul className="grid gap-2">
         {game.jobOffers.map((o) => {
           const team = teamById(game, o.teamId)

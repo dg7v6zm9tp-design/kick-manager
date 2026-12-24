@@ -1021,6 +1021,10 @@ export interface GameState {
   second?: SecondTeam
   /** Auslandsscouting */
   abroad?: AbroadState
+  /** Schwierigkeitsgrad (fehlt = normal) */
+  difficulty?: Difficulty
+  /** Szenario dieser Karriere */
+  scenario?: ScenarioRun
   derbyAnnounced?: string
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
@@ -1292,6 +1296,31 @@ export interface PrivateLife {
 }
 
 /** Bilanz in Derbys gegen einen Rivalen */
+/** Schwierigkeitsgrad einer Karriere */
+export type Difficulty = 'leicht' | 'normal' | 'schwer'
+
+/** Laufendes Szenario (Herausforderung) dieser Karriere */
+export interface ScenarioRun {
+  /** Szenario (src/engine/scenarios.ts) */
+  id: string
+  /** eindeutig je Karriere: für den spielstandübergreifenden Fortschritt */
+  runId: string
+  difficulty: Difficulty
+  /** Das Szenario gilt für diesen Verein */
+  clubId: string
+  clubName: string
+  startSeason: number
+  /** letzte erlaubte Saison (Nummer) */
+  deadline: number
+  status: 'laeuft' | 'geschafft' | 'gescheitert'
+  /** Saison, in der es entschieden wurde */
+  ended?: string
+  /** gebrauchte Saisons */
+  seasons?: number
+  /** Grund des Scheiterns */
+  reason?: string
+}
+
 /** Auslandsscouting */
 export type AbroadFocus = 'talente' | 'schnaeppchen' | 'verstaerkung'
 

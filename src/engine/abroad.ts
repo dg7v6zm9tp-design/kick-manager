@@ -20,6 +20,7 @@ import { staffLevel } from './staff'
 import { MAX_SQUAD, movePlayer, transferWindow, type TransferResult } from './transfers'
 import { formatMoney, playerValue, roundMoney, roundSalary, salaryFor } from './value'
 import { levelMean } from './world'
+import { signingRule } from './scenariorules'
 
 export const FOCUS_LABEL: Record<AbroadFocus, string> = {
   talente: 'Talente',
@@ -271,6 +272,8 @@ export function abroadNewSeason(state: GameState, ids: IdSource): string[] {
 
 export function signAbroadBlocker(state: GameState, f: AbroadFind | undefined): string | null {
   if (!f) return 'Der Spieler ist nicht mehr zu haben.'
+  const rule = signingRule(state)
+  if (rule) return rule
   const w = transferWindow(state)
   if (!w.open) return `Wechsel nur im Transferfenster. ${w.label}`
   if (squadOf(state, state.userTeamId).length >= MAX_SQUAD) return `Dein Kader ist voll (max. ${MAX_SQUAD} Spieler).`

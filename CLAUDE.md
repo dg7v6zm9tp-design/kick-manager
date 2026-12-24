@@ -354,7 +354,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 160 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 162 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der
@@ -404,6 +404,23 @@ Transfers, Live-Ticker.
   einem Spieltag, Schätzspanne −2. Bei einem Jobwechsel bleibt der Stab beim Verein.
   Jugendtrainer (60 % Gehalt): je Stufe 25 % Chance auf +1 Stärke je Talent und Saison,
   Jugendteams +1 (Liga und Wettbewerbe).
+- Szenarien und Schwierigkeitsgrade (src/engine/scenarios.ts): state.difficulty
+  (leicht/normal/schwer) wirkt auf Startkapital (×1,5/×0,6), Verluste an
+  Vorstandsvertrauen (×0,6/×1,4, boardAfterMatch) und die Mannschaftsstärke im Spiel
+  (cohesion ×1,04/×0,96 in buildMatchSide). 13 Szenarien mit Startbedingung
+  (Spielklassen, Rang in der Liga), Setup (Schulden, Investor, Punktabzug …), Ziel und
+  Frist je Schwierigkeit; state.scenario (ScenarioRun) hält Verein, Frist und Status.
+  checkScenario läuft nach jedem Spieltag (vor den Erfolgen), zum Saisonstart und beim
+  Jobwechsel: geschafft, sobald check() done meldet; gescheitert bei Frist, Entlassung,
+  Vereinswechsel oder check().failed. Danach geht die Karriere frei weiter.
+  Regel „Nur Eigengewächse“ in src/engine/scenariorules.ts (signingRule, ohne Importe),
+  geprüft in buyBlocker, loanInBlocker, preContractBlocker und signAbroadBlocker.
+  Spielstandübergreifender Fortschritt (src/engine/scenarioprogress.ts) liegt unter
+  dem eigenen Schlüssel `kick-manager:szenarien` (src/store/storage.ts), NICHT im
+  Spielstand: je Versuch (runId = seed:szenario:schwierigkeit) ein Eintrag, Status
+  steigt nur (laeuft → gescheitert → geschafft). Sterne 1/2/3 je bestem
+  Schwierigkeitsgrad, Gesamtfortschritt mit Rängen. Der Store gleicht nach jeder
+  Änderung von game.scenario ab.
 - Auslandsscouting (src/engine/abroad.ts, Länder in src/data/abroad.ts): Reisen kosten
   0,4 % der Wirtschaftskraft × Länderfaktor (Ledger 'scouting'), dauern 2–5 Spieltage
   (Chefscout ab Stufe 2: −1), gleichzeitig 1 + Chefscout-Stufe. Schwerpunkt Talente /

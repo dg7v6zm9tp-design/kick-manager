@@ -27,6 +27,7 @@ import {
   type TransferResult,
 } from './transfers'
 import { formatMoney, roundSalary, salaryFor } from './value'
+import { signingRule } from './scenariorules'
 
 /** Grundchance je Ligaspieltag, dass sich ein KI-Verein für einen eigenen Auslaufenden meldet */
 export const PRE_INTEREST_CHANCE = 0.04
@@ -113,6 +114,8 @@ export function preContractFee(p: Player): number {
 /** Prüft ein Angebot für einen Vorabvertrag. Fehlermeldung oder null. */
 export function preContractBlocker(state: GameState, p: Player, years: number, salary?: number): string | null {
   if (state.gameOver) return 'Du bist derzeit ohne Verein.'
+  const rule = signingRule(state)
+  if (rule) return rule
   const reason = preContractEligibility(state, p)
   if (reason) return reason
   if (!preContractPhase(state)) return `Vorabverträge sind ab der Winterpause möglich (nach dem ${winterBreak(state)}. Spieltag).`

@@ -45,6 +45,7 @@ import { staffLevel, youthCoachGrowth } from './staff'
 import { LEGEND_MIN_APPS } from './legends'
 import { closeSecondSeason, newSecondSeason, secondPractice, U23_AGE, U23_PRACTICE_CHANCE, U23_REGULAR } from './second'
 import { abroadNewSeason } from './abroad'
+import { checkScenario } from './scenarios'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -517,6 +518,7 @@ export function startNewSeason(prev: GameState): GameState {
   state.preview = makePreview(state)
   push(previewNews(state, state.preview), 'info')
 
+  checkScenario(state)
   unlockAchievements(state)
   state.rngState = rng.getState()
   generateIncomingOffers(state)

@@ -45,6 +45,7 @@ import { payDividends, privateMatchday } from './privatelife'
 import { announceDerby, derbyCrowd } from './rivals'
 import { advanceSecond } from './second'
 import { abroadMatchday } from './abroad'
+import { boardAfterMatch, checkScenario, DIFFICULTY_FORM, difficultyOf } from './scenarios'
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -185,6 +186,8 @@ export function buildMatchSide(state: GameState, teamId: string, opponentId: str
     mods.injury = (mods.injury ?? 1) * physioInjury(staffLevel(state, 'physio')) * trainingStage(state).injury
     // Volles Haus trägt die Mannschaft
     if (isHome && fullHouse(state, teamId, opponentId)) mods.cohesion = (mods.cohesion ?? 1) * FULL_HOUSE_BONUS
+    // Schwierigkeitsgrad
+    mods.cohesion = (mods.cohesion ?? 1) * DIFFICULTY_FORM[difficultyOf(state)]
     return { teamId, tactics: team.tactics, lineup, bench: chooseBench(squad, lineup), players: squad, mods, ...(team.roles ? { roles: team.roles } : {}) }
   }
   const tactics = aiTactics(squad, squadStrength(squad), teamRating(state, opponentId), isHome, rng)
@@ -272,6 +275,7 @@ export function playMatchday(prev: GameState, finished: Record<string, MatchStat
   const state = structuredClone(prev)
   const rng = createRng(state.rngState)
   advance(state, finished, rng)
+  checkScenario(state)
   unlockAchievements(state)
   state.rngState = rng.getState()
   return state
@@ -335,7 +339,7 @@ function playUserMatchday(state: GameState, md: Match[], finished: Record<string
       const minutes = minutesPlayed(ms)
       userGame = { minutes, grades, outcome: o!, opponentId: atHome ? away.id : home.id, matchday: league.played + 1 }
       const before = state.boardConfidence
-      state.boardConfidence = confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds)
+      state.boardConfidence = boardAfterMatch(state, before, confidenceAfterMatch(before, o === 'S' ? 3 : o === 'U' ? 1 : 0, state.season.objective, size, rounds))
       fansAfterLeagueMatch(state, {
         own: atHome ? res.homeGoals : res.awayGoals,
         opp: atHome ? res.awayGoals : res.homeGoals,

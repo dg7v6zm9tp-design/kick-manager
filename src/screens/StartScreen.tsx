@@ -5,6 +5,7 @@ import { Stadium } from '../components/Stadium'
 import { Button } from '../components/ui'
 import { useGame } from '../store/game'
 import { listSlots } from '../store/storage'
+import { overallProgress } from '../engine/scenarioprogress'
 
 export function StartScreen() {
   const newSetup = useGame((s) => s.newSetup)
@@ -13,6 +14,7 @@ export function StartScreen() {
   const [panel, setPanel] = useState<'laden' | 'import' | null>(null)
   const hasSaves = listSlots().some((s) => s.meta)
   const team = game?.teams.find((t) => t.id === game.userTeamId)
+  const total = overallProgress(useGame((s) => s.scenarioProgress))
 
   return (
     <div className="flex min-h-full flex-col">
@@ -42,6 +44,14 @@ export function StartScreen() {
           )}
           <Button variant={game ? 'ghost' : 'primary'} onClick={() => newSetup()} className="min-h-12 text-lg">
             Neues Spiel
+          </Button>
+          <Button variant="ghost" onClick={() => go('szenarien')} className="min-h-12">
+            <span className="grid leading-tight">
+              <span>Szenarien</span>
+              <span className="text-xs font-normal text-mut num">
+                {total.title} · {total.stars} von {total.max} Sternen
+              </span>
+            </span>
           </Button>
           <div className="grid grid-cols-2 gap-3">
             <Button variant="ghost" disabled={!hasSaves} aria-expanded={panel === 'laden'} onClick={() => setPanel(panel === 'laden' ? null : 'laden')}>

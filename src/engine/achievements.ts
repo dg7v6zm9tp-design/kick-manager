@@ -641,6 +641,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'fanliebling', group: 'Verein', title: 'Fanliebling', text: 'Bringe die Fanstimmung auf 90.', done: (s) => !s.gameOver && s.stats.matches > 0 && fansOf(s).mood >= 90 },
 
   // Karriere
+  { id: 'szenario', group: 'Karriere', title: 'Mission erfüllt', text: 'Schaffe ein Szenario.', done: (s) => s.scenario?.status === 'geschafft' },
+  {
+    id: 'szenario-schwer',
+    group: 'Karriere',
+    title: 'Ohne Netz',
+    text: 'Schaffe ein Szenario auf dem Schwierigkeitsgrad Schwer.',
+    done: (s) => s.scenario?.status === 'geschafft' && s.scenario.difficulty === 'schwer',
+  },
   { id: 'spiele-100', group: 'Karriere', title: 'Hundert', text: 'Bestreite 100 Pflichtspiele als Trainer.', ...counter((s) => s.stats.matches, 100) },
   { id: 'spiele-500', group: 'Karriere', title: 'Fünfhundert', text: 'Bestreite 500 Pflichtspiele als Trainer.', ...counter((s) => s.stats.matches, 500) },
   { id: 'siege-100', group: 'Karriere', title: 'Siegertyp', text: 'Gewinne 100 Pflichtspiele.', ...counter((s) => s.stats.wins, 100) },

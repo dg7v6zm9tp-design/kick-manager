@@ -2,6 +2,8 @@
 import { create } from 'zustand'
 import { DEFAULT_REGION } from '../data/regions'
 import { createLeagueSetup, startCareer, type LeagueSetup } from '../engine/game'
+import { applyDifficulty, startScenario } from '../engine/scenarios'
+import { attemptOf, mergeAttempt, type ScenarioProgress } from '../engine/scenarioprogress'
 import { chooseSponsor, setTicket, startBuild } from '../engine/club'
 import { holdFanDay } from '../engine/fans'
 import { downgradeFacility, upgradeFacility } from '../engine/facilities'
@@ -38,7 +40,7 @@ import {
   signFreeAgent,
   type TransferResult,
 } from '../engine/transfers'
-import type { AbroadFocus, AcademyDept, CoachTerms, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Position, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
+import type { AbroadFocus, Difficulty, AcademyDept, CoachTerms, CustomFormation, FacilityKind, Formation, GameState, Instruction, Player, Position, Pressing, PlayStyle, RoleKey, Side, StaffRole, Tactics, Team, TrainingFocus } from '../types'
 
 /** Paarung im Live-Modus (Liga oder Pokal) */
 export interface LiveFixture {
@@ -46,7 +48,7 @@ export interface LiveFixture {
   homeId: string
   awayId: string
 }
-import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
+import { deleteSlot, loadActive, readScenarioProgress, readSlot, writeScenarioProgress, writeSlot, type SlotId } from './storage'
 import { hireLegend } from '../engine/legends'
 import { disbandSecond, foundSecond, moveToFirst, moveToSecond } from '../engine/second'
 import { dropFind, recallScout, sendScout, signAbroad } from '../engine/abroad'
@@ -73,8 +75,9 @@ export type Screen =
   | 'trainer'
   | 'privat'
   | 'u23'
+  | 'szenarien'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23', 'szenarien']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 
@@ -102,6 +105,12 @@ export interface LiveState {
   guests: Record<string, Player>
 }
 
+export interface SetupOpts {
+  difficulty: Difficulty
+  /** Szenario (fehlt = freies Spiel) */
+  scenario?: string
+}
+
 export interface GameStore {
   game: GameState | null
   /** Speicherplatz des laufenden Spiels (null = nicht gespeichert) */
@@ -111,12 +120,18 @@ export interface GameStore {
   /** Zeitpunkt des letzten erfolgreichen Speicherns */
   savedAt: string | null
   setup: LeagueSetup | null
+  /** Optionen der Karriere, die gerade eingerichtet wird */
+  setupOpts: SetupOpts
+  /** Szenarien: Fortschritt über alle Spielstände */
+  scenarioProgress: ScenarioProgress
   screen: Screen
   ligaTab: LigaTab
   go: (screen: Screen) => void
   setLigaTab: (tab: LigaTab) => void
   /** Neues Ligensystem zur Vereinsauswahl erzeugen */
-  newSetup: (seed?: number, bezirk?: string) => void
+  newSetup: (seed?: number, bezirk?: string, opts?: SetupOpts) => void
+  /** Schwierigkeitsgrad der Karriere, die eingerichtet wird */
+  setDifficulty: (d: Difficulty) => void
   /** Karriere mit gewähltem Verein auf einem Speicherplatz starten */
   chooseClub: (teamId: string, managerName: string, slot: SlotId | null) => void
   /** Nach dem Saisonende in die nächste Saison wechseln */
@@ -241,18 +256,26 @@ export const useGame = create<GameStore>((set, get) => ({
   saveError: null,
   savedAt: null,
   setup: null,
+  setupOpts: { difficulty: 'normal' },
+  scenarioProgress: readScenarioProgress(),
   screen: 'start',
   ligaTab: 'tabelle',
   go: (screen) => set({ screen }),
   setLigaTab: (ligaTab) => set({ ligaTab }),
-  newSetup: (seed, bezirk) => {
+  newSetup: (seed, bezirk, opts) => {
     const s = seed ?? Math.floor(Math.random() * 0xffffffff)
-    set({ setup: createLeagueSetup(s, bezirk ?? get().setup?.bezirk ?? DEFAULT_REGION), screen: 'auswahl' })
+    // Ohne Angaben (Startbildschirm): freies Spiel
+    const setupOpts = opts ?? (seed === undefined && bezirk === undefined ? { difficulty: get().setupOpts.difficulty } : get().setupOpts)
+    set({ setup: createLeagueSetup(s, bezirk ?? get().setup?.bezirk ?? DEFAULT_REGION), setupOpts, screen: 'auswahl' })
   },
+  setDifficulty: (difficulty) => set({ setupOpts: { ...get().setupOpts, difficulty } }),
   chooseClub: (teamId, managerName, slot) => {
     const setup = get().setup
     if (!setup) return
+    const { scenario, difficulty } = get().setupOpts
     const game = startCareer(setup, teamId, managerName.trim() || 'Trainer')
+    if (scenario) startScenario(game, scenario, difficulty)
+    else applyDifficulty(game, difficulty)
     set({ game, slot, live: null, setup: null, screen: 'uebersicht' })
   },
   newSeason: () => {
@@ -513,7 +536,17 @@ export const useGame = create<GameStore>((set, get) => ({
 // Automatisch speichern, sobald sich der Spielstand ändert (u. a. nach jedem Spieltag).
 // Während eines Live-Spiels ändert sich der Spielstand nicht; gespeichert wird danach.
 useGame.subscribe((s, prev) => {
-  if (!s.game || s.game === prev.game || !s.slot) return
+  if (!s.game || s.game === prev.game) return
+  // Szenario-Fortschritt gilt über alle Spielstände
+  if (s.game.scenario && s.game.scenario !== prev.game?.scenario) {
+    const a = attemptOf(s.game, new Date().toISOString())
+    const merged = a ? mergeAttempt(s.scenarioProgress, a) : s.scenarioProgress
+    if (merged !== s.scenarioProgress) {
+      writeScenarioProgress(merged)
+      useGame.setState({ scenarioProgress: merged })
+    }
+  }
+  if (!s.slot) return
   const error = writeSlot(s.slot, s.game)
   if (error !== s.saveError || !error) useGame.setState(error ? { saveError: error } : { saveError: null, savedAt: new Date().toISOString() })
 })
