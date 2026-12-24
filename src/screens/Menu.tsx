@@ -72,6 +72,9 @@ export function Menu() {
           <Button variant="ghost" onClick={() => go('museum')}>
             Vereinsmuseum
           </Button>
+          <Button variant="ghost" onClick={() => go('chronik')}>
+            Vereinschronik
+          </Button>
           {!game.gameOver && (
             <>
               <Button variant="ghost" onClick={() => go('verein')}>

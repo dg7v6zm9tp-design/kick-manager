@@ -22,8 +22,9 @@ import { SCREENS, useGame, type Screen } from './store/game'
 import { PrivateScreen } from './screens/Private'
 import { SecondScreen } from './screens/Second'
 import { ScenariosScreen } from './screens/Scenarios'
+import { ChronicleScreen } from './screens/Chronicle'
 
-const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23']
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23', 'chronik']
 
 function readHash(): Screen | null {
   const h = location.hash.replace('#', '') as Screen
@@ -93,6 +94,7 @@ export default function App() {
           {effective === 'trainer' && <CoachProfile />}
           {effective === 'privat' && <PrivateScreen />}
           {effective === 'u23' && <SecondScreen />}
+          {effective === 'chronik' && <ChronicleScreen />}
         </Layout>
       )}
     </div>

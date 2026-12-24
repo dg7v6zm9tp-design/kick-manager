@@ -53,7 +53,7 @@ export function Layout({ children }: { children: ReactNode }) {
             const active =
               screen === id ||
               (id === 'markt' && screen === 'finanzen') ||
-              (id === 'gelaende' && (screen === 'verein' || screen === 'museum')) ||
+              (id === 'gelaende' && (screen === 'verein' || screen === 'museum' || screen === 'chronik')) ||
               (id === 'kader' && (screen === 'jugend' || screen === 'u23')) ||
               (id === 'liga' && screen === 'statistik')
             return (

@@ -404,6 +404,17 @@ Transfers, Live-Ticker.
   einem Spieltag, Schätzspanne −2. Bei einem Jobwechsel bleibt der Stab beim Verein.
   Jugendtrainer (60 % Gehalt): je Stufe 25 % Chance auf +1 Stärke je Talent und Saison,
   Jugendteams +1 (Liga und Wettbewerbe).
+- Vereinschronik (src/engine/chronicle.ts, Bildschirm 'chronik'): clubChronicle leitet
+  den Zeitstrahl ab aus Saisonbilanzen (Amtsantritt, Titel, Auf-/Abstieg, Pokal,
+  Europa, Torjäger ≥ 20, Punkterekord ≥ 60, Trennung/Wechsel), transferLog
+  (Rekordeinkauf/-verkauf ab 100 Tsd. € während der Amtszeit), Erfolgen (je Saison
+  zusammengefasst), Rekordspielen und dem Szenario. Was sich nicht ableiten lässt,
+  landet über addMilestone (src/engine/milestones.ts, ohne Importe) in
+  state.milestones (max. 400): Stadionausbau, Anlagen, Akademie, U23-Gründung,
+  Rückkehr einer Legende. Gewicht 1–3 für die Filter; shareSelection wählt die
+  Einträge fürs Bild. src/components/chronicleImage.ts zeichnet das PNG
+  (1080 × 1350, Canvas, Wappen als serialisiertes SVG); geteilt per Web Share API
+  mit Datei, sonst Download.
 - Szenarien und Schwierigkeitsgrade (src/engine/scenarios.ts): state.difficulty
   (leicht/normal/schwer) wirkt auf Startkapital (×1,5/×0,6), Verluste an
   Vorstandsvertrauen (×0,6/×1,4, boardAfterMatch) und die Mannschaftsstärke im Spiel

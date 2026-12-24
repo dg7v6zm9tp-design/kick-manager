@@ -13,6 +13,7 @@ import { createRng } from './rng'
 import { STAFF, STAFF_LEVELS, staffSalary, LEGEND_DISCOUNT } from './staff'
 import type { TransferResult } from './transfers'
 import { formatMoney, roundMoney } from './value'
+import { addMilestone } from './milestones'
 
 /** so viele Einsätze braucht ein Ehemaliger, um als Legende zurückzukommen */
 export const LEGEND_MIN_APPS = 40
@@ -131,6 +132,7 @@ export function hireLegend(prev: GameState, id: string, role: StaffRole): Transf
     legendSalary(state, a, role),
   )} pro Saison, ${Math.round(LEGEND_DISCOUNT * 100)} % unter Markt).${old ? ` ${old.name} verlässt den Verein.` : ''}`
   state.news.push(newsItem(state, text, 'info'))
+  addMilestone(state, { kind: 'spieler', title: `Rückkehr der Legende ${name}`, text: `als ${STAFF[role].label}`, weight: 2 })
   unlockAchievements(state)
   return { state, outcome: 'angenommen', message: text }
 }

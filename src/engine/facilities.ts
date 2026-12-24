@@ -10,6 +10,7 @@ import { book, sideShopBonus } from './finance'
 import { leagueById, newsItem, teamById, userLeague } from './query'
 import type { TransferResult } from './transfers'
 import { formatMoney, roundMoney } from './value'
+import { addMilestone } from './milestones'
 
 export interface FacilityStage {
   name: string
@@ -107,6 +108,7 @@ export function upgradeFacility(prev: GameState, kind: FacilityKind): TransferRe
   team.facilities = { ...team.facilities, [kind]: next }
   const text = `${FACILITY_LABEL[kind]} ausgebaut: ${def.name}.`
   state.news.push(newsItem(state, text, 'info'))
+  addMilestone(state, { kind: 'verein', title: `${FACILITY_LABEL[kind]}: ${def.name}`, weight: 1 })
   return { state, outcome: 'angenommen', message: `${text} Kosten ${formatMoney(cost)}.` }
 }
 

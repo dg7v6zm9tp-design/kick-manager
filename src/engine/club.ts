@@ -24,6 +24,7 @@ import type { TransferResult } from './transfers'
 import { roundMoney } from './value'
 import { levelDef } from './world'
 import { derbyCrowd } from './rivals'
+import { addMilestone } from './milestones'
 
 // ---------------------------------------------------------------- Stadion
 
@@ -137,6 +138,13 @@ function completeBuild(state: GameState): string {
   team.stadium.built = (team.stadium.built ?? 0) + b.seats
   state.stadiumBuild = null
   const what = b.newStadium ? 'Das neue Stadion ist fertig' : 'Der Stadionausbau ist fertig'
+  addMilestone(state, {
+    teamId: team.id,
+    kind: 'verein',
+    title: b.newStadium ? `Neues Stadion: ${team.stadium.name}` : `Stadionausbau: ${b.label}`,
+    text: `${team.stadium.capacity.toLocaleString('de-DE')} Plätze`,
+    weight: 2,
+  })
   return `${what}: ${team.stadium.name} fasst jetzt ${team.stadium.capacity.toLocaleString('de-DE')} Zuschauer.`
 }
 

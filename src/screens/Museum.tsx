@@ -4,7 +4,7 @@ import { PersonFace } from '../components/Face'
 import { IconTable } from '../components/Icons'
 import { PosBadge } from '../components/PlayerBits'
 import { PlayerSheet } from '../components/PlayerSheet'
-import { Card, Empty, Stat, Tabs, Title } from '../components/ui'
+import { Button, Card, Empty, Stat, Tabs, Title } from '../components/ui'
 import { clubLegends, clubPromotions, clubSeasons, clubTrophies, museumFacts, spanLabel, type LegendRow, type Trophy } from '../engine/museum'
 import { teamById } from '../engine/query'
 import { honorRoll, type HonorRow } from '../engine/graduates'
@@ -18,6 +18,7 @@ const KIND_LABEL: Record<Trophy['kind'], string> = { meister: 'Meister', pokal: 
 /** Titel, Aufstiege, Legenden und Chronik des eigenen Vereins */
 export function Museum() {
   const game = useGame((s) => s.game)!
+  const go = useGame((s) => s.go)
   const team = teamById(game, game.userTeamId)
   const facts = museumFacts(game, team.id)
   return (
@@ -36,6 +37,9 @@ export function Museum() {
           <Stat label="Aufstiege" value={facts.promotions} />
           <Stat label="Höchste Spielklasse" value={<span className="block text-xl leading-tight">{facts.highest?.league ?? '–'}</span>} />
         </div>
+        <Button variant="ghost" onClick={() => go('chronik')}>
+          Vereinschronik: alle Meilensteine als Zeitstrahl
+        </Button>
       </Card>
       <div className="grid content-start gap-4">
         <TrophyCard game={game} team={team} />
@@ -268,7 +272,7 @@ function ChronicleCard({ game, team }: { game: GameState; team: Team }) {
   const seasons = clubSeasons(game, team.id)
   return (
     <Card className="grid content-start gap-2">
-      <Title>Chronik</Title>
+      <Title>Saisonbilanzen</Title>
       {seasons.length === 0 ? (
         <p className="text-sm text-mut">Die Chronik beginnt mit dem ersten Saisonende.</p>
       ) : (

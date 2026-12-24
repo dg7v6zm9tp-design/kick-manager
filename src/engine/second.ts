@@ -22,6 +22,7 @@ import { MAX_SQUAD, MIN_SQUAD, nextShirt, type TransferResult } from './transfer
 import { formatMoney, roundMoney } from './value'
 import { levelMean } from './world'
 import { clubBaseName, youthLevelStrength } from './youth'
+import { addMilestone } from './milestones'
 
 export const U23_LEAGUE_ID = 'u23'
 /** Teams in der U23-Runde */
@@ -271,6 +272,7 @@ export function foundSecond(prev: GameState): TransferResult {
   else parts.push('Die U23 nimmt zur neuen Saison den Spielbetrieb auf; Spieler kannst du ihr schon jetzt zuteilen.')
   const text = parts.join(' ')
   state.news.push(newsItem(state, text, 'info'))
+  addMilestone(state, { kind: 'verein', title: 'Gründung der zweiten Mannschaft (U23)', weight: 2 })
   shiftFans(state, 1, 'Der Verein gründet eine U23')
   unlockAchievements(state)
   return { state, outcome: 'angenommen', message: text }

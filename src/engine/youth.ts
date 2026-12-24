@@ -24,6 +24,7 @@ import { levelMean, regionById } from './world'
 import { verbandById } from '../data/verbaende'
 import { formatMoney, playerValue, roundMoney, salaryFor } from './value'
 import { staffLevel, youthCoachBonus } from './staff'
+import { addMilestone } from './milestones'
 
 export const YOUTH_LEAGUE_ID = 'jugend'
 export const YOUTH_LEAGUE_SIZE = 10
@@ -716,6 +717,7 @@ export function upgradeAcademy(prev: GameState): TransferResult {
   const def = ACADEMY_LEVELS[next]
   if (cost > 0) book(state, club.id, -cost, 'akademie', `Ausbau ${toAcademy(def)}`)
   club.academy = next
+  addMilestone(state, { kind: 'verein', title: `Jugendakademie: ${ACADEMY_LEVELS[next].name}`, text: `${def.capacity} Plätze für Talente`, weight: next >= 3 ? 2 : 1 })
   let added = 0
   if (youthTeam(state)) {
     const rng = createRng(state.rngState)

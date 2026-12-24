@@ -1025,6 +1025,8 @@ export interface GameState {
   difficulty?: Difficulty
   /** Szenario dieser Karriere */
   scenario?: ScenarioRun
+  /** Meilensteine für die Vereinschronik (Stadion, Anlagen, Akademie …) */
+  milestones?: Milestone[]
   derbyAnnounced?: string
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
@@ -1296,6 +1298,19 @@ export interface PrivateLife {
 }
 
 /** Bilanz in Derbys gegen einen Rivalen */
+/** Meilenstein für die Vereinschronik */
+export interface Milestone {
+  season: number
+  /** gespielte Ligaspieltage */
+  matchday: number
+  teamId: string
+  kind: 'verein' | 'spieler'
+  title: string
+  text?: string
+  /** 3 = großer Meilenstein, 1 = Randnotiz */
+  weight: 1 | 2 | 3
+}
+
 /** Schwierigkeitsgrad einer Karriere */
 export type Difficulty = 'leicht' | 'normal' | 'schwer'
 
