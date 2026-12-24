@@ -42,6 +42,7 @@ import { bookShopSales, trainingStage } from './facilities'
 import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './world'
 import { ensureContract, extendIfExpiring, payCoachBonuses, paySeverance } from './coachcontract'
 import { payDividends, privateMatchday } from './privatelife'
+import { announceDerby, derbyCrowd } from './rivals'
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -254,7 +255,8 @@ export function attendanceFor(state: GameState, home: Team, away: Team, rng: Rng
   const place = (league && league.played > 0 && tablePlace(state, home.id)) || size / 2
   // Nachfrage (mit Preis des Gastgebers) schwankt etwas; mehr als das Stadion fasst, kommen nicht
   const demand = expectedAttendance(home, league?.level ?? 4, { place, size, awayRep: away.reputation, price: ticketFactor(state, home.id), capacity: Infinity })
-  const fans = Math.min(usableCapacity(state, home), demand * boost * fanCrowdFactor(state, home.id) * Math.max(0.5, 1 + rng.normal(0, 0.08)))
+  const derby = derbyCrowd(state, home.id, away.id)
+  const fans = Math.min(usableCapacity(state, home), demand * boost * derby * fanCrowdFactor(state, home.id) * Math.max(0.5, 1 + rng.normal(0, 0.08)))
   return fans >= 1000 ? Math.round(fans / 10) * 10 : Math.round(fans)
 }
 
@@ -486,6 +488,7 @@ export function advance(state: GameState, finished: Record<string, MatchState>, 
   for (const n of state.news.slice(firstNews)) n.matchday = league.played
   syncOtherLeagues(state, rng)
   for (const text of playYouthCups(state)) state.news.push(newsItem(state, text, 'info'))
+  announceDerby(state)
   coachesMatchday(state, rng)
   if (!state.gameOver) deliverScoutReports(state)
   if (isBreakRound(state)) internationalBreak(state)

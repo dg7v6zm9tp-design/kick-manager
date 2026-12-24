@@ -142,6 +142,12 @@ Transfers, Live-Ticker.
   Vereinen im Meisterpokal und den deutschen A-Junioren-Meister. Gegner existieren nur als Name und
   Stärke; Tore im Pokal zählen nicht für die Jugendstatistik. Titel bringen Ruf (cupReputation)
   und Erfolge. Jugendticker (youthTicker) auf der Übersicht.
+- Derbys (src/engine/rivals.ts, bekannte Derbys in src/data/derbies.ts, state.derbies): Rivalen aus
+  bekannten Derbys (Stufe 3), gleicher Stadt im Vereinsnamen (Stadtderby, mit zweiter Mannschaft
+  nur Stufe 1), Nachbarorten der Region bei Amateurvereinen (Abstand ≤ 2 in der Ortsliste, Stufe 2)
+  und gleichem Landesverband ab der 3. Liga aufwärts (Stufe 1). Wirkung je Stufe: +10 % Zuschauer
+  (auch für „volles Haus“), Fanreaktion ×(1 + 0,4 × Stufe), Vorstand ± Stufe. Bilanz und Statistik
+  in recordDerby (aus recordUserMatch, also auch im Pokal), Vorbericht vor Lokal- und großen Derbys.
 - Trainervertrag (src/engine/coachcontract.ts, state.coachContract): Gehalt nach Klasse und Ruf
   (COACH_SALARY, marketSalary), Laufzeit 1–4 Saisons, Prämien für Aufstieg, Titel und Saisonziel,
   Abfindung als Anteil der Restgehälter bei Entlassung. Verhandeln (negotiateContract): Forderung
@@ -348,7 +354,7 @@ Transfers, Live-Ticker.
   Entlassung während der Saison bekommt dein Verein sofort einen Nachfolger. Rangliste mit
   Ansichten Gesamt/Profis (Stufe 1–3)/Meine Liga/Verband, Titeln und ▲▼ durch die letzte Saison;
   Wechsel im Transferticker (Trainerkarussell) und als Meldung für Vereine der eigenen Liga.
-- Erfolge (src/engine/achievements.ts, 149 in zehn Gruppen) werden nach jedem Spieltag,
+- Erfolge (src/engine/achievements.ts, 153 in zehn Gruppen) werden nach jedem Spieltag,
   zum Saisonstart, beim Jobwechsel und beim Hochziehen geprüft; ohne Verein wird nichts
   freigeschaltet. Titel und Aufstiege zählen nur in Saisons ohne Entlassung; Saisonbilanzen
   (unbesiegt, Festung, Punkteschnitt, Überschuss) nur, wenn der Trainer alle Ligaspiele der

@@ -23,6 +23,7 @@ import { expectedPoints, tablePlace } from './table'
 import type { TransferResult } from './transfers'
 import { roundMoney } from './value'
 import { levelDef } from './world'
+import { derbyCrowd } from './rivals'
 
 // ---------------------------------------------------------------- Stadion
 
@@ -175,7 +176,10 @@ export function fullHouse(state: GameState, teamId: string, opponentId: string):
   const size = league.teamIds.length
   const place = league.played > 0 ? tablePlace(state, teamId) : size / 2
   const awayRep = state.teams.find((t) => t.id === opponentId)?.reputation
-  const demand = expectedAttendance(team, league.level, { place, size, awayRep, price: ticketFactor(state, teamId), capacity: Infinity }) * fanCrowdFactor(state, teamId)
+  const demand =
+    expectedAttendance(team, league.level, { place, size, awayRep, price: ticketFactor(state, teamId), capacity: Infinity }) *
+    fanCrowdFactor(state, teamId) *
+    derbyCrowd(state, teamId, opponentId)
   return demand >= usableCapacity(state, team) * FULL_HOUSE
 }
 

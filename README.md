@@ -18,7 +18,8 @@ Trainingsgelände, Jugendakademie (bis zu 75 Plätze, sechs Abteilungen wie Inte
 Ausbildungsentschädigung, Junioren-Pokal und Endrunden) und Fanshop ausbauen,
 fremde Spieler scouten und mit eigenen vergleichen, den Kaderetat des Vorstands zwischen Gehältern und Ablösen aufteilen, das Stadion
 mit jedem Aufstieg weiter ausbauen (bis zum Neubau mit 80.000 Plätzen in der Bundesliga), Eintrittspreise festlegen, ab der 3. Liga die Lizenzauflagen erfüllen (sonst drohen Punktabzug und Zwangsabstieg), einen Hauptsponsor wählen, Stadionname, Banden, Ärmel, Ausrüster, Trainingsanzug und VIP-Logen vermarkten, die Fans bei Laune halten
-(Stimmung, Publikumsliebling, Fantag, Proteste)
+(Stimmung, Publikumsliebling, Fantag, Proteste), in Derbys gegen feste Rivalen (Revierderby, Stadt- und Lokalderbys) mit
+mehr Zuschauern und eigener Derbybilanz bestehen
 und sich über Aufstiege und Jobangebote nach oben arbeiten – je größer der Ruf als Trainer,
 desto höher die Vereine, die anrufen (Trainerprofil mit Lebenslauf und Trainerrangliste; die anderen Trainer machen eigene
 Karrieren mit Entlassungen, Wechseln und Ruhestand im Trainerkarussell). Den eigenen Trainervertrag (Gehalt, Laufzeit, Prämien
@@ -29,7 +30,7 @@ alle Saisons (Bilanz, Rekorde, ewige Tabellen, Elf der Saison, Spieler des
 Spieltags, Karrieredaten, Entwicklungskurve je Spieler und je Spieltag, Spielerentwicklung zum Saisonende
 und über den Sommer, Saisonverlauf von Tabellenplatz,
 Kontostand, Zuschauern und Fanstimmung), ein Vereinsmuseum (Titel,
-Aufstiege, Chronik, Vereinslegenden) und 149 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
+Aufstiege, Chronik, Vereinslegenden) und 153 Erfolge mit Fortschrittsanzeige halten die Karriere fest. Vereinsnamen und
 -farben sind echt, Wappen selbst gezeichnet, alle Spieler erfunden – mit Namen aus
 37 Ländern (in der Bundesliga etwa die Hälfte Ausländer, in der Kreisliga wenige), jeder
 mit eigenem gezeichnetem Gesicht, das mit dem Alter Bart, graue Haare und Falten bekommt, und mit

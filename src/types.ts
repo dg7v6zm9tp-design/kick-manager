@@ -720,6 +720,12 @@ export interface ManagerStats {
   youthEuro?: number
   /** Trainerverträge mit mindestens marktüblichem Gehalt ausgehandelt */
   coachDeals?: number
+  /** Derbys gespielt und gewonnen, Saisons mit beiden Liga-Derbys gegen denselben Rivalen gewonnen */
+  derbies?: number
+  derbyWins?: number
+  derbyDoubles?: number
+  /** längste Serie ohne Derbyniederlage gegen einen Rivalen */
+  bestDerbyRun?: number
   /** eigene Spieler bei großen Turnieren */
   tournamentPlayers: number
 }
@@ -997,6 +1003,10 @@ export interface GameState {
   coachContract?: CoachContract
   /** Privatleben des Trainers: Konto, Immobilien, Aktien, Luxus */
   privateLife?: PrivateLife
+  /** Derbybilanzen je "eigener Verein:Gegner" */
+  derbies?: Record<string, DerbyRecord>
+  /** zuletzt angekündigtes Derby ("Saison:Spiel-ID") */
+  derbyAnnounced?: string
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
   /** Stufe der letzten Vorstandsmahnung zum Etat (für Meldungen ohne Wiederholung) */
@@ -1264,4 +1274,20 @@ export interface PrivateLife {
   log: PrivateEntry[]
   /** Summen der laufenden Saison nach Art */
   seasonSums?: Record<string, number>
+}
+
+/** Bilanz in Derbys gegen einen Rivalen */
+export interface DerbyRecord {
+  name: string
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  goalsFor: number
+  goalsAgainst: number
+  /** Spiele ohne Niederlage in Folge */
+  unbeaten?: number
+  last?: { season: number; own: number; opp: number; home: boolean; comp: string }
+  /** Ligasiege der Saison zu Hause und auswärts */
+  seasonWins?: { season: number; home: boolean; away: boolean; double?: boolean }
 }

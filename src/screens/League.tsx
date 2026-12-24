@@ -10,6 +10,7 @@ import { CupView } from './CupView'
 import { EuroView } from './EuroView'
 import { useGame, type LigaTab } from '../store/game'
 import type { GameState, League as LeagueT, Match } from '../types'
+import { derbyOf } from '../engine/rivals'
 
 export function League() {
   const game = useGame((s) => s.game)!
@@ -114,6 +115,7 @@ function Fixtures({ game, league, isOwn }: { game: GameState; league: LeagueT; i
           {league.matchdays[md].map((m) => (
             <div key={m.id}>
               <MatchLine game={game} match={m} onClick={m.result?.events ? () => setOpen(open === m.id ? null : m.id) : undefined} />
+              <DerbyTag game={game} match={m} />
               {open === m.id && <Goals game={game} match={m} />}
             </div>
           ))}
@@ -179,5 +181,17 @@ function Scorers({ game }: { game: GameState }) {
         </tbody>
       </table>
     </Card>
+  )
+}
+
+/** Derby-Hinweis unter einer Paarung */
+function DerbyTag({ game, match }: { game: GameState; match: Match }) {
+  const derby = derbyOf(game, match.homeId, match.awayId)
+  if (!derby) return null
+  return (
+    <div className="-mt-0.5 px-3 pb-1 text-center text-xs font-semibold text-draw">
+      <span aria-hidden>⚔ </span>
+      {derby.name}
+    </div>
   )
 }

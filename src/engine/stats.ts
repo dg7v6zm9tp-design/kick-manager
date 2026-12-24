@@ -6,6 +6,7 @@ import { AVERAGE_GRADE, averageGrade, formatGrade } from './grades'
 import { leagueById, playerName, squadOf, userLeague } from './query'
 import { leagueTable } from './table'
 import { senior } from './world'
+import { recordDerby } from './rivals'
 
 export function emptyStats(startLevel: number): ManagerStats {
   return {
@@ -215,6 +216,7 @@ export function recordUserMatch(state: GameState, m: UserMatch): 'S' | 'U' | 'N'
   if (m.penalties && m.penalties[0] > m.penalties[1]) s.shootoutWins++
   if (m.giantKill) s.giantKills++
   if (m.cupWin) s.cupWins++
+  recordDerby(state, { own: m.own, opp: m.opp, opponentId: m.opponentId, home: m.home, comp: m.comp, league: m.league })
   return outcome
 }
 

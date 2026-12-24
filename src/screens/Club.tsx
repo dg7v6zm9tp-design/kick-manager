@@ -10,6 +10,7 @@ import { STAFF, STAFF_LEVELS, STAFF_ROLES, staffBlocker, staffLevel, staffPayrol
 import { formatMoney, formatPrice } from '../engine/value'
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, SponsorDeal, StaffRole } from '../types'
+import { RivalsCard } from '../components/RivalsCard'
 
 const num = (x: number) => Math.round(x).toLocaleString('de-DE')
 const pct = (x: number) => `${Math.round(x * 100)} %`
@@ -24,6 +25,7 @@ export function Club() {
         <StadiumCard game={game} />
         <TicketCard game={game} />
         <FanCard game={game} />
+        {!game.gameOver && <RivalsCard game={game} />}
       </div>
       <div className="grid content-start gap-4">
         <SponsorCard game={game} />

@@ -10,6 +10,7 @@ import type { TransferResult } from './transfers'
 import { formatMoney, roundMoney } from './value'
 import { teamRating } from './world'
 import { youthIdsOf } from './youth'
+import { derbyMoodFactor, derbyOf } from './rivals'
 
 export const FAN_NEUTRAL = 60
 export const PROTEST_START = 25
@@ -95,10 +96,11 @@ export function matchMood(own: number, opp: number, ownRating: number, oppRating
 export function fansAfterLeagueMatch(state: GameState, m: { own: number; opp: number; opponentId: string; home: boolean }): void {
   if (state.gameOver) return
   const opp = teamById(state, m.opponentId)
-  let delta = matchMood(m.own, m.opp, teamRating(state, state.userTeamId), teamRating(state, m.opponentId))
+  const derby = derbyOf(state, state.userTeamId, m.opponentId)
+  let delta = matchMood(m.own, m.opp, teamRating(state, state.userTeamId), teamRating(state, m.opponentId)) * derbyMoodFactor(derby)
   const price = m.home ? (TICKET_MOOD[state.ticket] ?? 0) : 0
   delta += price
-  const word = m.own > m.opp ? 'Sieg' : m.own < m.opp ? 'Niederlage' : 'Remis'
+  const word = (derby ? 'Derby' : '') + (m.own > m.opp ? (derby ? 'sieg' : 'Sieg') : m.own < m.opp ? (derby ? 'niederlage' : 'Niederlage') : derby ? '-Remis' : 'Remis')
   const note = price > 0 ? ' · günstige Karten' : price < 0 ? ' · teure Karten' : ''
   shiftFans(state, delta, `${word} ${m.home ? 'gegen' : 'bei'} ${opp.shortName} (${m.own}:${m.opp})${note}`)
   const f = ensure(state)

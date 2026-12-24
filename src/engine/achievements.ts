@@ -225,6 +225,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'jokerbank', group: 'Spiele', title: 'Bank mit Biss', text: 'Deine Einwechselspieler treffen 15-mal.', ...counter((s) => s.stats.jokerGoals ?? 0, 15) },
   { id: 'mauer', group: 'Spiele', title: 'Die Mauer', text: 'Spiele in einer Saison 8-mal zu null in der Liga.', ...counter((s) => s.stats.cleanSheets, 8) },
   { id: 'zu-null-serie', group: 'Spiele', title: 'Bollwerk', text: 'Spiele 5 Ligaspiele in Folge zu null.', ...counter((s) => s.stats.bestCleanStreak ?? 0, 5) },
+  { id: 'derbysieger', group: 'Spiele', title: 'Derbysieger', text: 'Gewinne ein Derby.', done: (s) => (s.stats.derbyWins ?? 0) >= 1 },
+  { id: 'derbyheld', group: 'Spiele', title: 'Derbyheld', text: 'Gewinne 10 Derbys.', ...counter((s) => s.stats.derbyWins ?? 0, 10) },
+  { id: 'herr-der-stadt', group: 'Spiele', title: 'Herr der Stadt', text: 'Gewinne in einer Saison beide Ligaderbys gegen denselben Rivalen.', done: (s) => (s.stats.derbyDoubles ?? 0) >= 1 },
+  { id: 'derby-serie', group: 'Spiele', title: 'Angstgegner', text: 'Bleibe gegen einen Rivalen 5 Derbys in Folge ungeschlagen.', ...counter((s) => s.stats.bestDerbyRun ?? 0, 5) },
 
   // Saison
   {

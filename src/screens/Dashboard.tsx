@@ -26,6 +26,8 @@ import { TRAINING } from '../engine/training'
 import { formatMoney } from '../engine/value'
 import { openTrial } from '../engine/youth'
 import { useGame } from '../store/game'
+import { DerbyHeat } from '../components/RivalsCard'
+import { derbyOf, derbyRecord, recordText } from '../engine/rivals'
 
 export function Dashboard() {
   const game = useGame((s) => s.game)!
@@ -266,6 +268,8 @@ export function Dashboard() {
     const label = f.kind === 'pokal' ? `${f.cup.name} · ${f.round.name}` : f.kind === 'europa' ? `${f.comp.name} · ${EURO_DATES[f.index].name}` : `Spieltag ${f.match.matchday}`
     const bg = f.kind === 'pokal' ? 'bg-[#5a4a12]' : f.kind === 'europa' ? 'bg-[#182a63]' : 'bg-grass-dark'
     const oppStyle = expectedStyle(game, opp.id, m.homeId === opp.id && !neutral)
+    const derby = derbyOf(game, team.id, opp.id)
+    const derbyRec = derby ? derbyRecord(game, team.id, opp.id) : undefined
     const { odds, pending } = useNextMatchOdds(game)
     return (
       <section className={`overflow-hidden rounded-2xl ${bg}`}>
@@ -284,6 +288,16 @@ export function Dashboard() {
               <span className="font-display text-xl font-bold leading-tight">{away.name}</span>
             </div>
           </div>
+          {derby && (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-xl bg-black/25 px-3 py-2 text-center text-sm text-white">
+              <span className="font-bold">
+                <span aria-hidden>⚔ </span>
+                {derby.name}
+              </span>
+              <DerbyHeat derby={derby} light />
+              {derbyRec && <span className="text-xs text-white/80 num">Bilanz {recordText(derbyRec)}</span>}
+            </div>
+          )}
           <div className="mt-3 text-center text-sm text-white/80">
             {info} · spielt vermutlich {oppStyle}
           </div>
