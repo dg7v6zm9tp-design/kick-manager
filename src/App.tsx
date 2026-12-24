@@ -20,8 +20,9 @@ import { Museum } from './screens/Museum'
 import { CoachProfile } from './screens/Coach'
 import { SCREENS, useGame, type Screen } from './store/game'
 import { PrivateScreen } from './screens/Private'
+import { SecondScreen } from './screens/Second'
 
-const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat']
+const NEEDS_GAME: Screen[] = ['uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23']
 
 function readHash(): Screen | null {
   const h = location.hash.replace('#', '') as Screen
@@ -89,6 +90,7 @@ export default function App() {
           {effective === 'museum' && <Museum />}
           {effective === 'trainer' && <CoachProfile />}
           {effective === 'privat' && <PrivateScreen />}
+          {effective === 'u23' && <SecondScreen />}
         </Layout>
       )}
     </div>

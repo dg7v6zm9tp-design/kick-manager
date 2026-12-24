@@ -48,6 +48,7 @@ export interface LiveFixture {
 }
 import { deleteSlot, loadActive, readSlot, writeSlot, type SlotId } from './storage'
 import { hireLegend } from '../engine/legends'
+import { disbandSecond, foundSecond, moveToFirst, moveToSecond } from '../engine/second'
 
 export type TransferFeedback = Omit<TransferResult, 'state'>
 
@@ -70,8 +71,9 @@ export type Screen =
   | 'gelaende'
   | 'trainer'
   | 'privat'
+  | 'u23'
 
-export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat']
+export const SCREENS: Screen[] = ['start', 'auswahl', 'uebersicht', 'kader', 'taktik', 'spiel', 'liga', 'markt', 'finanzen', 'saisonende', 'menue', 'jugend', 'verein', 'statistik', 'museum', 'gelaende', 'trainer', 'privat', 'u23']
 
 export type LigaTab = 'tabelle' | 'spielplan' | 'torschuetzen' | 'pokal' | 'europa'
 
@@ -182,7 +184,12 @@ export interface GameStore {
   /** Vereinslegende in den Trainerstab holen */
   hireLegend: (id: string, role: StaffRole) => TransferFeedback
   // Nachwuchs und Scouting
-  promote: (playerId: string) => TransferFeedback
+  promote: (playerId: string, toSecond?: boolean) => TransferFeedback
+  /** Zweite Mannschaft (U23) */
+  foundSecond: () => TransferFeedback
+  disbandSecond: () => TransferFeedback
+  toSecond: (playerId: string) => TransferFeedback
+  toFirst: (playerId: string) => TransferFeedback
   releaseYouthPlayer: (playerId: string) => TransferFeedback
   /** Sichtungstag: einem Kandidaten einen Platz geben */
   signTrialCandidate: (index: number) => TransferFeedback
@@ -470,7 +477,11 @@ export const useGame = create<GameStore>((set, get) => ({
     if (res.state !== game) set({ game: res.state })
     return res.message
   },
-  promote: (playerId) => applyTransfer(set, get, (g) => promoteYouth(g, playerId)),
+  promote: (playerId, toSecond = false) => applyTransfer(set, get, (g) => promoteYouth(g, playerId, toSecond)),
+  foundSecond: () => applyTransfer(set, get, (g) => foundSecond(g)),
+  disbandSecond: () => applyTransfer(set, get, (g) => disbandSecond(g)),
+  toSecond: (playerId) => applyTransfer(set, get, (g) => moveToSecond(g, playerId)),
+  toFirst: (playerId) => applyTransfer(set, get, (g) => moveToFirst(g, playerId)),
   releaseYouthPlayer: (playerId) => applyTransfer(set, get, (g) => releaseYouth(g, playerId)),
   signTrialCandidate: (index) => applyTransfer(set, get, (g) => signTrial(g, index)),
   setDept: (id, build) => applyTransfer(set, get, (g) => (build ? buildDept(g, id) : closeDept(g, id))),

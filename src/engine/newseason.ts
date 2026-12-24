@@ -8,7 +8,7 @@ import { seasonLabel } from './game'
 import { generateFreeAgents, generatePlayer, type IdSource } from './generator'
 import { bestFormation, repairLineup } from './lineup'
 import { applyTransition } from './promotion'
-import { leagueById, leagueOf, playerName, squadOf, teamById, userLeague } from './query'
+import { clubPlayers, leagueById, leagueOf, playerName, squadOf, teamById, userLeague } from './query'
 import { createRng, type Rng } from './rng'
 import { createCups, cupDrawNews, rememberCupWinners } from './cup'
 import { createEuro, driftEuroRatings, germanEntrants } from './euro'
@@ -43,6 +43,7 @@ import { budgetFor, levelMean, POOL_EXTERN, scheduleLeagues, senior, syncDetail,
 import { privateNewSeason } from './privatelife'
 import { staffLevel, youthCoachGrowth } from './staff'
 import { LEGEND_MIN_APPS } from './legends'
+import { closeSecondSeason, newSecondSeason, secondPractice, U23_AGE, U23_PRACTICE_CHANCE, U23_REGULAR } from './second'
 
 /** Ab diesem Alter denken Spieler ans Karriereende */
 export const RETIRE_FROM = 34
@@ -233,6 +234,7 @@ export function startNewSeason(prev: GameState): GameState {
   const academy = academyLevel(state)
   // Spielzeit zählt: wer in der Jugend kaum spielte, stockt und geht vielleicht (eigener Zufall)
   const care = createRng(`akademie:${state.seed}:${state.season.number}`)
+  const u23care = createRng(`u23-entwicklung:${state.seed}:${state.season.number}`)
   const benched = new Set(sameClub ? youthSquad(state).filter((p) => isBenched(state, p)).map((p) => p.id) : [])
   const athletics = hasDept(state, 'athletik')
   const keeperSchool = hasDept(state, 'torwart')
@@ -242,8 +244,16 @@ export function startNewSeason(prev: GameState): GameState {
     // Einsätze während einer Leihe zählen für die Entwicklung
     const loanApps = loans.practice.get(p.id)
     if (loanApps !== undefined) p.stats.apps = Math.max(p.stats.apps, loanApps)
+    // ebenso Einsätze in der eigenen U23
+    const practice = secondPractice(state, p)
+    if (practice > 0) p.stats.apps = Math.max(p.stats.apps, practice)
     const before = p.strength
     developPlayer(p, rng)
+    if (practice >= U23_REGULAR && p.age - 1 <= U23_AGE && p.strength < p.potential && u23care.chance(U23_PRACTICE_CHANCE)) {
+      // Spielpraxis in der U23
+      p.strength++
+      p.marketValue = playerValue(p)
+    }
     if (p.teamId === userId && !state.gameOver && p.strength > before) {
       state.stats.bestGrowth = Math.max(state.stats.bestGrowth ?? 0, p.strength - before)
       if (before < WORLD_CLASS && p.strength >= WORLD_CLASS) state.stats.worldClass = (state.stats.worldClass ?? 0) + 1
@@ -285,7 +295,7 @@ export function startNewSeason(prev: GameState): GameState {
   // 6. Verträge: 0 = lief mit dieser Saison aus
   const squadTeams = state.teams.filter((t) => withSquad.has(t.id) && !t.youthOf)
   for (const team of squadTeams) {
-    const squad = squadOf(state, team.id)
+    const squad = clubPlayers(state, team.id)
     const median = [...squad].map((p) => p.strength).sort((a, b) => a - b)[Math.floor(squad.length / 2)] ?? 0
     for (const p of squad) {
       if (p.contractYears > 0) {
@@ -416,6 +426,8 @@ export function startNewSeason(prev: GameState): GameState {
 
   // 13. Neue Saison mit Spielplänen und Saisonziel
   const number = state.season.number + 1
+  // U23: Abschluss vor dem Spielplan (eigener Zufall, die Runde wird neu angelegt)
+  for (const text of closeSecondSeason(state)) userNews.push({ text, kind: 'info' })
   scheduleLeagues(state.leagues, rng, ids)
   state.season = { number, label: seasonLabel(number), played: 0, objective: { targetPlace: 1, label: '' } }
   state.season.objective = objectiveFor(state, userId)
@@ -425,6 +437,7 @@ export function startNewSeason(prev: GameState): GameState {
   state.etatWarning = 0
   delete state.etatGrace
   const youthNews = setupYouth(state, ids, (ls, r) => scheduleLeagues(ls, r, ids))
+  youthNews.push(...newSecondSeason(state, ids))
   const scoutNews = renewYouthScout(state)
   const academyNews = payAcademyUpkeep(state)
   const dealNews = payYouthDeals(state)

@@ -40,6 +40,7 @@ import {
 import { useGame, type TransferFeedback } from '../store/game'
 import type { GameState, League, Match, Player, TrialCandidate, YouthGroup } from '../types'
 import { sortPlayers } from './Squad'
+import { secondOf, secondSquad, U23_MAX } from '../engine/second'
 
 type Tab = 'kader' | 'sichtung' | 'akademie' | 'liga'
 
@@ -190,7 +191,7 @@ export function Youth() {
         view === 'Tabelle' &&
         (league ? (
           <Card className="px-2">
-            <LeagueTable game={game} rows={table} />
+            <LeagueTable game={game} rows={table} highlight={team?.id} />
           </Card>
         ) : (
           <Card>
@@ -281,6 +282,11 @@ function YouthActions({ game, player }: { game: GameState; player: Player }) {
       {!young && (
         <Button disabled={full} onClick={() => setFb(promote(player.id))}>
           In den Kader hochziehen
+        </Button>
+      )}
+      {!young && secondOf(game) && (
+        <Button variant="ghost" disabled={secondSquad(game).length >= U23_MAX} onClick={() => setFb(promote(player.id, true))}>
+          In die U23 hochziehen ({secondSquad(game).length}/{U23_MAX})
         </Button>
       )}
       <Button variant="ghost" onClick={() => setFb(releaseYouthPlayer(player.id))}>
@@ -486,7 +492,7 @@ function YouthScouting({ game }: { game: GameState }) {
 }
 
 /** Spiele eines eigenen Jugendteams mit Torschützen */
-function YouthMatches({ game, league, teamId }: { game: GameState; league: League; teamId: string }) {
+export function YouthMatches({ game, league, teamId }: { game: GameState; league: League; teamId: string }) {
   const [open, setOpen] = useState<string | null>(null)
   const matches = league.matchdays.flat().filter((m) => m.homeId === teamId || m.awayId === teamId)
   if (matches.length === 0) return <Card><Empty>Noch keine Spiele angesetzt.</Empty></Card>
@@ -496,7 +502,7 @@ function YouthMatches({ game, league, teamId }: { game: GameState; league: Leagu
         {matches.map((m, i) => (
           <div key={m.id}>
             <div className="px-3 pt-1 text-xs text-mut">{i + 1}. Spieltag</div>
-            <MatchLine game={game} match={m} onClick={m.result?.events?.length ? () => setOpen(open === m.id ? null : m.id) : undefined} />
+            <MatchLine game={game} match={m} highlight={teamId} onClick={m.result?.events?.length ? () => setOpen(open === m.id ? null : m.id) : undefined} />
             {open === m.id && <YouthGoals game={game} match={m} />}
           </div>
         ))}

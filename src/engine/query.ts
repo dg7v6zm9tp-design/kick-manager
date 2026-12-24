@@ -7,7 +7,13 @@ export function teamById(state: Pick<GameState, 'teams'>, id: string): Team {
   return t
 }
 
+/** Kader eines Vereins (ohne Spieler der eigenen U23, siehe src/engine/second.ts) */
 export function squadOf(state: Pick<GameState, 'players'>, teamId: string): Player[] {
+  return Object.values(state.players).filter((p) => p.teamId === teamId && p.u23 !== teamId)
+}
+
+/** Alle Spieler eines Vereins, auch die der U23 (Verträge, Gehälter) */
+export function clubPlayers(state: Pick<GameState, 'players'>, teamId: string): Player[] {
   return Object.values(state.players).filter((p) => p.teamId === teamId)
 }
 

@@ -43,6 +43,7 @@ import { FIXED_DOWN, levelDef, LOWEST_LEVEL, POOL_EXTERN, teamRating } from './w
 import { ensureContract, extendIfExpiring, payCoachBonuses, paySeverance } from './coachcontract'
 import { payDividends, privateMatchday } from './privatelife'
 import { announceDerby, derbyCrowd } from './rivals'
+import { advanceSecond } from './second'
 
 // ---------------------------------------------------------------- Abfragen
 
@@ -451,6 +452,7 @@ export function syncOtherLeagues(state: GameState, rng: Rng): void {
     if (l.id === own.id) continue
     const target = own.played >= rounds ? l.matchdays.length : Math.round((own.played * l.matchdays.length) / rounds)
     if (l.kind === 'jugend') advanceYouth(state, l, target, rng)
+    else if (l.kind === 'u23') advanceSecond(state, l, target)
     else advanceLeague(state, l, target, rng)
   }
 }
@@ -539,6 +541,7 @@ function dismissMidSeason(state: GameState, rng: Rng): void {
 export function endSeason(state: GameState, rng: Rng): void {
   for (const l of state.leagues) {
     if (l.kind === 'jugend') advanceYouth(state, l, l.matchdays.length, rng)
+    else if (l.kind === 'u23') advanceSecond(state, l, l.matchdays.length)
     else advanceLeague(state, l, l.matchdays.length, rng)
   }
   // Jugend: restliche Pokalrunden, dann die Endrunden um die Meisterschaft

@@ -317,7 +317,7 @@ export function senior(state: Pick<GameState, 'leagues'>): League[] {
 /** Stärke eines Vereins: aus dem Kader, sonst der gespeicherte Wert */
 export function teamRating(state: Pick<GameState, 'players' | 'teams'>, teamId: string): number {
   const team = state.teams.find((t) => t.id === teamId)
-  const squad = Object.values(state.players).filter((p) => p.teamId === teamId)
+  const squad = Object.values(state.players).filter((p) => p.teamId === teamId && p.u23 !== teamId)
   if (squad.length >= 11) return squadStrength(squad)
   return team?.rating ?? 40
 }

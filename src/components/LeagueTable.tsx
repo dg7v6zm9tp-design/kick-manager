@@ -24,8 +24,11 @@ export function LeagueTable({
   size,
   offset = 0,
   zones,
+  highlight,
 }: {
   game: GameState
+  /** weiteres eigenes Team (z. B. die U23) hervorheben */
+  highlight?: string
   rows: TableRow[]
   compact?: boolean
   level?: number
@@ -54,7 +57,7 @@ export function LeagueTable({
           {all.map((r) => {
             const place = rows.indexOf(r) + 1 + offset
             const team = game.teams.find((t) => t.id === r.teamId)!
-            const user = r.teamId === game.userTeamId
+            const user = r.teamId === game.userTeamId || r.teamId === highlight
             const zone = zones ? zones.at(place) : level ? zoneOf(level, total, place) : null
             return (
               <tr key={r.teamId} className={`border-t border-line ${user ? 'bg-panel2 font-semibold' : ''}`}>

@@ -62,6 +62,7 @@ function refreshLineup(state: GameState, teamId: string | null): void {
 function shift(state: GameState, p: Player, toId: string): void {
   const fromId = p.teamId
   p.teamId = toId
+  delete p.u23
   p.shirt = nextShirt(state, toId, p.position)
   p.yellowCount = 0
   delete p.wantsOut

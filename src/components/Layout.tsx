@@ -54,7 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
               screen === id ||
               (id === 'markt' && screen === 'finanzen') ||
               (id === 'gelaende' && (screen === 'verein' || screen === 'museum')) ||
-              (id === 'kader' && screen === 'jugend') ||
+              (id === 'kader' && (screen === 'jugend' || screen === 'u23')) ||
               (id === 'liga' && screen === 'statistik')
             return (
               <button

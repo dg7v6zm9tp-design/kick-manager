@@ -23,6 +23,7 @@ import { IconTable } from '../components/Icons'
 import { ACHIEVEMENTS } from '../engine/achievements'
 import { reputation } from '../engine/reputation'
 import { XiPitch } from './Stats'
+import { secondOf, secondSquad, U23_MAX } from '../engine/second'
 
 export function SeasonEnd() {
   const game = useGame((s) => s.game)!
@@ -231,7 +232,9 @@ function YouthLeaving({ game }: { game: GameState }) {
   return (
     <Card className="grid gap-3">
       <Title>U19: Letzte Chance</Title>
-      <p className="text-sm text-mut">Diese Spieler sind zu alt für die U19. Wer nicht in den Kader rückt, verlässt den Verein.</p>
+      <p className="text-sm text-mut">
+        Diese Spieler sind zu alt für die U19. Wer nicht in den Kader {secondOf(game) ? 'oder die U23 ' : ''}rückt, verlässt den Verein.
+      </p>
       <ul className="grid gap-2">
         {leaving.map((p) => (
           <li key={p.id} className="flex items-center gap-3 rounded-xl bg-panel2 p-3">
@@ -242,9 +245,16 @@ function YouthLeaving({ game }: { game: GameState }) {
                 {p.age} J. · Stärke {p.strength} · Potenzial {p.potential}
               </span>
             </span>
-            <Button disabled={full} onClick={() => setMsg(promote(p.id).message)}>
-              Hochziehen
-            </Button>
+            <span className="grid gap-1">
+              <Button disabled={full} onClick={() => setMsg(promote(p.id).message)}>
+                Hochziehen
+              </Button>
+              {secondOf(game) && (
+                <Button variant="ghost" disabled={secondSquad(game).length >= U23_MAX} onClick={() => setMsg(promote(p.id, true).message)}>
+                  In die U23
+                </Button>
+              )}
+            </span>
           </li>
         ))}
       </ul>

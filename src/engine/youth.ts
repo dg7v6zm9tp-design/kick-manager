@@ -611,19 +611,27 @@ export function youthContractSalary(p: Player): number {
 /** U19-Spieler in den Kader der ersten Mannschaft holen */
 /** Startmoral hochgezogener Talente */
 export const PROMOTED_MORALE = 70
+/** Höchstzahl Spieler in der U23 (wie src/engine/second.ts) */
+const U23_MAX = 24
 
-export function promoteYouth(prev: GameState, playerId: string): TransferResult {
+export function promoteYouth(prev: GameState, playerId: string, toSecond = false): TransferResult {
   const p0 = prev.players[playerId]
   if (!p0 || !isOwnYouthTeam(prev, p0.teamId)) return { state: prev, outcome: 'fehler', message: 'Der Spieler gehört nicht zur eigenen Jugend.' }
   if (p0.age < PRO_CONTRACT_AGE) return { state: prev, outcome: 'fehler', message: `Für einen Profivertrag muss ein Talent mindestens ${PRO_CONTRACT_AGE} sein.` }
   const own = teamById(prev, p0.teamId!)
-  if (squadOf(prev, prev.userTeamId).length >= MAX_SQUAD) {
+  if (toSecond) {
+    const second = prev.second?.clubId === prev.userTeamId && !prev.gameOver
+    if (!second) return { state: prev, outcome: 'fehler', message: 'Der Verein hat keine U23.' }
+    const n = Object.values(prev.players).filter((p) => p.teamId === prev.userTeamId && p.u23 === prev.userTeamId).length
+    if (n >= U23_MAX) return { state: prev, outcome: 'fehler', message: `Die U23 ist voll (höchstens ${U23_MAX} Spieler).` }
+  } else if (squadOf(prev, prev.userTeamId).length >= MAX_SQUAD) {
     return { state: prev, outcome: 'fehler', message: `Der Kader ist voll (höchstens ${MAX_SQUAD} Spieler).` }
   }
   const state = structuredClone(prev)
   const p = state.players[playerId]
   const trained = trainedSeasons(p, state.userTeamId)
   p.teamId = state.userTeamId
+  if (toSecond) p.u23 = state.userTeamId
   p.shirt = nextShirt(state, state.userTeamId, p.position)
   p.contractYears = 3
   p.salary = youthContractSalary(p)
@@ -634,7 +642,7 @@ export function promoteYouth(prev: GameState, playerId: string): TransferResult 
   // U19-Statistik zählt nicht für die Liga, bleibt aber in den Karrieredaten
   if (p.stats.apps > 0) (p.career ??= []).push(careerLine(state.season.number, own.id, p.stats))
   p.stats = { apps: 0, goals: 0, assists: 0, yellow: 0, red: 0 }
-  const text = `${p.firstName} ${p.lastName} rückt aus der ${groupOf(own)} in den Kader auf (Vertrag über 3 Saisons).`
+  const text = `${p.firstName} ${p.lastName} rückt aus der ${groupOf(own)} ${toSecond ? 'in die U23' : 'in den Kader'} auf (Vertrag über 3 Saisons).`
   state.news.push({ id: `n${state.nextId++}`, season: state.season.number, matchday: state.season.played, text, kind: 'transfer' })
   state.stats.promotedYouth++
   state.stats.bestPromotedPotential = Math.max(state.stats.bestPromotedPotential ?? 0, p.potential)

@@ -209,6 +209,7 @@ export function movePlayer(state: GameState, playerId: string, toTeamId: string 
   if (fee > 0 && toTeamId) book(state, toTeamId, -fee, 'ablöse-aus', `Ablöse ${playerName(p)}`)
   if (fee > 0 && fromId) book(state, fromId, fee, 'ablöse-ein', `Verkauf ${playerName(p)}`)
   p.teamId = toTeamId
+  delete p.u23
   // Moral nur für eigene Spieler: Neuzugänge starten gut gelaunt
   delete p.wantsOut
   if (toTeamId === state.userTeamId) p.morale = NEW_SIGNING

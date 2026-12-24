@@ -20,6 +20,7 @@ import { ComparePicker, CompareView } from './PlayerCompare'
 import { Feedback } from './TransferActions'
 import { Button } from './ui'
 import { IntlLine, IntlTag } from './IntlBits'
+import { SecondBox } from './SecondBox'
 
 /** Detailansicht eines Spielers; actions erscheinen unten */
 type Mode = { kind: 'detail' } | { kind: 'pick' } | { kind: 'compare'; otherId: string }
@@ -137,6 +138,7 @@ export function PlayerSheet({ player, onClose, actions }: { player: Player; onCl
         <IntlLine game={game} player={p} />
         <TraitList player={p} />
         {p.teamId === game.userTeamId && !youth && !game.gameOver && <MoraleBox game={game} player={p} />}
+        {p.teamId === game.userTeamId && !youth && !game.gameOver && <SecondBox game={game} player={p} />}
         <div className="grid grid-cols-6 gap-1 rounded-2xl bg-panel2 p-3 text-center text-sm">
           <Item label="Spiele">{p.stats.apps}</Item>
           <Item label="Tore">{p.stats.goals}</Item>
@@ -197,7 +199,7 @@ function MoraleBox({ game, player }: { game: GameState; player: Player }) {
         <span>
           Moral <MoraleText morale={moraleOf(player)} />
         </span>
-        <span className="text-mut">Rolle: {SQUAD_ROLE_LABEL[role]}</span>
+        <span className="text-mut">Rolle: {player.u23 === game.userTeamId ? 'U23' : SQUAD_ROLE_LABEL[role]}</span>
       </div>
       <p className="text-xs text-mut">
         {player.wantsOut

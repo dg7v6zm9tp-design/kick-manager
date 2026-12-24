@@ -11,6 +11,7 @@ import { clearForeign } from './morale'
 import { bonusOffers, jobReach, reputation } from './reputation'
 import { leaveSideDeals } from './sponsors'
 import { startContract } from './coachcontract'
+import { leaveSecond } from './second'
 
 export type JobReason = 'erfolg' | 'entlassen'
 
@@ -119,12 +120,14 @@ export function acceptJob(prev: GameState, teamId: string): GameState {
   state.stats.unbeaten = 0
   // Die Moral gilt nur für die eigenen Spieler
   clearForeign(state)
+  // Die U23 gehört zum alten Verein
+  const u23 = leaveSecond(state)
   state.news.push({
     id: `n${state.nextId++}`,
     season: state.season.number,
     matchday: state.season.played,
     kind: 'vorstand',
-    text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}. ${startContract(state, teamId)}`,
+    text: `Neuer Job: Du übernimmst ${team.name}${league ? ` (${league.name})` : ''}. ${startContract(state, teamId)}${u23 ? ` ${u23}` : ''}`,
   })
   unlockAchievements(state)
   return state

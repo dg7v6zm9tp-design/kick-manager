@@ -308,6 +308,7 @@ export function settlePreContracts(state: GameState): { news: string[]; moved: S
     const from = state.teams.find((t) => t.id === c.fromId)
     recordTransfer(state, p, c.fromId, c.toId, 0)
     p.teamId = c.toId
+    delete p.u23
     p.salary = c.salary
     p.contractYears = c.years
     p.yellowCount = 0

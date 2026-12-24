@@ -18,6 +18,7 @@ import { formatMoney } from '../engine/value'
 import { youthSquad, youthTeam } from '../engine/youth'
 import { useGame } from '../store/game'
 import type { Player, PositionGroup } from '../types'
+import { secondOf, secondSquad } from '../engine/second'
 
 type SortKey = 'position' | 'strength' | 'potential' | 'form' | 'grade' | 'fitness' | 'morale' | 'age' | 'marketValue'
 const SORTS: { id: SortKey; label: string }[] = [
@@ -110,6 +111,12 @@ export function Squad() {
       {youth && (
         <Button variant="ghost" onClick={() => go('jugend')} className="justify-between">
           <span>Jugend U15–U19 · {youthCount} Talente</span>
+          <span aria-hidden>→</span>
+        </Button>
+      )}
+      {!game.gameOver && (
+        <Button variant="ghost" onClick={() => go('u23')} className="justify-between">
+          <span>{secondOf(game) ? `Zweite Mannschaft U23 · ${secondSquad(game).length} Spieler` : 'Zweite Mannschaft (U23) gründen'}</span>
           <span aria-hidden>→</span>
         </Button>
       )}

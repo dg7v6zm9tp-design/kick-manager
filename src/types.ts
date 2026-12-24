@@ -73,6 +73,8 @@ export interface Player {
   /** Werte nach jedem Ligaspieltag der laufenden Saison (nur eigener Kader und U19) */
   dev?: DevPoint[]
   /** ausgeliehen bis zum Saisonende (teamId = ausleihender Verein) */
+  /** spielt in der eigenen zweiten Mannschaft (U23) dieses Vereins, nicht im Profikader */
+  u23?: string
   loan?: Loan
   /** Länderspiele (fehlt = nie nominiert) */
   intl?: IntlRecord
@@ -303,7 +305,7 @@ export interface League {
   level: number
   name: string
   short: string
-  kind: 'liga' | 'jugend'
+  kind: 'liga' | 'jugend' | 'u23'
   teamIds: string[]
   matchdays: Match[][]
   /** gespielte Spieltage */
@@ -526,6 +528,7 @@ export type LedgerKind =
   | 'fanartikel'
   | 'anlagen'
   | 'schulden'
+  | 'u23'
 
 export interface LedgerEntry {
   season: number
@@ -720,6 +723,8 @@ export interface ManagerStats {
   youthEuro?: number
   /** Trainerverträge mit mindestens marktüblichem Gehalt ausgehandelt */
   coachDeals?: number
+  /** U23: Meisterschaften in der U23-Runde */
+  u23Titles?: number
   /** Vereinslegenden in den Trainerstab geholt */
   legendHires?: number
   /** Derbys gespielt und gewonnen, Saisons mit beiden Liga-Derbys gegen denselben Rivalen gewonnen */
@@ -1010,6 +1015,8 @@ export interface GameState {
   /** Derbybilanzen je "eigener Verein:Gegner" */
   derbies?: Record<string, DerbyRecord>
   /** zuletzt angekündigtes Derby ("Saison:Spiel-ID") */
+  /** eigene zweite Mannschaft (U23) */
+  second?: SecondTeam
   derbyAnnounced?: string
   /** Anteil des Kaderetats für Gehälter (0,5–1; der Rest ist für Ablösen) */
   wageShare: number
@@ -1281,6 +1288,24 @@ export interface PrivateLife {
 }
 
 /** Bilanz in Derbys gegen einen Rivalen */
+/** Einsätze in der U23 (laufende Saison) */
+export interface SecondStats {
+  apps: number
+  goals: number
+  assists: number
+}
+
+/** Eigene zweite Mannschaft */
+export interface SecondTeam {
+  clubId: string
+  /** gegründet in dieser Saison */
+  founded: number
+  stats: Record<string, SecondStats>
+  /** in den Profikader hochgezogene U23-Spieler (je Spieler einmal) */
+  promoted: string[]
+  history: { season: number; league: string; place: number; size: number; points: number }[]
+}
+
 export interface DerbyRecord {
   name: string
   played: number
